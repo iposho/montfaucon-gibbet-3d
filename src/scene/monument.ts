@@ -548,19 +548,21 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   leftWallShape.lineTo(-lwHalf, H_PODIUM);
   leftWallShape.closePath();
 
+  // rotateY(+PI/2) maps shape +X to world -Z, so negate archCenterZ in shape coordinates
+  const shapeArchX = -archCenterZ;
   const archHole = new THREE.Path();
-  archHole.moveTo(archCenterZ - archR, 0);
-  archHole.lineTo(archCenterZ - archR, archSpringY);
-  archHole.absarc(archCenterZ, archSpringY, archR, Math.PI, 0, true);
-  archHole.lineTo(archCenterZ + archR, 0);
+  archHole.moveTo(shapeArchX - archR, 0);
+  archHole.lineTo(shapeArchX - archR, archSpringY);
+  archHole.absarc(shapeArchX, archSpringY, archR, Math.PI, 0, true);
+  archHole.lineTo(shapeArchX + archR, 0);
   archHole.closePath();
   leftWallShape.holes.push(archHole);
 
   const slitHole = new THREE.Path();
-  slitHole.moveTo(archCenterZ - 0.11, 3.25);
-  slitHole.lineTo(archCenterZ + 0.11, 3.25);
-  slitHole.lineTo(archCenterZ + 0.11, 3.92);
-  slitHole.lineTo(archCenterZ - 0.11, 3.92);
+  slitHole.moveTo(shapeArchX - 0.11, 3.25);
+  slitHole.lineTo(shapeArchX + 0.11, 3.25);
+  slitHole.lineTo(shapeArchX + 0.11, 3.92);
+  slitHole.lineTo(shapeArchX - 0.11, 3.92);
   slitHole.closePath();
   leftWallShape.holes.push(slitHole);
 
@@ -583,14 +585,14 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   leftWallMesh.receiveShadow = true;
   cutawayWallGroup.add(leftWallMesh);
 
-  // Physical 3D ashlar blocks wrapping the Left (-X) wall around the arched cellar portal & slit window
+  // Physical 3D ashlar blocks wrapping the Left (-X) wall tightly around the arched cellar portal & slit window
   const skipLeftOpenings = (z: number, y: number): boolean => {
     const dz = z - archCenterZ;
     // Skip blocks overlapping the semicircular arch opening
-    if (Math.abs(dz) < archR + 0.42 && y < archSpringY + 0.12) return true;
-    if (y >= archSpringY && Math.hypot(dz, y - archSpringY) < archR + 0.36) return true;
-    // Skip blocks overlapping the ventilation arrow slit
-    if (Math.abs(dz) < 0.38 && y > 3.1 && y < 4.08) return true;
+    if (Math.abs(dz) < archR + 0.24 && y < archSpringY + 0.08) return true;
+    if (y >= archSpringY && Math.hypot(dz, y - archSpringY) < archR + 0.22) return true;
+    // Skip blocks overlapping the narrow ventilation arrow slit
+    if (Math.abs(dz) < 0.22 && y > 3.2 && y < 3.96) return true;
     return false;
   };
   addWallAshlarCourses(cutawayBlocks, {
@@ -1041,6 +1043,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const hingeBarrelGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.18, 8));
   const ringHandleGeo = trackGeo(new THREE.TorusGeometry(0.085, 0.018, 6, 14));
 
+  // Massive weathered limestone threshold sill across the portal doorway
+  const threshold = new THREE.Mesh(
+    trackGeo(createMetricBox(gateArchR * 2 + 0.3, 0.22, 1.05, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
+  );
+  threshold.position.set(0, 0.57, portalZ + 0.08);
+  threshold.castShadow = true;
+  threshold.receiveShadow = true;
+  entranceGroup.add(threshold);
+
   for (const side of [-1, 1]) {
     const doorPivot = new THREE.Group();
     // Swung wide open outward against the stone portal cheeks (zero clipping into steps)
@@ -1048,22 +1060,47 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     doorPivot.rotation.y = side === -1 ? -2.35 : 2.35;
 
     const leafW = gateArchR - 0.08;
-    const leafH = 2.05;
-    const leaf = new THREE.Mesh(
-      trackGeo(createMetricBox(leafW, leafH, 0.14, OAK_TILE_V, OAK_TILE_U)),
-      materials.gateOak,
+    const straightH = 1.25;
+    const archTopR = leafW;
+    // Quarter-arch shaped oak door leaf matching the semicircular stone portal arch
+    const leafShape = new THREE.Shape();
+    if (side === -1) {
+      leafShape.moveTo(0, 0);
+      leafShape.lineTo(leafW, 0);
+      leafShape.lineTo(leafW, straightH + archTopR * 0.72);
+      leafShape.quadraticCurveTo(leafW * 0.42, straightH + archTopR * 0.68, 0, straightH);
+      leafShape.closePath();
+    } else {
+      leafShape.moveTo(0, 0);
+      leafShape.lineTo(-leafW, 0);
+      leafShape.lineTo(-leafW, straightH + archTopR * 0.72);
+      leafShape.quadraticCurveTo(-leafW * 0.42, straightH + archTopR * 0.68, 0, straightH);
+      leafShape.closePath();
+    }
+    const leafGeo = trackGeo(
+      new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 2,
+        curveSegments: 14,
+      }),
     );
-    leaf.position.set(-side * (leafW / 2), leafH / 2, 0);
+    leafGeo.translate(0, 0, -0.07);
+    syncAoUv1(leafGeo);
+    const leaf = new THREE.Mesh(leafGeo, materials.gateOak);
     leaf.castShadow = true;
     leaf.receiveShadow = true;
     doorPivot.add(leaf);
 
-    for (const hy of [0.42, 1.05, 1.68]) {
+    for (const hy of [0.42, 1.05, 1.56]) {
+      const strapLen = hy > 1.4 ? leafW * 0.72 : leafW * 0.88;
       const strap = new THREE.Mesh(
-        trackGeo(createMetricBox(leafW * 0.88, 0.09, 0.18, 1.2, 1.2)),
+        trackGeo(createMetricBox(strapLen, 0.09, 0.18, 1.2, 1.2)),
         materials.wroughtIron,
       );
-      strap.position.set(-side * (leafW * 0.48), hy, 0);
+      strap.position.set(-side * (strapLen * 0.5 + 0.04), hy, 0);
       doorPivot.add(strap);
 
       // Forged iron hinge barrel at the stone jamb
@@ -1074,7 +1111,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       // Forged iron rivets/studs along each strap
       for (const sFrac of [0.22, 0.5, 0.78]) {
         const stud = new THREE.Mesh(studGeo, materials.wroughtIron);
-        stud.position.set(-side * (leafW * sFrac), hy, 0.095);
+        stud.position.set(-side * (strapLen * sFrac + 0.04), hy, 0.095);
         doorPivot.add(stud);
       }
     }
@@ -1083,6 +1120,17 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const handleRing = new THREE.Mesh(ringHandleGeo, materials.wroughtIron);
     handleRing.position.set(-side * (leafW * 0.8), 0.92, 0.11);
     doorPivot.add(handleRing);
+
+    // Heavy forged iron sliding bolt on the right gate leaf
+    if (side === 1) {
+      const bolt = new THREE.Mesh(
+        trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 6)),
+        materials.wroughtIron,
+      );
+      bolt.rotation.z = Math.PI / 2;
+      bolt.position.set(-leafW * 0.72, 1.26, 0.1);
+      doorPivot.add(bolt);
+    }
 
     entranceGroup.add(doorPivot);
   }

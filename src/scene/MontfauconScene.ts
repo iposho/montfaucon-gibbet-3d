@@ -391,6 +391,7 @@ export class MontfauconSceneController {
       macroScale: 0.18,
       macroStrength: 0.12,
       groundDampness: 0.55,
+      wetRuts: 0.68,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.crossStone, {
