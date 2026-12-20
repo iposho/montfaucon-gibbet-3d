@@ -1279,7 +1279,7 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
         col += uSunGlowColor * pow(sunAmt, 7.0) * 0.45 * uSunGlowStrength;
         col += uSunGlowColor * pow(sunAmt, 90.0) * 0.85 * uSunGlowStrength;
 
-        // Projected planar cloud canopy above horizon with filmic dark-belly / silver-rim contrast
+        // Multi-layer projected cloud canopy with Mie silver-lining scattering around sun
         if (dir.y > 0.012) {
           vec2 uv = dir.xz / (dir.y + 0.19) * 1.18;
           vec2 drift = vec2(uTime * 0.018, uTime * 0.008);
@@ -1288,11 +1288,19 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
           float c3 = fbm(uv * 4.4 + drift * 0.9);
           float cloudDensity = smoothstep(0.28, 0.78, c1 * 0.62 + c2 * 0.38);
 
-          // Richer filmic cloud self-shading: heavy slate undersides with luminous silver breaks
+          // High-altitude wispy cirrus layer drifting faster
+          vec2 highUv = dir.xz / (dir.y + 0.32) * 2.15 + drift * 1.85;
+          float highCirrus = smoothstep(0.46, 0.84, fbm(highUv)) * 0.38;
+
+          // Richer filmic cloud self-shading + luminous Mie silver lining on sun-facing cloud edges
           float rimLift = smoothstep(0.32, 0.82, c2 * 0.85 + c3 * 0.3 + pow(sunAmt, 3.0) * 0.42);
           vec3 cloudCol = mix(uCloudDark, uCloudLight, rimLift);
+          float cloudEdge = cloudDensity * (1.0 - cloudDensity) * 4.0;
+          float silverLining = (pow(sunAmt, 10.0) * 0.55 + pow(sunAmt, 42.0) * 0.95) * (0.28 + cloudEdge * 0.95);
+          cloudCol += uSunGlowColor * silverLining * (0.35 + uSunGlowStrength * 1.15);
 
           float horizonFade = smoothstep(0.012, 0.20, dir.y);
+          col = mix(col, mix(uHorizonColor, uCloudLight, 0.7), highCirrus * horizonFade);
           col = mix(col, cloudCol, cloudDensity * horizonFade * 0.9);
         }
 

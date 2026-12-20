@@ -1,0 +1,402 @@
+import * as THREE from 'three';
+import { groundHeightAt, roadInfluenceAt } from './terrain';
+
+export interface AtmosphereEffectsResult {
+  group: THREE.Group;
+  update: (
+    elapsed: number,
+    windStrength: number,
+    torchIntensity: number,
+    fogColor: THREE.Color,
+    fogDensity: number,
+  ) => void;
+  dispose: () => void;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Builds a single lightweight 6-triangle crossed grass tuft geometry (3 tapered blades)
+ * with vertex attribute `vTip` encoded in UV.y for root-to-tip darkening & GPU wind bend.
+ */
+function createGrassTuftGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+
+  for (let b = 0; b < 3; b++) {
+    const a = angles[b];
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const halfW = 0.055;
+    const h = 0.38 + (b % 2) * 0.09;
+    const lean = (b - 1) * 0.06;
+    const baseIdx = b * 4;
+
+    // Bottom-left, bottom-right, mid-top-right, mid-top-left (tapered tip)
+    positions.push(
+      -halfW * c, 0, -halfW * s,
+      halfW * c, 0, halfW * s,
+      halfW * 0.22 * c + lean * s, h, halfW * 0.22 * s - lean * c,
+      -halfW * 0.22 * c + lean * s, h, -halfW * 0.22 * s - lean * c,
+    );
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+    indices.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx, baseIdx + 2, baseIdx + 3);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds ultra-lightweight GPU-driven atmosphere & ground realism effects:
+ * 1. Instanced wind-swayed dry grass & weeds around the podium, stairs, cross & road edges (1 draw call)
+ * 2. Wind-blown atmospheric dust / mist particles (1 Points draw call, 100% GPU vertex animation)
+ * 3. Torch embers & soft additive glow halos (hidden during daytime for 0 GPU cost)
+ */
+export function buildAtmosphereEffects(
+  torchPositions: THREE.Vector3[],
+  isMobile: boolean,
+): AtmosphereEffectsResult {
+  const group = new THREE.Group();
+  const rand = mulberry32(9137);
+  const disposables: Array<{ dispose: () => void }> = [];
+
+  // =========================================================================
+  // 1. GPU-SWAYED INSTANCED GRASS & WEEDS (1 draw call, zero CPU per-frame cost)
+  // =========================================================================
+  const grassCount = isMobile ? 750 : 1850;
+  const grassGeo = createGrassTuftGeometry();
+  disposables.push(grassGeo);
+
+  const grassMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 0.55 },
+      uFogColor: { value: new THREE.Color('#d2d6d9') },
+      uFogDensity: { value: 0.005 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uWind;
+      varying float vTip;
+      varying vec3 vColor;
+      varying float vFogDepth;
+
+      void main() {
+        vTip = uv.y;
+        #ifdef USE_INSTANCING_COLOR
+          vColor = instanceColor;
+        #else
+          vColor = vec3(0.36, 0.38, 0.24);
+        #endif
+
+        vec3 pos = position;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(pos, 1.0);
+
+        // GPU wind sway quadratically weighted toward blade tips
+        float swayPhase = uTime * (1.8 + uWind * 2.4) + worldPos.x * 0.35 + worldPos.z * 0.28;
+        float bend = (sin(swayPhase) * 0.65 + cos(swayPhase * 1.7) * 0.35) * (0.04 + uWind * 0.16);
+        worldPos.x += bend * vTip * vTip;
+        worldPos.z += bend * 0.6 * vTip * vTip;
+
+        vec4 mvPos = viewMatrix * worldPos;
+        vFogDepth = -mvPos.z;
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying float vTip;
+      varying vec3 vColor;
+      varying float vFogDepth;
+
+      void main() {
+        // Natural root AO darkening & sun-dried straw tip brightening
+        vec3 rootCol = vColor * 0.42;
+        vec3 tipCol = vColor * vec3(1.18, 1.14, 0.96);
+        vec3 col = mix(rootCol, tipCol, smoothstep(0.0, 0.92, vTip));
+
+        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  disposables.push(grassMat);
+
+  const grassMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
+  grassMesh.castShadow = false;
+  grassMesh.receiveShadow = false;
+  grassMesh.frustumCulled = false;
+
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+  const palette = [0x4c5035, 0x5d5a3b, 0x6b6242, 0x434830, 0x746848];
+
+  let placed = 0;
+  let attempts = 0;
+  while (placed < grassCount && attempts < grassCount * 6) {
+    attempts++;
+    let gx = 0;
+    let gz = 0;
+
+    if (placed < grassCount * 0.45) {
+      // Hugging the podium perimeter walls & entrance stair cheeks
+      const side = placed % 4;
+      if (side === 0) {
+        gx = -8.6 + rand() * 17.2;
+        gz = 6.2 + rand() * 4.5;
+      } else if (side === 1) {
+        gx = -8.6 + rand() * 17.2;
+        gz = -6.2 - rand() * 4.8;
+      } else if (side === 2) {
+        gx = 7.2 + rand() * 4.8;
+        gz = -7.5 + rand() * 15.0;
+      } else {
+        gx = -7.2 - rand() * 4.8;
+        gz = -7.5 + rand() * 15.0;
+      }
+      // Keep clear of the entrance stairs footprint
+      if (gz > 5.8 && gz < 12.6 && Math.abs(gx) < 2.2) continue;
+    } else if (placed < grassCount * 0.65) {
+      // Around the wayside stone cross (-11.5, -9.5)
+      const a = rand() * Math.PI * 2;
+      const d = 1.1 + rand() * 5.2;
+      gx = -11.5 + Math.cos(a) * d;
+      gz = -9.5 + Math.sin(a) * d;
+    } else {
+      // Scattered hilltop tufts outside the podium footprint
+      const a = rand() * Math.PI * 2;
+      const d = 8.4 + rand() * 18.5;
+      gx = Math.cos(a) * d;
+      gz = Math.sin(a) * d;
+      if (Math.abs(gx) < 7.3 && Math.abs(gz) < 6.3) continue;
+    }
+
+    // Keep the dirt road track clear of grass
+    if (roadInfluenceAt(gx, gz) > 0.22) continue;
+
+    const gy = groundHeightAt(gx, gz);
+    const scaleXZ = 0.75 + rand() * 1.15;
+    const scaleY = 0.65 + rand() * 1.25;
+    dummy.position.set(gx, gy - 0.02, gz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.set(scaleXZ, scaleY, scaleXZ);
+    dummy.updateMatrix();
+    grassMesh.setMatrixAt(placed, dummy.matrix);
+
+    cTmp.setHex(palette[Math.floor(rand() * palette.length)]);
+    cTmp.offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.06);
+    grassMesh.setColorAt(placed, cTmp);
+    placed++;
+  }
+  grassMesh.count = placed;
+  grassMesh.instanceMatrix.needsUpdate = true;
+  if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
+  group.add(grassMesh);
+
+  // =========================================================================
+  // 2. WIND-BLOWN ATMOSPHERIC DUST / MIST PARTICLES (1 Points draw call, GPU)
+  // =========================================================================
+  const dustCount = isMobile ? 110 : 240;
+  const dustPositions = new Float32Array(dustCount * 3);
+  const dustSeeds = new Float32Array(dustCount);
+  for (let i = 0; i < dustCount; i++) {
+    dustPositions[i * 3] = (rand() - 0.5) * 44;
+    dustPositions[i * 3 + 1] = rand() * 16;
+    dustPositions[i * 3 + 2] = (rand() - 0.5) * 44;
+    dustSeeds[i] = rand();
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+  dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(dustSeeds, 1));
+  disposables.push(dustGeo);
+
+  const dustMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 0.55 },
+      uColor: { value: new THREE.Color('#e4e0d8') },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uWind;
+      varying float vAlpha;
+
+      void main() {
+        vec3 p = position;
+        float speed = 0.8 + uWind * 2.8;
+        p.x = mod(p.x + uTime * speed + 22.0, 44.0) - 22.0;
+        p.z = mod(p.z + uTime * speed * 0.45 + 22.0, 44.0) - 22.0;
+        p.y += sin(uTime * (0.7 + aSeed) + aSeed * 6.28) * 0.45;
+
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp((18.0 + aSeed * 16.0) / max(1.0, -mvPos.z), 1.5, 4.5);
+        vAlpha = (0.14 + aSeed * 0.16) * smoothstep(38.0, 8.0, -mvPos.z);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float soft = smoothstep(0.5, 0.1, d);
+        gl_FragColor = vec4(uColor, soft * vAlpha);
+      }
+    `,
+  });
+  disposables.push(dustMat);
+  const dustPoints = new THREE.Points(dustGeo, dustMat);
+  dustPoints.frustumCulled = false;
+  group.add(dustPoints);
+
+  // =========================================================================
+  // 3. TORCH EMBERS & SOFT ADDITIVE GLOW HALOS (0 cost when torches are off)
+  // =========================================================================
+  const torchGroup = new THREE.Group();
+  torchGroup.visible = false;
+  group.add(torchGroup);
+
+  const emberCount = torchPositions.length * (isMobile ? 12 : 24);
+  let emberMat: THREE.ShaderMaterial | null = null;
+  const glowMats: THREE.SpriteMaterial[] = [];
+
+  if (emberCount > 0) {
+    const emberPos = new Float32Array(emberCount * 3);
+    const emberPhase = new Float32Array(emberCount);
+    for (let i = 0; i < emberCount; i++) {
+      const origin = torchPositions[i % torchPositions.length];
+      emberPos[i * 3] = origin.x;
+      emberPos[i * 3 + 1] = origin.y + 0.15;
+      emberPos[i * 3 + 2] = origin.z;
+      emberPhase[i] = rand();
+    }
+    const emberGeo = new THREE.BufferGeometry();
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    emberGeo.setAttribute('aPhase', new THREE.BufferAttribute(emberPhase, 1));
+    disposables.push(emberGeo);
+
+    emberMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uWind: { value: 0.55 },
+      },
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uWind;
+        varying float vLife;
+
+        void main() {
+          float life = fract(uTime * 0.45 + aPhase);
+          vLife = life;
+          vec3 p = position;
+          p.y += life * 2.2;
+          p.x += sin(uTime * 3.0 + aPhase * 12.0) * 0.14 * life + uWind * life * 0.65;
+          p.z += cos(uTime * 2.4 + aPhase * 9.0) * 0.14 * life;
+          vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp((24.0 * (1.0 - life * 0.6)) / max(1.0, -mvPos.z), 1.5, 5.5);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vLife;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float glow = smoothstep(0.5, 0.05, d);
+          vec3 col = mix(vec3(1.0, 0.78, 0.35), vec3(0.95, 0.32, 0.08), vLife);
+          float alpha = glow * sin(vLife * 3.14159) * 0.85;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    disposables.push(emberMat);
+    const embers = new THREE.Points(emberGeo, emberMat);
+    embers.frustumCulled = false;
+    torchGroup.add(embers);
+
+    // Soft radial glow sprite around each torch flame
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 64;
+    glowCanvas.height = 64;
+    const gctx = glowCanvas.getContext('2d')!;
+    const grad = gctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255, 210, 130, 0.75)');
+    grad.addColorStop(0.4, 'rgba(255, 135, 45, 0.26)');
+    grad.addColorStop(1, 'rgba(255, 90, 20, 0.0)');
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 64, 64);
+    const glowTex = new THREE.CanvasTexture(glowCanvas);
+    disposables.push(glowTex);
+
+    for (const tp of torchPositions) {
+      const sm = new THREE.SpriteMaterial({
+        map: glowTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity: 0.65,
+      });
+      disposables.push(sm);
+      glowMats.push(sm);
+      const sp = new THREE.Sprite(sm);
+      sp.position.set(tp.x, tp.y + 0.16, tp.z);
+      sp.scale.set(1.65, 1.65, 1.0);
+      torchGroup.add(sp);
+    }
+  }
+
+  return {
+    group,
+    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity) => {
+      grassMat.uniforms.uTime.value = elapsed;
+      grassMat.uniforms.uWind.value = windStrength;
+      grassMat.uniforms.uFogColor.value.copy(fogColor);
+      grassMat.uniforms.uFogDensity.value = fogDensity;
+
+      dustMat.uniforms.uTime.value = elapsed;
+      dustMat.uniforms.uWind.value = windStrength;
+      dustMat.uniforms.uColor.value.copy(fogColor).lerp(cTmp.setHex(0xffffff), 0.35);
+
+      const torchesOn = torchIntensity > 0.05;
+      torchGroup.visible = torchesOn;
+      if (torchesOn && emberMat) {
+        emberMat.uniforms.uTime.value = elapsed;
+        emberMat.uniforms.uWind.value = windStrength;
+        const flicker = 0.55 + Math.sin(elapsed * 11.0) * 0.08 + Math.cos(elapsed * 17.3) * 0.05;
+        for (let i = 0; i < glowMats.length; i++) {
+          glowMats[i].opacity = flicker * Math.min(1, torchIntensity * 0.35);
+        }
+      }
+    },
+    dispose: () => {
+      for (const d of disposables) d.dispose();
+    },
+  };
+}

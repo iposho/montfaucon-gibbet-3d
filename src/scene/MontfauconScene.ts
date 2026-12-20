@@ -25,6 +25,7 @@ import {
   type SharedRealismUniforms,
 } from './realismShaders';
 import { createPostProcessingRig, type PostProcessingRig } from './postProcessing';
+import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
 
 export interface ProjectedHotspot {
   id: string;
@@ -103,6 +104,7 @@ export class MontfauconSceneController {
   private terrain!: ReturnType<typeof buildHilltopTerrain>;
   private monument!: ReturnType<typeof buildMontfauconMonument>;
   private surroundings!: ReturnType<typeof buildSurroundings>;
+  private atmoEffects: AtmosphereEffectsResult | null = null;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private externalPbr: ExternalTextureBundle | null = null;
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
@@ -318,6 +320,11 @@ export class MontfauconSceneController {
       initialAtmo,
     );
     this.scene.add(this.surroundings.group);
+
+    // GPU-driven instanced grass, wind dust particles & torch embers/glow (mobile-budgeted)
+    const torchPositions = this.monument.torchLights.map((l) => l.position.clone());
+    this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice);
+    this.scene.add(this.atmoEffects.group);
 
     // Inject world-space weathering, anti-tiling macro-noise & valley height-fog
     this.emitProgress('shaders', 58);
@@ -779,6 +786,13 @@ export class MontfauconSceneController {
       currentAtmo.torchIntensity,
     );
     this.surroundings.update(this.elapsed, delta, this.windStrength);
+    this.atmoEffects?.update(
+      this.elapsed,
+      this.windStrength,
+      currentAtmo.torchIntensity,
+      this.fog.color,
+      this.fog.density,
+    );
 
     // 3. Render & project 3D architectural hotspots
     this.frameCounter = (this.frameCounter + 1) & 3;
@@ -825,6 +839,8 @@ export class MontfauconSceneController {
     this.monument?.dispose();
     this.terrain?.dispose();
     this.surroundings?.dispose();
+    this.atmoEffects?.dispose();
+    this.atmoEffects = null;
     this.materials?.dispose();
     disposeExternalPBRTextures(this.externalPbr);
     this.externalPbr = null;
