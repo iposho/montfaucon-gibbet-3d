@@ -1275,7 +1275,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       beamsGroup.add(beam);
 
       // Forged wrought-iron mortise collars where each oak beam meets the stone pillars
-      const collarW = alongX ? 0.09 : beamD + 0.045;
+      const collarW = alongX ? 0.09 : beamW + 0.045;
       const collarH = beamH + 0.045;
       const collarD = alongX ? beamD + 0.045 : 0.09;
       const collarGeo = trackGeo(new THREE.BoxGeometry(collarW, collarH, collarD));
