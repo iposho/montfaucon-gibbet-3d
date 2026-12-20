@@ -78,9 +78,9 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     id: 'engraving',
     label: 'Вид с госпиталя Сен-Луи (гравюра XVII в.)',
     shortLabel: 'Гравюра',
-    position: [-22.0, 2.8, -34.5],
-    target: [0.2, 4.4, 0.2],
-    fov: 40,
+    position: [19.0, 2.2, -31.5],
+    target: [1.0, 5.4, -1.5],
+    fov: 44,
     suggestCutaway: false,
   },
   {
