@@ -55,7 +55,35 @@ const REMAINING_LABEL: Record<Language, (rem: number, total: number) => string> 
   fr: (rem, total) => (rem > 0 ? `${rem} sur ${total} restantes` : `${total} / ${total}`),
 };
 
+const SETTINGS_STORAGE_KEY = 'montfaucon:settings:v1';
+
+interface SavedSettings {
+  atmosphere?: AtmosphereId;
+  cutaway?: boolean;
+  showHotspots?: boolean;
+  showBirds?: boolean;
+  showFigures?: boolean;
+  windStrength?: number;
+  dockCollapsed?: boolean;
+}
+
+function loadSavedSettings(): SavedSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as SavedSettings;
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
+  const initialSettings = useRef<SavedSettings | null>(null);
+  if (initialSettings.current === null) {
+    initialSettings.current = loadSavedSettings();
+  }
+  const saved = initialSettings.current;
+
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<MontfauconSceneController | null>(null);
   const audioRef = useRef<MontfauconAmbientAudio | null>(null);
@@ -63,16 +91,16 @@ export default function App() {
 
   const [language, setLanguage] = useState<Language>(getInitialLanguage);
   const [activeCamera, setActiveCamera] = useState<CameraPresetId | null>('panorama');
-  const [atmosphere, setAtmosphere] = useState<AtmosphereId>('overcast');
-  const [cutaway, setCutaway] = useState(false);
+  const [atmosphere, setAtmosphere] = useState<AtmosphereId>(saved.atmosphere ?? 'overcast');
+  const [cutaway, setCutaway] = useState(saved.cutaway ?? false);
   const [autoOrbit, setAutoOrbit] = useState(false);
-  const [showHotspots, setShowHotspots] = useState(true);
-  const [showBirds, setShowBirds] = useState(true);
-  const [showFigures, setShowFigures] = useState(true);
-  const [windStrength, setWindStrength] = useState(0.55);
+  const [showHotspots, setShowHotspots] = useState(saved.showHotspots ?? true);
+  const [showBirds, setShowBirds] = useState(saved.showBirds ?? true);
+  const [showFigures, setShowFigures] = useState(saved.showFigures ?? true);
+  const [windStrength, setWindStrength] = useState(saved.windStrength ?? 0.55);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
-  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [dockCollapsed, setDockCollapsed] = useState(saved.dockCollapsed ?? false);
   const [engravingOpacity, setEngravingOpacity] = useState(0);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [loadProgress, setLoadProgress] = useState<LoadProgress>({
@@ -141,6 +169,24 @@ export default function App() {
       audioRef.current = null;
     };
   }, [handleHotspotsProjected]);
+
+  // Persist user scene preferences in localStorage
+  useEffect(() => {
+    try {
+      const payload: SavedSettings = {
+        atmosphere,
+        cutaway,
+        showHotspots,
+        showBirds,
+        showFigures,
+        windStrength,
+        dockCollapsed,
+      };
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota / private-mode errors
+    }
+  }, [atmosphere, cutaway, showHotspots, showBirds, showFigures, windStrength, dockCollapsed]);
 
   // Sync interactive settings into the running Three.js controller without recreating the canvas
   useEffect(() => {

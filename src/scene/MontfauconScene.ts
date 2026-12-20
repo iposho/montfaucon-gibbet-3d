@@ -126,6 +126,8 @@ export class MontfauconSceneController {
   private cutawayEnabled = false;
   private autoOrbit = false;
   private showHotspots = true;
+  private showBirds = true;
+  private showFigures = true;
 
   // Smooth camera transition targets
   private isTransitioning = false;
@@ -309,6 +311,7 @@ export class MontfauconSceneController {
     await yieldFrame();
     if (this.disposed) return;
     this.monument = buildMontfauconMonument(this.materials);
+    this.monument.setFiguresVisible(this.showFigures);
     this.scene.add(this.monument.group);
 
     this.emitProgress('surroundings', 50);
@@ -319,6 +322,7 @@ export class MontfauconSceneController {
       this.monument.perchPoints,
       initialAtmo,
     );
+    this.surroundings.setBirdsVisible(this.showBirds);
     this.scene.add(this.surroundings.group);
 
     // GPU-driven instanced grass, wind dust particles & torch embers/glow (mobile-budgeted)
@@ -623,10 +627,12 @@ export class MontfauconSceneController {
   }
 
   public setShowBirds(visible: boolean): void {
+    this.showBirds = visible;
     this.surroundings?.setBirdsVisible(visible);
   }
 
   public setShowFigures(visible: boolean): void {
+    this.showFigures = visible;
     this.monument?.setFiguresVisible(visible);
   }
 
