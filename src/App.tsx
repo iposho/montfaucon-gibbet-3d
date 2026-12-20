@@ -73,6 +73,7 @@ export default function App() {
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [engravingOpacity, setEngravingOpacity] = useState(0);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [loadProgress, setLoadProgress] = useState<LoadProgress>({
     stage: 'renderer',
@@ -225,6 +226,21 @@ export default function App() {
         aria-label={locale.canvasAriaLabel}
       />
 
+      {/* Engraving Comparison Overlay (Viollet-le-Duc perspective plate) */}
+      {engravingOpacity > 0 && !webglUnavailable && (
+        <div
+          className="pointer-events-none fixed inset-0 z-[8] flex items-center justify-center overflow-hidden"
+          aria-hidden="true"
+        >
+          <img
+            src="/assets/aistudio/image_c11429e1.png"
+            alt=""
+            className="h-full w-full object-contain select-none"
+            style={{ opacity: engravingOpacity, mixBlendMode: 'luminosity' }}
+          />
+        </div>
+      )}
+
       {/* Staged 3D Scene Progress Loader */}
       {!loaderDismissed && !webglUnavailable && (
         <div
@@ -348,6 +364,7 @@ export default function App() {
         audioEnabled={audioEnabled}
         selectedHotspot={selectedHotspot}
         dockCollapsed={dockCollapsed}
+        engravingOpacity={engravingOpacity}
         onChangeLanguage={setLanguage}
         onSelectCamera={handleSelectCamera}
         onSelectAtmosphere={setAtmosphere}
@@ -365,6 +382,14 @@ export default function App() {
         onToggleAudio={handleToggleAudio}
         onCloseHotspot={() => setSelectedHotspot(null)}
         onToggleDock={() => setDockCollapsed((prev) => !prev)}
+        onChangeEngravingOpacity={setEngravingOpacity}
+        onToggleEngraving={() => {
+          setEngravingOpacity((prev) => {
+            if (prev > 0) return 0;
+            handleSelectCamera('panorama');
+            return 0.45;
+          });
+        }}
       />
     </main>
   );

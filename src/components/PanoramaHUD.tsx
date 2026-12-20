@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Image as ImageIcon,
   Layers,
   Moon,
   RotateCw,
@@ -47,6 +48,7 @@ interface PanoramaHUDProps {
   audioEnabled: boolean;
   selectedHotspot: ArchitecturalHotspot | null;
   dockCollapsed: boolean;
+  engravingOpacity: number;
   onChangeLanguage: (lang: Language) => void;
   onSelectCamera: (id: CameraPresetId) => void;
   onSelectAtmosphere: (id: AtmosphereId) => void;
@@ -59,6 +61,8 @@ interface PanoramaHUDProps {
   onToggleAudio: () => void;
   onCloseHotspot: () => void;
   onToggleDock: () => void;
+  onToggleEngraving: () => void;
+  onChangeEngravingOpacity: (val: number) => void;
 }
 
 const ATMOSPHERE_ICONS: Record<AtmosphereId, React.ReactNode> = {
@@ -96,6 +100,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   audioEnabled,
   selectedHotspot,
   dockCollapsed,
+  engravingOpacity,
   onChangeLanguage,
   onSelectCamera,
   onSelectAtmosphere,
@@ -108,6 +113,8 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   onToggleAudio,
   onCloseHotspot,
   onToggleDock,
+  onToggleEngraving,
+  onChangeEngravingOpacity,
 }) => {
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveTab, setArchiveTab] = useState<'plates' | 'history'>('plates');
@@ -257,6 +264,39 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
 
       {/* Unified Collapsible Bottom Control Dock (Zero Mid-Screen Occlusion) */}
       <div className="pointer-events-none flex flex-col items-center px-2 sm:px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+        {/* Engraving Overlay Opacity Slider Pill (visible when comparison mode is active) */}
+        {engravingOpacity > 0 && (
+          <div
+            className="pointer-events-auto mb-2 flex items-center gap-2.5 rounded-full border border-[#c8a26a]/40 px-3.5 py-1.5 text-xs text-[#f2eee7] shadow-xl backdrop-blur-md"
+            style={{ backgroundColor: 'rgba(14, 15, 18, 0.9)' }}
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-[#c8a26a] shrink-0" />
+            <span className="text-[11px] text-[#cfc9be] whitespace-nowrap">
+              {language === 'ru' ? 'Гравюра' : language === 'fr' ? 'Gravure' : 'Engraving'}
+            </span>
+            <input
+              type="range"
+              min={0.05}
+              max={0.95}
+              step={0.05}
+              value={engravingOpacity}
+              onChange={(e) => onChangeEngravingOpacity(parseFloat(e.target.value))}
+              className="w-24 sm:w-32 accent-[#c8a26a] cursor-pointer"
+              aria-label="Engraving overlay opacity"
+            />
+            <span className="font-mono-tabular text-[11px] text-[#c8a26a] w-8 text-right">
+              {Math.round(engravingOpacity * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => onChangeEngravingOpacity(0)}
+              className="rounded-full p-0.5 text-[#9c968b] hover:bg-white/10 hover:text-white cursor-pointer"
+              aria-label="Close engraving overlay"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         {/* Collapse / Expand Zen Mode Tab */}
         <button
           type="button"
@@ -387,6 +427,27 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                 >
                   <User className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{t.dock.figures}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleEngraving}
+                  aria-pressed={engravingOpacity > 0}
+                  className={`flex items-center justify-center rounded-lg border p-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    engravingOpacity > 0
+                      ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
+                      : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                  title={
+                    language === 'ru'
+                      ? 'Сравнить с гравюрой Виолле-ле-Дюка'
+                      : language === 'fr'
+                        ? 'Comparer avec la gravure de Viollet-le-Duc'
+                        : 'Compare with Viollet-le-Duc engraving'
+                  }
+                  aria-label="Toggle engraving overlay"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
                 </button>
 
                 <button

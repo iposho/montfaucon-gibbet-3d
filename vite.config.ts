@@ -33,6 +33,27 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    build: {
+      chunkSizeWarningLimit: 650,
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'three-core',
+                test: /node_modules\/three\//,
+                priority: 20,
+              },
+              {
+                name: 'react-vendor',
+                test: /node_modules\/(react|react-dom|lucide-react)\//,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
