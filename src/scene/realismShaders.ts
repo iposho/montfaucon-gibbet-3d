@@ -235,17 +235,21 @@ export function applyRealismShaderPatch(
       }`,
     );
 
-    // Fragment: high-frequency limestone micro-grain normal perturbation up close
+    // Fragment: high-frequency limestone micro-grain normal perturbation up close (< 22m)
     if (detailGrain > 0.001) {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         {
-          float g0 = mfNoise3(vMfWorldPos * 22.0);
-          float gx = mfNoise3(vMfWorldPos * 22.0 + vec3(0.08, 0.0, 0.0)) - g0;
-          float gy = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.08, 0.0)) - g0;
-          float gz = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.0, 0.08)) - g0;
-          normal = normalize(normal + vec3(gx, gy, gz) * uMfDetailGrain);
+          float mfCamDist = length(cameraPosition - vMfWorldPos);
+          if (mfCamDist < 22.0) {
+            float fade = 1.0 - smoothstep(14.0, 22.0, mfCamDist);
+            float g0 = mfNoise3(vMfWorldPos * 22.0);
+            float gx = mfNoise3(vMfWorldPos * 22.0 + vec3(0.08, 0.0, 0.0)) - g0;
+            float gy = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.08, 0.0)) - g0;
+            float gz = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.0, 0.08)) - g0;
+            normal = normalize(normal + vec3(gx, gy, gz) * uMfDetailGrain * fade);
+          }
         }`,
       );
     }

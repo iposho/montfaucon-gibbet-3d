@@ -334,7 +334,7 @@ function buildMicroDetails(
   const rubbleCount = 96;
   const rubbleGeo = trackGeo(new THREE.DodecahedronGeometry(0.16, 0));
   const rubbleMesh = new THREE.InstancedMesh(rubbleGeo, materials.rockStone, rubbleCount);
-  rubbleMesh.castShadow = true;
+  rubbleMesh.castShadow = false;
   rubbleMesh.receiveShadow = true;
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();

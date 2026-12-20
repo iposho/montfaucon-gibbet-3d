@@ -109,6 +109,10 @@ export class MontfauconSceneController {
   private postFx: PostProcessingRig | null = null;
 
   private frameId = 0;
+  private frameCounter = 0;
+  private viewportWidth = 1;
+  private viewportHeight = 1;
+  private lastCamHash = '';
   private disposed = false;
   private paused = false;
   private clock = new THREE.Clock();
@@ -172,6 +176,8 @@ export class MontfauconSceneController {
 
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
+    this.viewportWidth = width;
+    this.viewportHeight = height;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: !this.isSoftwareGl,
@@ -186,6 +192,9 @@ export class MontfauconSceneController {
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Throttle 4096² shadow map re-renders to every 4th frame (~15 Hz) to cut shadow GPU load by 75%
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
 
     // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
     let pbrLoaded = 0;
@@ -544,6 +553,9 @@ export class MontfauconSceneController {
     if (this.disposed || !this.renderer || !this.camera) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+    this.lastCamHash = '';
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
@@ -571,6 +583,7 @@ export class MontfauconSceneController {
     if (this.atmosphereId === id) return;
     this.atmosphereId = id;
     if (this.renderer && this.scene && !this.disposed) {
+      this.renderer.shadowMap.needsUpdate = true;
       const nextEnv = buildSkyEnvironmentMap(this.renderer, ATMOSPHERE_PRESETS[id]);
       this.envRT?.dispose();
       this.envRT = nextEnv;
@@ -678,8 +691,15 @@ export class MontfauconSceneController {
   private projectHotspots(): void {
     if (!this.showHotspots || !this.callbacks.onHotspotsProjected) return;
 
-    const width = this.container.clientWidth;
-    const height = this.container.clientHeight;
+    // Skip DOM writes when camera has not moved since last frame
+    const p = this.camera.position;
+    const q = this.camera.quaternion;
+    const camHash = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)},${this.camera.fov.toFixed(2)}`;
+    if (camHash === this.lastCamHash) return;
+    this.lastCamHash = camHash;
+
+    const width = this.viewportWidth;
+    const height = this.viewportHeight;
 
     for (let i = 0; i < this.hotspotVectors.length; i++) {
       _projVec.copy(this.hotspotVectors[i]).project(this.camera);
@@ -756,6 +776,10 @@ export class MontfauconSceneController {
     this.surroundings.update(this.elapsed, delta, this.windStrength);
 
     // 3. Render & project 3D architectural hotspots
+    this.frameCounter = (this.frameCounter + 1) & 3;
+    if (this.frameCounter === 0 && this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     if (this.postFx) {
       const bloomStrength =
         currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0.11;
