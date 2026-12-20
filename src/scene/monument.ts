@@ -1416,7 +1416,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     // Select roughly every second rig (about 18–20 across all 3 tiers) to carry a toggleable silhouette
     const idx = rigCounter++;
     const carriesFigure = idx % 2 === 1 && hangedFigures.length < 20;
-    const effectiveLen = carriesFigure ? Math.min(length, 0.78 + rand() * 0.22) : length;
+    const effectiveLen = carriesFigure ? Math.min(length, 0.48 + rand() * 0.22) : length;
 
     // Multi-turn coiled hemp rope lashing or forged iron band wrapped around the oak beam
     if (isChain) {
@@ -1544,12 +1544,20 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const rx = midX + (alongX ? frac * clearSpan : 0);
         const rz = midZ + (alongX ? 0 : frac * clearSpan);
         const isChain = (bayIndex + t + r) % 2 === 0;
-        const len = 1.05 + rand() * 0.85;
+        const len = 0.95 + rand() * 0.55;
         addHangingRig(rx, by - 0.16, rz, isChain, len, !alongX);
       }
 
-      if (t === 2 && bayIndex % 2 === 0) {
-        perchPoints.push(new THREE.Vector3(midX, by + 0.2, midZ));
+      // Perch points across all 3 beam tiers (slightly off-center so ravens sit clear of the iron collar)
+      if ((bayIndex + t) % 2 === 0) {
+        const pOff = (t % 2 === 0 ? 1 : -1) * 0.42;
+        perchPoints.push(
+          new THREE.Vector3(
+            midX + (alongX ? pOff : 0),
+            by + 0.17,
+            midZ + (alongX ? 0 : pOff),
+          ),
+        );
       }
     }
   }

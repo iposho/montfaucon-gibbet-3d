@@ -1313,17 +1313,18 @@ export function buildSurroundings(
   group.add(cross);
 
   // 3. Subtle medieval travelers walking along the road past the cross toward Paris,
-  // plus a 4th standalone Easter-egg monk up on the stone courtyard beside the entrance stairs
+  // plus a 4th standalone Easter-egg monk standing right beside the front arched entrance portal (+Z)
   const travelerSpecs: [number, number, number, number, string?, number?][] = [
     [-9.8, -11.6, -2.26, 0x3b3025],
     [-13.8, -12.5, 0.58, 0x453b2f],
     [-6.4, -10.6, 0.35, 0x35312c],
-    [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
+    [2.75, 10.75, 0.22, 0x3b3025, '/assets/easter-egg-monk.jpg'],
   ];
   for (const [tx, tz, rotY, color, faceTex, fixedY] of travelerSpecs) {
     const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats, faceTex);
     traveler.position.set(tx, fixedY ?? groundHeightAt(tx, tz), tz);
     traveler.rotation.y = rotY;
+    if (faceTex) traveler.scale.setScalar(1.12);
     group.add(traveler);
   }
 
@@ -1423,7 +1424,12 @@ export function buildSurroundings(
   const beakGeo = trackGeo(new THREE.ConeGeometry(0.032, 0.14, 4));
   beakGeo.rotateX(Math.PI / 2);
 
-  const selectedPerches = perchPoints.filter((_, idx) => idx % 2 === 0).slice(0, 10);
+  // Distribute 16 perched ravens evenly across pillar caps AND all 3 beam tiers
+  const selectedPerches: THREE.Vector3[] = [];
+  const step = Math.max(1, Math.floor(perchPoints.length / 16));
+  for (let i = 0; i < perchPoints.length && selectedPerches.length < 16; i += step) {
+    selectedPerches.push(perchPoints[i]);
+  }
   for (let i = 0; i < selectedPerches.length; i++) {
     const p = selectedPerches[i];
     const bird = new THREE.Group();
