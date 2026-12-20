@@ -7,9 +7,53 @@ import {
   type CameraPresetId,
 } from './data/montfauconData';
 import { getInitialLanguage, LOCALES, saveLanguage, type Language } from './data/i18n';
-import { MontfauconSceneController, type ProjectedHotspot } from './scene/MontfauconScene';
+import {
+  MontfauconSceneController,
+  type LoadProgress,
+  type LoadStageId,
+  type ProjectedHotspot,
+} from './scene/MontfauconScene';
 import { MontfauconAmbientAudio } from './scene/ambientAudio';
 import { PanoramaHUD } from './components/PanoramaHUD';
+
+const LOAD_STAGE_LABELS: Record<Language, Record<LoadStageId, string>> = {
+  ru: {
+    renderer: 'Инициализация WebGL и небесного IBL…',
+    materials: 'Генерация процедурных PBR-материалов…',
+    terrain: 'Построение холма Монфокон и дорог…',
+    monument: 'Сборка каменного цоколя и 16 столбов…',
+    surroundings: 'Панорама Парижа, вороны и детали…',
+    shaders: 'Компиляция шейдеров, GTAO и тумана…',
+    textures: 'Загрузка 2K PBR-текстур',
+    ready: 'Готово',
+  },
+  en: {
+    renderer: 'Initializing WebGL & sky IBL…',
+    materials: 'Generating procedural PBR materials…',
+    terrain: 'Building Butte de Montfaucon terrain…',
+    monument: 'Constructing stone podium & 16 pillars…',
+    surroundings: 'Building Paris skyline, ravens & props…',
+    shaders: 'Compiling weathering, GTAO & fog shaders…',
+    textures: 'Loading 2K PBR textures',
+    ready: 'Ready',
+  },
+  fr: {
+    renderer: 'Initialisation WebGL et ciel IBL…',
+    materials: 'Génération des matériaux PBR…',
+    terrain: 'Construction de la Butte de Montfaucon…',
+    monument: 'Assemblage du massif et des 16 piliers…',
+    surroundings: 'Panorama de Paris, corbeaux et détails…',
+    shaders: 'Compilation des shaders, GTAO et brume…',
+    textures: 'Chargement des textures PBR 2K',
+    ready: 'Prêt',
+  },
+};
+
+const REMAINING_LABEL: Record<Language, (rem: number, total: number) => string> = {
+  ru: (rem, total) => (rem > 0 ? `осталось ${rem} из ${total}` : `${total} / ${total}`),
+  en: (rem, total) => (rem > 0 ? `${rem} of ${total} remaining` : `${total} / ${total}`),
+  fr: (rem, total) => (rem > 0 ? `${rem} sur ${total} restantes` : `${total} / ${total}`),
+};
 
 export default function App() {
   const canvasMountRef = useRef<HTMLDivElement | null>(null);
@@ -30,6 +74,11 @@ export default function App() {
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [loadProgress, setLoadProgress] = useState<LoadProgress>({
+    stage: 'renderer',
+    percent: 4,
+  });
+  const [loaderDismissed, setLoaderDismissed] = useState(false);
 
   const locale = LOCALES[language];
 
@@ -67,10 +116,19 @@ export default function App() {
 
     const controller = new MontfauconSceneController(container, {
       onHotspotsProjected: handleHotspotsProjected,
-      onWebglUnavailable: () => setWebglUnavailable(true),
+      onWebglUnavailable: () => {
+        setWebglUnavailable(true);
+        setLoaderDismissed(true);
+      },
       onManualCameraControl: () => {
         setAutoOrbit(false);
         setActiveCamera(null);
+      },
+      onLoadProgress: (progress) => {
+        setLoadProgress(progress);
+        if (progress.stage === 'ready') {
+          window.setTimeout(() => setLoaderDismissed(true), 320);
+        }
       },
     });
     controllerRef.current = controller;
@@ -167,23 +225,57 @@ export default function App() {
         aria-label={locale.canvasAriaLabel}
       />
 
-      {/* Subtle photographic vignette & film grain over the WebGL canvas */}
-      <div
-        className="pointer-events-none absolute inset-0 z-[5]"
-        style={{
-          background:
-            'radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 52%, rgba(18,21,24,0.26) 100%)',
-        }}
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-0 z-[5] opacity-[0.05] mix-blend-overlay"
-        style={{
-          backgroundImage:
-            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
-        }}
-        aria-hidden="true"
-      />
+      {/* Staged 3D Scene Progress Loader */}
+      {!loaderDismissed && !webglUnavailable && (
+        <div
+          className={`fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0e0f11]/95 px-6 backdrop-blur-sm transition-opacity duration-300 ${
+            loadProgress.stage === 'ready' ? 'pointer-events-none opacity-0' : 'opacity-100'
+          }`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="w-full max-w-md rounded-xl border border-white/10 bg-[#15171b]/95 p-6 shadow-2xl">
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/logo.png"
+                  alt=""
+                  className="h-9 w-9 shrink-0 rounded-lg border border-white/10 object-cover"
+                />
+                <h1 className="font-display text-lg font-semibold tracking-wide text-[#f2eee7]">
+                  {locale.documentTitle}
+                </h1>
+              </div>
+              <span className="font-mono-tabular text-sm font-medium text-[#c8a26a]">
+                {loadProgress.percent}%
+              </span>
+            </div>
+
+            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#9a7b4f] to-[#d9b67e] transition-[width] duration-200 ease-out"
+                style={{ width: `${Math.max(4, Math.min(100, loadProgress.percent))}%` }}
+              />
+            </div>
+
+            <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[#b9b2a6]">
+              <span className="truncate">
+                {LOAD_STAGE_LABELS[language][loadProgress.stage]}
+              </span>
+              {loadProgress.stage === 'textures' &&
+                loadProgress.totalAssets !== undefined &&
+                loadProgress.loadedAssets !== undefined && (
+                  <span className="shrink-0 font-mono-tabular text-[#8f887d]">
+                    {REMAINING_LABEL[language](
+                      Math.max(0, loadProgress.totalAssets - loadProgress.loadedAssets),
+                      loadProgress.totalAssets,
+                    )}
+                  </span>
+                )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Graceful fallback if WebGL is unavailable */}
       {webglUnavailable && (

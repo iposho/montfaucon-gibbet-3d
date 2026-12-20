@@ -33,10 +33,32 @@ export interface ProjectedHotspot {
   visible: boolean;
 }
 
+export type LoadStageId =
+  | 'renderer'
+  | 'materials'
+  | 'terrain'
+  | 'monument'
+  | 'surroundings'
+  | 'shaders'
+  | 'textures'
+  | 'ready';
+
+export interface LoadProgress {
+  stage: LoadStageId;
+  percent: number;
+  loadedAssets?: number;
+  totalAssets?: number;
+}
+
 export interface SceneCallbacks {
   onHotspotsProjected?: (points: ProjectedHotspot[]) => void;
   onWebglUnavailable?: () => void;
   onManualCameraControl?: () => void;
+  onLoadProgress?: (progress: LoadProgress) => void;
+}
+
+function yieldFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
 // Pre-allocated math helpers outside the render loop (Zero GC)
@@ -87,6 +109,7 @@ export class MontfauconSceneController {
 
   private frameId = 0;
   private disposed = false;
+  private paused = false;
   private clock = new THREE.Clock();
   private elapsed = 0;
 
@@ -121,14 +144,28 @@ export class MontfauconSceneController {
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareGl();
 
-    try {
-      this.init();
-    } catch {
-      this.callbacks.onWebglUnavailable?.();
-    }
+    void this.init().catch(() => {
+      if (!this.disposed) {
+        this.callbacks.onWebglUnavailable?.();
+      }
+    });
   }
 
-  private init(): void {
+  private emitProgress(
+    stage: LoadStageId,
+    percent: number,
+    loadedAssets?: number,
+    totalAssets?: number,
+  ): void {
+    if (this.disposed) return;
+    this.callbacks.onLoadProgress?.({ stage, percent, loadedAssets, totalAssets });
+  }
+
+  private async init(): Promise<void> {
+    this.emitProgress('renderer', 6);
+    await yieldFrame();
+    if (this.disposed) return;
+
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
 
@@ -139,10 +176,23 @@ export class MontfauconSceneController {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ATMOSPHERE_PRESETS.overcast.exposure;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
+    let pbrLoaded = 0;
+    let pbrTotal = 15;
+    let inTextureStage = false;
+    const pbrPromise = loadExternalPBRTextures(this.renderer, (loaded, total) => {
+      pbrLoaded = loaded;
+      pbrTotal = total;
+      if (inTextureStage) {
+        const pct = Math.round(62 + (loaded / Math.max(1, total)) * 34);
+        this.emitProgress('textures', pct, loaded, total);
+      }
+    });
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -225,14 +275,27 @@ export class MontfauconSceneController {
     this.rimLight.position.set(-38, 22, 34);
     this.scene.add(this.rimLight);
 
-    // Build modular 3D world
+    // Build modular 3D world in non-blocking stages so the loader updates smoothly
+    this.emitProgress('materials', 16);
+    await yieldFrame();
+    if (this.disposed) return;
     this.materials = createMaterialLibrary(this.renderer);
+
+    this.emitProgress('terrain', 28);
+    await yieldFrame();
+    if (this.disposed) return;
     this.terrain = buildHilltopTerrain(this.renderer, this.materials);
     this.scene.add(this.terrain.group);
 
+    this.emitProgress('monument', 40);
+    await yieldFrame();
+    if (this.disposed) return;
     this.monument = buildMontfauconMonument(this.materials);
     this.scene.add(this.monument.group);
 
+    this.emitProgress('surroundings', 50);
+    await yieldFrame();
+    if (this.disposed) return;
     this.surroundings = buildSurroundings(
       this.materials,
       this.monument.perchPoints,
@@ -241,6 +304,9 @@ export class MontfauconSceneController {
     this.scene.add(this.surroundings.group);
 
     // Inject world-space weathering, anti-tiling macro-noise & valley height-fog
+    this.emitProgress('shaders', 58);
+    await yieldFrame();
+    if (this.disposed) return;
     this.applyRealismShaders();
 
     // Post-processing (GTAO, restrained Bloom, subtle film vignette/grain) on hardware GPUs
@@ -253,22 +319,38 @@ export class MontfauconSceneController {
       }
     }
 
+    // Wait for 2K scanned PBR textures (already downloading in parallel) before first frame
+    inTextureStage = true;
+    this.emitProgress(
+      'textures',
+      Math.round(62 + (pbrLoaded / Math.max(1, pbrTotal)) * 34),
+      pbrLoaded,
+      pbrTotal,
+    );
+    const bundle = await pbrPromise;
+    if (this.disposed) {
+      disposeExternalPBRTextures(bundle);
+      return;
+    }
+    if (bundle) {
+      this.applyExternalTextureBundle(bundle);
+    }
+
     // Pre-warm shaders on hardware GPUs
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
     }
 
-    // Resize observer for responsive full-viewport canvas
+    // Resize observer & tab visibility pause for zero background GPU usage
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
     window.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    // Kick off animation loop
+    // Kick off animation loop and dismiss loader
     this.clock.start();
     this.tick();
-
-    // Upgrade procedural maps to CC0 scanned PBR sets once downloaded (keeps fallback on failure)
-    void this.upgradeWithExternalTextures();
+    this.emitProgress('ready', 100, pbrTotal, pbrTotal);
   }
 
   private applyRealismShaders(): void {
@@ -348,13 +430,7 @@ export class MontfauconSceneController {
     applyHeightFogToObjectTree(this.surroundings.group, fog);
   }
 
-  private async upgradeWithExternalTextures(): Promise<void> {
-    const bundle = await loadExternalPBRTextures(this.renderer);
-    if (!bundle) return;
-    if (this.disposed) {
-      disposeExternalPBRTextures(bundle);
-      return;
-    }
+  private applyExternalTextureBundle(bundle: ExternalTextureBundle): void {
     this.externalPbr = bundle;
 
     // 1. Dressed limestone blocks (podium, pillars, steps, portal details + cutaway clone)
@@ -435,6 +511,19 @@ export class MontfauconSceneController {
 
   private handleContextRestored = (): void => {
     if (!this.disposed) {
+      this.tick();
+    }
+  };
+
+  private handleVisibilityChange = (): void => {
+    if (this.disposed) return;
+    if (document.hidden) {
+      this.paused = true;
+      cancelAnimationFrame(this.frameId);
+      window.clearTimeout(this.frameId);
+    } else if (this.paused) {
+      this.paused = false;
+      this.clock.getDelta(); // discard elapsed time while hidden
       this.tick();
     }
   };
@@ -596,7 +685,7 @@ export class MontfauconSceneController {
   }
 
   private tick = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.paused) return;
 
     const rawDelta = this.clock.getDelta();
     const delta = Math.min(rawDelta, 0.1);
@@ -678,6 +767,7 @@ export class MontfauconSceneController {
     window.clearTimeout(this.frameId);
 
     window.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.resizeObserver?.disconnect();
 
     if (this.renderer) {

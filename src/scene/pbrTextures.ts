@@ -38,12 +38,19 @@ async function loadMapSet(
   prefix: string,
   anisotropy: number,
   repeat?: [number, number],
+  onEachLoaded?: () => void,
 ): Promise<ExternalPbrSet> {
   const base = `${TEXTURE_ROOT}/${folder}/${prefix}`;
+  const track = (url: string) =>
+    loader.loadAsync(url).then((tex) => {
+      onEachLoaded?.();
+      return tex;
+    });
+
   const [map, normalMap, armMap] = await Promise.all([
-    loader.loadAsync(`${base}_diff.jpg`),
-    loader.loadAsync(`${base}_nor_gl.jpg`),
-    loader.loadAsync(`${base}_arm.jpg`),
+    track(`${base}_diff.jpg`),
+    track(`${base}_nor_gl.jpg`),
+    track(`${base}_arm.jpg`),
   ]);
 
   configureTexture(map, THREE.SRGBColorSpace, anisotropy);
@@ -63,17 +70,24 @@ async function loadMapSet(
  */
 export async function loadExternalPBRTextures(
   renderer: THREE.WebGLRenderer,
+  onProgress?: (loaded: number, total: number) => void,
 ): Promise<ExternalTextureBundle | null> {
   const loader = new THREE.TextureLoader();
   const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const total = 15;
+  let loaded = 0;
+  const tick = () => {
+    loaded += 1;
+    onProgress?.(loaded, total);
+  };
 
   try {
     const [limestone, ground, road, wood, iron] = await Promise.all([
-      loadMapSet(loader, 'limestone', 'limestone', anisotropy),
-      loadMapSet(loader, 'ground', 'ground', anisotropy, [56, 56]),
-      loadMapSet(loader, 'road', 'road', anisotropy),
-      loadMapSet(loader, 'wood', 'wood', anisotropy),
-      loadMapSet(loader, 'iron', 'iron', anisotropy),
+      loadMapSet(loader, 'limestone', 'limestone', anisotropy, undefined, tick),
+      loadMapSet(loader, 'ground', 'ground', anisotropy, [56, 56], tick),
+      loadMapSet(loader, 'road', 'road', anisotropy, undefined, tick),
+      loadMapSet(loader, 'wood', 'wood', anisotropy, undefined, tick),
+      loadMapSet(loader, 'iron', 'iron', anisotropy, undefined, tick),
     ]);
     return { limestone, ground, road, wood, iron };
   } catch (error) {

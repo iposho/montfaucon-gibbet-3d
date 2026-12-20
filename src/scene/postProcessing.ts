@@ -69,14 +69,18 @@ export function createPostProcessingRig(
   height: number,
 ): PostProcessingRig {
   const composer = new EffectComposer(renderer);
-  composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Cap DPR at 1.5 to cut Retina fragment load by ~44% while keeping crisp visuals
+  composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   composer.setSize(width, height);
 
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  // Ground-Truth Ambient Occlusion for crisp masonry joints & under-beam contact shadows
-  const gtaoPass = new GTAOPass(scene, camera, width, height);
+  // Ground-Truth Ambient Occlusion at 65% resolution & 8 samples (~70% faster on GPU)
+  const gtaoScale = 0.65;
+  const gtaoW = Math.max(1, Math.floor(width * gtaoScale));
+  const gtaoH = Math.max(1, Math.floor(height * gtaoScale));
+  const gtaoPass = new GTAOPass(scene, camera, gtaoW, gtaoH);
   gtaoPass.output = GTAOPass.OUTPUT.Default;
   gtaoPass.blendIntensity = 0.62;
   gtaoPass.updateGtaoMaterial({
@@ -84,7 +88,7 @@ export function createPostProcessingRig(
     distanceExponent: 1.55,
     thickness: 1.2,
     scale: 1.05,
-    samples: 12,
+    samples: 8,
     distanceFallOff: 1.0,
     screenSpaceRadius: false,
   });
@@ -109,7 +113,7 @@ export function createPostProcessingRig(
     gradePass,
     setSize: (w: number, h: number) => {
       composer.setSize(w, h);
-      gtaoPass.setSize(w, h);
+      gtaoPass.setSize(Math.max(1, Math.floor(w * gtaoScale)), Math.max(1, Math.floor(h * gtaoScale)));
       bloomPass.setSize(w, h);
     },
     update: (elapsed: number, bloomStrength: number) => {
