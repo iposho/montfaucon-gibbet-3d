@@ -1299,6 +1299,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     cheek.castShadow = true;
     cheek.receiveShadow = true;
     entranceGroup.add(cheek);
+
+    // Stone filler block closing the narrow seam between the parapet cheek and outer stair wall
+    const seamBlock = new THREE.Mesh(
+      trackGeo(createMetricBox(0.56, 0.62, 0.56, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    seamBlock.position.set(side * (stairW / 2 + 0.22), H_PODIUM + 0.28, D / 2 - 0.04);
+    seamBlock.castShadow = true;
+    seamBlock.receiveShadow = true;
+    entranceGroup.add(seamBlock);
   }
 
   // =========================================================================
