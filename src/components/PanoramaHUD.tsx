@@ -146,6 +146,15 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               ·
             </span>
             <span className="hidden md:inline">{t.header.location}</span>
+            <span aria-hidden="true">·</span>
+            <a
+              href="https://kuzyak.in"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#c8a26a]/90 hover:text-[#e5c48c] transition-colors"
+            >
+              © kuzyak.in
+            </a>
           </div>
         </div>
 
@@ -731,6 +740,16 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           </div>
         </div>
       )}
+      {/* Subtle copyright credit in bottom-right corner */}
+      <a
+        href="https://kuzyak.in"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="pointer-events-auto fixed bottom-2.5 right-3.5 z-20 hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-mono-tabular text-[#9a9387]/80 transition-colors hover:text-[#c8a26a]"
+        style={{ backgroundColor: 'rgba(14, 15, 18, 0.55)' }}
+      >
+        © kuzyak.in
+      </a>
     </div>
   );
 };
