@@ -900,20 +900,38 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   for (const side of [-1, 1]) {
     const flankWall = new THREE.Mesh(
-      trackGeo(createMetricBox(0.72, 3.65, 3.3, PODIUM_TILE_U, PODIUM_TILE_V)),
-      materials.podiumStone,
+      trackGeo(createMetricBox(0.68, 3.65, 3.24, PODIUM_TILE_U, PODIUM_TILE_V)),
+      mortarCoreMat,
     );
     flankWall.position.set(side * (stairW / 2 + 0.36), 1.825, D / 2 + 1.35);
     flankWall.castShadow = true;
     flankWall.receiveShadow = true;
     entranceGroup.add(flankWall);
 
+    // Physical 3D sculpted ashlar blocks cladding the outer cheek walls of the entrance
+    const cheekX = side * (stairW / 2 + 0.72);
+    const cheekCourseH = 0.44;
+    for (let cy = 0.22; cy < 3.6; cy += cheekCourseH) {
+      const stag = Math.round(cy / cheekCourseH) % 2 === 0 ? 0 : 0.38;
+      for (let cz = D / 2 - 0.1 + stag; cz < portalZ + 0.35; cz += 0.78) {
+        const bw = Math.min(0.74, portalZ + 0.42 - cz);
+        if (bw < 0.25) continue;
+        solidBlocks.push({
+          pos: [cheekX, cy, cz + bw * 0.5],
+          scale: [0.22, cheekCourseH - 0.03, bw - 0.03],
+          rot: [0, 0, 0],
+          colorHex: pickLimestoneBlockTint(rand, cy),
+        });
+      }
+    }
+
     const flankCap = new THREE.Mesh(
-      trackGeo(createMetricBox(0.84, 0.22, 3.45, CORNICE_TILE, CORNICE_TILE)),
+      trackGeo(createMetricBox(0.88, 0.24, 3.55, CORNICE_TILE, CORNICE_TILE)),
       materials.ashlarStone,
     );
-    flankCap.position.set(side * (stairW / 2 + 0.36), 3.72, D / 2 + 1.35);
+    flankCap.position.set(side * (stairW / 2 + 0.36), 3.74, D / 2 + 1.35);
     flankCap.castShadow = true;
+    flankCap.receiveShadow = true;
     entranceGroup.add(flankCap);
   }
 
@@ -954,11 +972,51 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     gfUv.setXY(i, gfUv.getX(i) / PODIUM_TILE_U, gfUv.getY(i) / PODIUM_TILE_V);
   }
   syncAoUv1(gateFacadeGeo);
-  const gateFacade = new THREE.Mesh(gateFacadeGeo, materials.podiumStone);
+  const gateFacade = new THREE.Mesh(gateFacadeGeo, mortarCoreMat);
   gateFacade.position.set(0, 0, portalZ - 0.35);
   gateFacade.castShadow = true;
   gateFacade.receiveShadow = true;
   entranceGroup.add(gateFacade);
+
+  // Physical 3D sculpted ashlar masonry cladding the front of the entrance gatehouse
+  const gateCourseH = 0.44;
+  for (let gy = 0.22; gy < 4.05; gy += gateCourseH) {
+    const stag = Math.round(gy / gateCourseH) % 2 === 0 ? 0 : 0.36;
+    for (let gx = -gwHalf + 0.04 + stag; gx < gwHalf - 0.04; gx += 0.74) {
+      const bw = Math.min(0.7, gwHalf - 0.04 - gx);
+      if (bw < 0.22) continue;
+      const cx = gx + bw * 0.5;
+      // Skip blocks overlapping the semicircular portal arch opening
+      if (Math.abs(cx) < gateArchR + 0.14 && gy < gateSpringY + 0.1) continue;
+      if (gy >= gateSpringY && Math.hypot(cx, gy - gateSpringY) < gateArchR + 0.22) continue;
+      solidBlocks.push({
+        pos: [cx, gy, portalZ + 0.42],
+        scale: [bw - 0.03, gateCourseH - 0.03, 0.22],
+        rot: [0, 0, 0],
+        colorHex: pickLimestoneBlockTint(rand, gy),
+      });
+    }
+  }
+
+  // Overhanging weathered limestone cornice cap across the top of the gatehouse
+  const gateCornice = new THREE.Mesh(
+    trackGeo(createMetricBox(gwHalf * 2 + 0.28, 0.24, 1.06, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
+  );
+  gateCornice.position.set(0, 4.18, portalZ + 0.06);
+  gateCornice.castShadow = true;
+  gateCornice.receiveShadow = true;
+  entranceGroup.add(gateCornice);
+
+  // Central crowned merlon / parapet cap above the keystone
+  const gateCrown = new THREE.Mesh(
+    trackGeo(createMetricBox(1.75, 0.42, 0.94, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
+  );
+  gateCrown.position.set(0, 4.48, portalZ + 0.06);
+  gateCrown.castShadow = true;
+  gateCrown.receiveShadow = true;
+  entranceGroup.add(gateCrown);
 
   for (let v = 0; v < 11; v++) {
     const a = Math.PI - ((v + 0.5) / 11) * Math.PI;
@@ -985,8 +1043,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   for (const side of [-1, 1]) {
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(side * (gateArchR - 0.04), 0.44, portalZ + 0.15);
-    doorPivot.rotation.y = side === -1 ? -0.92 : 0.68;
+    // Swung wide open outward against the stone portal cheeks (zero clipping into steps)
+    doorPivot.position.set(side * (gateArchR - 0.02), 0.68, portalZ + 0.46);
+    doorPivot.rotation.y = side === -1 ? -2.35 : 2.35;
 
     const leafW = gateArchR - 0.05;
     const leafH = 2.65;
