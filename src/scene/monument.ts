@@ -1047,8 +1047,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     doorPivot.position.set(side * (gateArchR - 0.02), 0.68, portalZ + 0.46);
     doorPivot.rotation.y = side === -1 ? -2.35 : 2.35;
 
-    const leafW = gateArchR - 0.05;
-    const leafH = 2.65;
+    const leafW = gateArchR - 0.08;
+    const leafH = 2.05;
     const leaf = new THREE.Mesh(
       trackGeo(createMetricBox(leafW, leafH, 0.14, OAK_TILE_V, OAK_TILE_U)),
       materials.gateOak,
@@ -1058,9 +1058,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     leaf.receiveShadow = true;
     doorPivot.add(leaf);
 
-    for (const hy of [0.55, 1.45, 2.25]) {
+    for (const hy of [0.42, 1.05, 1.68]) {
       const strap = new THREE.Mesh(
-        trackGeo(createMetricBox(leafW * 0.88, 0.1, 0.18, 1.2, 1.2)),
+        trackGeo(createMetricBox(leafW * 0.88, 0.09, 0.18, 1.2, 1.2)),
         materials.wroughtIron,
       );
       strap.position.set(-side * (leafW * 0.48), hy, 0);
@@ -1081,7 +1081,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
     // Forged iron drop-ring pull handle
     const handleRing = new THREE.Mesh(ringHandleGeo, materials.wroughtIron);
-    handleRing.position.set(-side * (leafW * 0.8), 1.18, 0.11);
+    handleRing.position.set(-side * (leafW * 0.8), 0.92, 0.11);
     doorPivot.add(handleRing);
 
     entranceGroup.add(doorPivot);
