@@ -5,25 +5,22 @@ import type { MaterialLibrary } from './textures';
  * Deterministic road & winding hillside footpath distance helper.
  */
 export function roadInfluenceAt(x: number, z: number): number {
-  const mainZ =
-    -18.0 +
-    Math.sin(x * 0.038 + 0.3) * 5.8 +
-    Math.max(0, x - 14) * 0.45 +
-    Math.max(0, -x - 18) * 0.46;
-  const distMain = Math.abs(z - mainZ);
+  const r = Math.hypot(x, z);
+  const ang = Math.atan2(z, x);
+  // Sinuous dirt track wrapping around the foot of the Butte de Montfaucon
+  const ringR = 15.6 + Math.sin(ang * 4 + 0.7) * 1.3;
+  const distRing = Math.abs(r - ringR);
 
-  let distZigzag = 999;
-  if (z > 6 && z < 44) {
-    const zigX = 3.2 + Math.sin((z - 8) * 0.28) * 5.2 + (z - 10) * 0.22;
-    distZigzag = Math.abs(x - zigX) * 1.15;
-  }
+  // Branch road descending from the ring toward the foreground south-west
+  const branchAng = -1.25;
+  const bdx = Math.cos(branchAng);
+  const bdz = Math.sin(branchAng);
+  const along = x * bdx + z * bdz;
+  const perp = Math.abs(x * -bdz + z * bdx);
+  const distBranch = along > ringR - 1.0 ? perp : 999;
 
-  const spurX = 12.8 + Math.sin(z * 0.1) * 2.4;
-  const distSpur = z > -18 && z < 20 ? Math.abs(x - spurX) : 999;
-  const distApron = Math.hypot(x * 0.72, (z - 12.0) * 0.9);
-
-  const d = Math.min(distMain, distZigzag, distSpur, distApron * 0.85);
-  const roadHalfWidth = 2.45;
+  const d = Math.min(distRing, distBranch);
+  const roadHalfWidth = 2.6;
   if (d >= roadHalfWidth + 1.9) return 0;
   return THREE.MathUtils.smoothstep(roadHalfWidth + 1.9 - d, 0, 2.2);
 }
@@ -45,7 +42,7 @@ export function groundHeightAt(x: number, z: number): number {
     (Math.sin(x * 0.028 + 0.7) * Math.cos(z * 0.025) * 3.2 +
       Math.max(0, -z - 45) * 0.065);
 
-  const valleyDrop = -THREE.MathUtils.smoothstep(x * 0.68 + z * 0.68, 26, 88) * 3.2;
+  const valleyDrop = -THREE.MathUtils.smoothstep(x * 0.68 + z * 0.68, 22, 92) * 16.0;
 
   const padMask = THREE.MathUtils.smoothstep(d, 8.0, 18.0);
   const undulation =
@@ -58,7 +55,7 @@ export function groundHeightAt(x: number, z: number): number {
   const road = roadInfluenceAt(x, z);
   h -= road * 0.13;
 
-  return Math.max(-10.8, h);
+  return Math.max(-24.5, h);
 }
 
 function mulberry32(seed: number): () => number {
@@ -80,7 +77,7 @@ function createTerrainDetailTexture(maxAnisotropy: number): THREE.CanvasTexture 
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
 
-  ctx.fillStyle = '#8b8779';
+  ctx.fillStyle = '#d2cec5';
   ctx.fillRect(0, 0, size, size);
 
   for (let i = 0; i < 6500; i++) {
@@ -89,8 +86,8 @@ function createTerrainDetailTexture(maxAnisotropy: number): THREE.CanvasTexture 
     const r = 1 + rand() * 3.2;
     const bright = rand() > 0.48;
     ctx.fillStyle = bright
-      ? `rgba(218, 212, 196, ${0.06 + rand() * 0.12})`
-      : `rgba(42, 39, 30, ${0.07 + rand() * 0.14})`;
+      ? `rgba(255, 252, 245, ${0.08 + rand() * 0.14})`
+      : `rgba(96, 90, 76, ${0.05 + rand() * 0.12})`;
     ctx.fillRect(x, y, r, r * (0.6 + rand() * 0.9));
   }
 
@@ -278,6 +275,41 @@ function createLeafClusterGeometry(): THREE.BufferGeometry {
   merged.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   merged.setIndex(new THREE.BufferAttribute(indices, 1));
   return merged;
+}
+
+function createGrassTuftTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const size = 256;
+  const rand = mulberry32(9341);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+  const palette = ['#aba987', '#bbb593', '#9c9d7c', '#c5bc9c', '#929577'];
+
+  for (let i = 0; i < 130; i++) {
+    const baseX = size * 0.5 + (rand() - 0.5) * size * 0.42;
+    const baseY = size * 0.99;
+    const lean = (rand() - 0.5) * size * 0.55;
+    const tipX = baseX + lean;
+    const tipY = baseY - size * (0.4 + rand() * 0.58);
+    const ctrlX = baseX + lean * 0.35;
+    const ctrlY = baseY - size * (0.25 + rand() * 0.3);
+
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.lineWidth = 1.0 + rand() * 1.6;
+    ctx.strokeStyle = palette[Math.floor(rand() * palette.length)];
+    ctx.globalAlpha = 0.72 + rand() * 0.28;
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  return tex;
 }
 
 type ParisTreeSpecies = 'oak' | 'elm' | 'poplar' | 'bareHawthorn';
@@ -522,7 +554,127 @@ function buildParisianTree(
 
 export interface TerrainBuildResult {
   group: THREE.Group;
+  groundMaterial: THREE.MeshStandardMaterial;
+  roadMaterial: THREE.MeshStandardMaterial;
   dispose: () => void;
+}
+
+function createRoadAlphaTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 8;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0.0, '#000000');
+  grad.addColorStop(0.16, '#ffffff');
+  grad.addColorStop(0.84, '#ffffff');
+  grad.addColorStop(1.0, '#000000');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+function ringRadiusAt(ang: number): number {
+  return 15.6 + Math.sin(ang * 4 + 0.7) * 1.3;
+}
+
+/**
+ * Builds a single ribbon mesh following the ring track around the mound plus its
+ * south-west approach branch, draped a few centimetres above the terrain.
+ */
+function buildRoadRibbonGeometry(): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const halfW = 2.25;
+  const ROAD_LIFT = 0.085;
+
+  interface StripCenter {
+    x: number;
+    z: number;
+    nx: number;
+    nz: number;
+  }
+
+  const pushStrip = (centers: StripCenter[], vScale: number, vTotal?: number) => {
+    const startVert = positions.length / 3;
+    let cum = 0;
+    for (let i = 0; i < centers.length; i++) {
+      const c = centers[i];
+      if (i > 0) {
+        cum += Math.hypot(c.x - centers[i - 1].x, c.z - centers[i - 1].z);
+      }
+      const v =
+        vTotal !== undefined
+          ? (i / (centers.length - 1)) * vTotal
+          : cum / vScale;
+      const lx = c.x + c.nx * halfW;
+      const lz = c.z + c.nz * halfW;
+      const rx = c.x - c.nx * halfW;
+      const rz = c.z - c.nz * halfW;
+      positions.push(
+        lx,
+        groundHeightAt(lx, lz) + ROAD_LIFT,
+        lz,
+        rx,
+        groundHeightAt(rx, rz) + ROAD_LIFT,
+        rz,
+      );
+      uvs.push(0, v, 1, v);
+    }
+    for (let i = 0; i < centers.length - 1; i++) {
+      const a = startVert + i * 2;
+      const b = a + 1;
+      const c = a + 2;
+      const d = a + 3;
+      indices.push(a, b, c, b, d, c);
+    }
+  };
+
+  // 1. Closed sinuous ring around the foot of the mound
+  const ringSegments = 180;
+  const ringCenters: StripCenter[] = [];
+  let ringLen = 0;
+  let prevX = 0;
+  let prevZ = 0;
+  for (let i = 0; i <= ringSegments; i++) {
+    const ang = (i / ringSegments) * Math.PI * 2;
+    const r = ringRadiusAt(ang);
+    const cx = Math.cos(ang) * r;
+    const cz = Math.sin(ang) * r;
+    ringCenters.push({ x: cx, z: cz, nx: Math.cos(ang), nz: Math.sin(ang) });
+    if (i > 0) ringLen += Math.hypot(cx - prevX, cz - prevZ);
+    prevX = cx;
+    prevZ = cz;
+  }
+  pushStrip(ringCenters, 3.2, Math.max(1, Math.round(ringLen / 3.2)));
+
+  // 2. Approach road descending toward the foreground south-west
+  const branchAng = -1.25;
+  const dx = Math.cos(branchAng);
+  const dz = Math.sin(branchAng);
+  const branchStart = ringRadiusAt(branchAng) - 0.6;
+  const branchCenters: StripCenter[] = [];
+  const branchSamples = 40;
+  for (let i = 0; i <= branchSamples; i++) {
+    const t = branchStart + (i / branchSamples) * 72;
+    branchCenters.push({ x: dx * t, z: dz * t, nx: dz, nz: -dx });
+  }
+  pushStrip(branchCenters, 3.2);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('uv1', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function buildHilltopTerrain(
@@ -535,8 +687,8 @@ export function buildHilltopTerrain(
   const ownedTex: THREE.Texture[] = [];
 
   // 1. Sculpted terrain mesh extending 300m across with horizon fog falloff
-  const terrainSize = 300;
-  const segments = 140;
+  const terrainSize = 460;
+  const segments = 200;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segments, segments);
   terrainGeo.rotateX(-Math.PI / 2);
 
@@ -544,12 +696,12 @@ export function buildHilltopTerrain(
   const colors = new Float32Array(posAttr.count * 3);
   const rand = mulberry32(2026);
 
-  const grassOlive = new THREE.Color('#5a5d3f');
-  const grassDry = new THREE.Color('#756d4d');
-  const plowedSoil = new THREE.Color('#655844');
-  const dirtRoad = new THREE.Color('#7d6c55');
-  const dirtRut = new THREE.Color('#4f4232');
-  const limestoneSoil = new THREE.Color('#928b7c');
+  const grassOlive = new THREE.Color('#687251');
+  const grassDry = new THREE.Color('#8c8768');
+  const plowedSoil = new THREE.Color('#7f725d');
+  const dirtRoad = new THREE.Color('#a08c70');
+  const dirtRut = new THREE.Color('#6c5c48');
+  const limestoneSoil = new THREE.Color('#a29c8d');
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
@@ -563,6 +715,13 @@ export function buildHilltopTerrain(
       Math.sin(x * 0.11 + z * 0.07) * 0.5 + Math.cos(x * 0.23 - z * 0.18) * 0.5;
 
     tmpColor.copy(grassOlive).lerp(grassDry, THREE.MathUtils.clamp(noise * 0.5 + 0.45, 0, 1));
+
+    // Irregular dry-grass / exposed-lime patches break up the hillside
+    const patchA = Math.sin(x * 0.33 + z * 0.21) * Math.cos(x * 0.17 - z * 0.29);
+    const patchB = Math.sin(x * 0.71 - z * 0.53) * 0.5 + Math.cos(z * 0.41 + x * 0.19) * 0.5;
+    const grassPatch = THREE.MathUtils.smoothstep(patchA * 0.65 + patchB * 0.35, 0.05, 0.72);
+    tmpColor.lerp(grassOlive, 1 - grassPatch * 0.62);
+    tmpColor.lerp(grassDry, grassPatch * 0.24);
 
     if (z > 24 && z < 66 && x > -18 && x < 42) {
       const furrow = Math.sin((x + z * 0.45) * 1.15) * 0.5 + 0.5;
@@ -588,6 +747,7 @@ export function buildHilltopTerrain(
   }
 
   terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  terrainGeo.setAttribute('uv1', terrainGeo.attributes.uv);
   terrainGeo.computeVertexNormals();
   ownedGeos.push(terrainGeo);
 
@@ -597,7 +757,9 @@ export function buildHilltopTerrain(
   const terrainMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: detailTex,
-    roughness: 0.96,
+    bumpMap: detailTex,
+    bumpScale: 0.35,
+    roughness: 0.98,
     metalness: 0.0,
   });
   ownedMats.push(terrainMat);
@@ -605,6 +767,29 @@ export function buildHilltopTerrain(
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   terrainMesh.receiveShadow = true;
   group.add(terrainMesh);
+
+  // Dedicated scanned-texture ribbon for the winding dirt road (soft alpha edges)
+  const roadGeo = buildRoadRibbonGeometry();
+  ownedGeos.push(roadGeo);
+  const roadAlphaTex = createRoadAlphaTexture();
+  ownedTex.push(roadAlphaTex);
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0x9e8c74,
+    alphaMap: roadAlphaTex,
+    transparent: true,
+    opacity: 1.0,
+    roughness: 0.97,
+    metalness: 0.0,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  ownedMats.push(roadMat);
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.receiveShadow = true;
+  roadMesh.renderOrder = 1;
+  group.add(roadMesh);
 
   // 2. Instanced limestone rock outcrops on the mound slopes & rocky ridge
   const rockGeo = new THREE.DodecahedronGeometry(1.0, 1);
@@ -619,7 +804,7 @@ export function buildHilltopTerrain(
   rockGeo.computeVertexNormals();
   ownedGeos.push(rockGeo);
 
-  const rockCount = 72;
+  const rockCount = 130;
   const rockInstances = new THREE.InstancedMesh(rockGeo, materials.rockStone, rockCount);
   rockInstances.castShadow = true;
   rockInstances.receiveShadow = true;
@@ -639,6 +824,11 @@ export function buildHilltopTerrain(
     [-13, 14, 1.05],
     [13.5, 15, 1.2],
     [20, -16, 1.0],
+    [13.0, -10.5, 2.1],
+    [17.5, -6.0, 1.55],
+    [9.5, -14.5, 1.15],
+    [-17.0, -2.0, 1.5],
+    [-21.5, -15.5, 1.25],
   ];
 
   for (const [rx, rz, rs] of heroRocks) {
@@ -648,7 +838,7 @@ export function buildHilltopTerrain(
     dummy.scale.set(rs * (0.9 + rand() * 0.45), rs * (0.55 + rand() * 0.35), rs * (0.8 + rand() * 0.45));
     dummy.updateMatrix();
     rockInstances.setMatrixAt(rockIdx, dummy.matrix);
-    cTmp.setHex(0x9a958a).offsetHSL(0, 0, (rand() - 0.5) * 0.12);
+    cTmp.setHex(0xb8b3a5).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
     rockInstances.setColorAt(rockIdx, cTmp);
     rockIdx++;
   }
@@ -666,7 +856,7 @@ export function buildHilltopTerrain(
     dummy.scale.set(rs * (0.85 + rand() * 0.6), rs * (0.45 + rand() * 0.4), rs * (0.8 + rand() * 0.5));
     dummy.updateMatrix();
     rockInstances.setMatrixAt(rockIdx, dummy.matrix);
-    cTmp.setHex(0x8e897d).offsetHSL(0, 0, (rand() - 0.5) * 0.14);
+    cTmp.setHex(0xaca698).offsetHSL(0, 0, (rand() - 0.5) * 0.1);
     rockInstances.setColorAt(rockIdx, cTmp);
     rockIdx++;
   }
@@ -681,7 +871,7 @@ export function buildHilltopTerrain(
 
   const leafSprigTex = createParisFoliageSprigTexture(
     1480,
-    ['#4f5737', '#616641', '#746c44', '#584e35'],
+    ['#a9a77a', '#b7b48c', '#c0b386', '#9c9876'],
     renderer.capabilities.getMaxAnisotropy(),
   );
   ownedTex.push(leafSprigTex);
@@ -699,13 +889,16 @@ export function buildHilltopTerrain(
   const leafPlacements: LeafPlacement[] = [];
 
   const parisTrees: [ParisTreeSpecies, number, number, number][] = [
-    // Iconic windswept bare/late-fall gnarled oak & hawthorn on left rocky slope (matching reference!)
+    // Iconic windswept bare/late-fall gnarled oak & hawthorn on the left rocky slope (matching reference!)
     ['bareHawthorn', -32.5, 13.5, 1.18],
     ['bareHawthorn', -37.5, 8.5, 0.85],
+    ['bareHawthorn', 20.0, -1.5, 0.92],
+    ['bareHawthorn', 24.5, -10.5, 0.8],
+    ['bareHawthorn', 17.5, -15.0, 0.72],
     // Broad Parisian Oaks (Chênes) & Elms (Ormes) framing the valley slopes & crossroads
     ['oak', -26.5, 27.0, 1.12],
     ['elm', -38.0, -11.0, 1.05],
-    ['oak', -20.0, 33.5, 1.02],
+    ['oak', -20.0, 33.5, 0.8],
     ['oak', 33.0, -25.0, 1.08],
     ['bareHawthorn', 37.5, -14.5, 0.82],
     ['elm', 25.0, 31.0, 1.12],
@@ -740,7 +933,7 @@ export function buildHilltopTerrain(
   // Add low windswept hillside brambles & hawthorn shrubs along slopes & limestone outcrops
   let shrubCount = 0;
   let guard = 0;
-  while (shrubCount < 110 && guard < 1200) {
+  while (shrubCount < 160 && guard < 1600) {
     guard++;
     const angle = rand() * Math.PI * 2;
     const dist = 10.2 + rand() * 50;
@@ -750,8 +943,8 @@ export function buildHilltopTerrain(
     if (Math.abs(sx) < 9.0 && sz > -7.8 && sz < 11.8) continue;
 
     const sy = groundHeightAt(sx, sz);
-    const sc = 0.68 + rand() * 1.15;
-    cTmp.setHex(0x6d6c47).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.16);
+    const sc = 0.45 + rand() * 0.95;
+    cTmp.setHex(0xb6b08a).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.12);
     leafPlacements.push({
       pos: new THREE.Vector3(sx, sy + sc * 0.34, sz),
       scale: sc,
@@ -782,8 +975,69 @@ export function buildHilltopTerrain(
   foliageInst.computeBoundingSphere();
   group.add(foliageInst);
 
+  // 5. Dry meadow grass tufts across the hilltop & foreground slopes
+  const grassTex = createGrassTuftTexture(renderer.capabilities.getMaxAnisotropy());
+  ownedTex.push(grassTex);
+  const grassMat = new THREE.MeshStandardMaterial({
+    map: grassTex,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    roughness: 1.0,
+    metalness: 0.0,
+  });
+  ownedMats.push(grassMat);
+
+  interface GrassPlacement {
+    x: number;
+    z: number;
+    y: number;
+    scale: number;
+    rotY: number;
+    tint: number;
+  }
+  const grassPlacements: GrassPlacement[] = [];
+  let grassGuard = 0;
+  while (grassPlacements.length < 520 && grassGuard < 5000) {
+    grassGuard++;
+    const angle = rand() * Math.PI * 2;
+    const dist = 8.8 + Math.pow(rand(), 1.4) * 30;
+    const gx = Math.cos(angle) * dist;
+    const gz = Math.sin(angle) * dist;
+    if (roadInfluenceAt(gx, gz) > 0.22) continue;
+    if (Math.abs(gx) < 8.8 && gz > -7.4 && gz < 11.5) continue;
+    const gs = 0.14 + rand() * 0.28;
+    cTmp.setHex(0xc8c4a6).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.12);
+    grassPlacements.push({
+      x: gx,
+      z: gz,
+      y: groundHeightAt(gx, gz),
+      scale: gs,
+      rotY: rand() * Math.PI * 2,
+      tint: cTmp.getHex(),
+    });
+  }
+
+  const grassInst = new THREE.InstancedMesh(leafClusterGeo, grassMat, grassPlacements.length);
+  grassInst.receiveShadow = true;
+  for (let i = 0; i < grassPlacements.length; i++) {
+    const gp = grassPlacements[i];
+    dummy.position.set(gp.x, gp.y + gp.scale * 0.28, gp.z);
+    dummy.rotation.set((rand() - 0.5) * 0.12, gp.rotY, 0);
+    dummy.scale.set(gp.scale * 1.45, gp.scale, gp.scale * 1.45);
+    dummy.updateMatrix();
+    grassInst.setMatrixAt(i, dummy.matrix);
+    cTmp.setHex(gp.tint);
+    grassInst.setColorAt(i, cTmp);
+  }
+  grassInst.instanceMatrix.needsUpdate = true;
+  if (grassInst.instanceColor) grassInst.instanceColor.needsUpdate = true;
+  grassInst.computeBoundingSphere();
+  group.add(grassInst);
+
   return {
     group,
+    groundMaterial: terrainMat,
+    roadMaterial: roadMat,
     dispose: () => {
       ownedGeos.forEach((g) => g.dispose());
       ownedMats.forEach((m) => m.dispose());

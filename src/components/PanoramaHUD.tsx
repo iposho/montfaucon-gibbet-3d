@@ -278,20 +278,20 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           )}
         </button>
 
-        {/* Main Consolidated Dock */}
+        {/* Main Consolidated Compact 2-Row Dock */}
         <div
-          className={`pointer-events-auto w-full max-w-[1220px] overflow-hidden rounded-xl border border-white/12 transition-all duration-300 ease-out ${
+          className={`pointer-events-auto w-fit max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
             dockCollapsed
               ? 'max-h-0 translate-y-6 opacity-0 pointer-events-none border-transparent'
-              : 'max-h-[300px] translate-y-0 opacity-100'
+              : 'max-h-[260px] translate-y-0 opacity-100'
           }`}
-          style={{ backgroundColor: 'rgba(14, 15, 18, 0.90)' }}
+          style={{ backgroundColor: 'rgba(14, 15, 18, 0.86)' }}
         >
-          <div className="flex flex-col gap-2.5 px-3.5 py-3 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
-            {/* Zone 1: Camera Panorama Presets */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 xl:pb-0">
-              <Compass className="w-3.5 h-3.5 text-[#9a9387] shrink-0 mr-0.5 hidden sm:block" />
-              <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-1">
+          <div className="flex flex-col divide-y divide-white/[0.08]">
+            {/* Row 1: Camera Panorama Presets */}
+            <div className="flex items-center justify-center gap-1.5 overflow-x-auto px-2.5 py-2">
+              <Compass className="w-3.5 h-3.5 text-[#9a9387] shrink-0 hidden sm:block" />
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
                 {CAMERA_PRESETS.map((preset) => {
                   const isActive = activeCamera === preset.id;
                   const camText = t.cameras[preset.id];
@@ -300,7 +300,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                       key={preset.id}
                       type="button"
                       onClick={() => onSelectCamera(preset.id)}
-                      className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-[#c8a26a] text-[#141311]'
                           : 'text-[#c9c3b8] hover:bg-white/[0.07] hover:text-white'
@@ -314,11 +314,10 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               </div>
             </div>
 
-            <div className="hidden h-6 w-px bg-white/10 xl:block shrink-0" />
-
-            {/* Zone 2 & 3: Atmosphere + Scene Toggles (Cutaway, Birds, Figures, Orbit, Wind, Audio) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
-              <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-1">
+            {/* Row 2: Atmosphere + Scene Toggles + Wind + Audio */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-2">
+              {/* Atmosphere Switcher (compact icons with tooltips) */}
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
                 {ATMOSPHERE_IDS.map((id) => {
                   const isActive = atmosphere === id;
                   const atmoText = t.atmospheres[id];
@@ -327,29 +326,29 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                       key={id}
                       type="button"
                       onClick={() => onSelectAtmosphere(id)}
-                      className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`flex items-center justify-center rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-white/15 text-white'
                           : 'text-[#a9a296] hover:bg-white/[0.06] hover:text-[#eae6df]'
                       }`}
                       title={atmoText.label}
+                      aria-label={atmoText.label}
                     >
                       {ATMOSPHERE_ICONS[id]}
-                      <span className="hidden sm:inline">{atmoText.shortLabel}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="hidden h-6 w-px bg-white/10 xl:block shrink-0" />
+              <div className="hidden h-5 w-px bg-white/10 sm:block shrink-0" />
 
               {/* Scene Element Toggles */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-center gap-1">
                 <button
                   type="button"
                   onClick={onToggleCutaway}
                   aria-pressed={cutaway}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     cutaway
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
@@ -357,14 +356,14 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                   title={t.dock.cutawayTooltip}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>{t.dock.cutaway}</span>
+                  <span className="hidden sm:inline">{t.dock.cutaway}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onToggleBirds}
                   aria-pressed={showBirds}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     showBirds
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
@@ -372,14 +371,14 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                   title={t.dock.birdsTooltip}
                 >
                   <Bird className="w-3.5 h-3.5" />
-                  <span>{t.dock.birds}</span>
+                  <span className="hidden sm:inline">{t.dock.birds}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onToggleFigures}
                   aria-pressed={showFigures}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     showFigures
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
@@ -387,27 +386,29 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                   title={t.dock.figuresTooltip}
                 >
                   <User className="w-3.5 h-3.5" />
-                  <span>{t.dock.figures}</span>
+                  <span className="hidden sm:inline">{t.dock.figures}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onToggleAutoOrbit}
                   aria-pressed={autoOrbit}
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex items-center justify-center rounded-lg border p-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoOrbit
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
                   }`}
                   title={t.dock.autoOrbitTooltip}
+                  aria-label={t.dock.autoOrbitTooltip}
                 >
                   <RotateCw className="w-3.5 h-3.5" />
-                  <span className="hidden 2xl:inline">{t.dock.autoOrbit}</span>
                 </button>
+
+                <div className="hidden h-5 w-px bg-white/10 sm:block shrink-0 mx-0.5" />
 
                 {/* Subtle Wind Slider */}
                 <label
-                  className="hidden sm:flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5"
+                  className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1"
                   title={t.dock.windTooltip}
                 >
                   <Wind className="w-3.5 h-3.5 text-[#a9a296] shrink-0" />
@@ -427,7 +428,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                   type="button"
                   onClick={onToggleAudio}
                   aria-pressed={audioEnabled}
-                  className={`flex items-center justify-center rounded-lg border p-2 transition-colors shrink-0 cursor-pointer ${
+                  className={`flex items-center justify-center rounded-lg border p-1.5 transition-colors shrink-0 cursor-pointer ${
                     audioEnabled
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#a9a296] hover:bg-white/[0.08] hover:text-white'

@@ -4,6 +4,7 @@ export interface MaterialLibrary {
   podiumStone: THREE.MeshStandardMaterial;
   podiumCutawayStone: THREE.MeshStandardMaterial;
   pillarStone: THREE.MeshStandardMaterial;
+  ashlarStone: THREE.MeshStandardMaterial;
   corniceStone: THREE.MeshStandardMaterial;
   courtyardStone: THREE.MeshStandardMaterial;
   vaultInteriorStone: THREE.MeshStandardMaterial;
@@ -281,8 +282,8 @@ function createPhotorealStonePBR(
     streakStrengths.push(0.08 + rand() * 0.22);
   }
 
-  const mortarHalfPx = Math.max(2.2, (size / rows) * 0.055);
-  const bevelPx = Math.max(5.5, (size / rows) * 0.14);
+  const mortarHalfPx = Math.max(1.6, (size / rows) * 0.032);
+  const bevelPx = Math.max(5.0, (size / rows) * 0.12);
 
   for (let y = 0; y < size; y++) {
     const v = y / size;
@@ -367,7 +368,7 @@ function createPhotorealStonePBR(
         // Deep recessed weathered lime mortar joint
         const mortarDepth = 0.12 + midNoise * 0.14 + microNoise * 0.08;
         hVal = mortarDepth;
-        const mShade = 54 + midNoise * 26 + grainNoise * 12;
+        const mShade = 72 + midNoise * 24 + grainNoise * 12;
         cr = mShade * 1.03;
         cg = mShade * 0.99;
         cb = mShade * 0.91;
@@ -461,9 +462,9 @@ function createPhotorealStonePBR(
       );
       if (mossMask > 0.02) {
         const mm = Math.min(0.76, mossMask);
-        const mossR = 54 + midNoise * 22;
-        const mossG = 66 + midNoise * 26;
-        const mossB = 38 + midNoise * 14;
+        const mossR = 78 + midNoise * 24;
+        const mossG = 86 + midNoise * 26;
+        const mossB = 56 + midNoise * 16;
         cr = cr * (1 - mm) + mossR * mm;
         cg = cg * (1 - mm) + mossG * mm;
         cb = cb * (1 - mm) + mossB * mm;
@@ -473,9 +474,9 @@ function createPhotorealStonePBR(
       // Basal soil splash & damp darkening along podium base
       if (bottomWet > 0.01) {
         const bw = bottomWet * (0.48 + 0.52 * macroNoise);
-        cr *= 1.0 - bw * 0.44;
-        cg *= 1.0 - bw * 0.4;
-        cb *= 1.0 - bw * 0.42;
+        cr *= 1.0 - bw * 0.3;
+        cg *= 1.0 - bw * 0.27;
+        cb *= 1.0 - bw * 0.29;
         rVal -= bw * 0.16;
         aoVal *= 1.0 - bw * 0.26;
       }
@@ -507,6 +508,109 @@ function createPhotorealStonePBR(
     normalMap: buildNormalFromHeight(height, size, opts.normalStrength, opts.repeatX, opts.repeatY, maxAnisotropy),
     roughnessMap: finalizeDataTexture(rough, size, false, opts.repeatX, opts.repeatY, maxAnisotropy),
     aoMap: finalizeDataTexture(ao, size, false, opts.repeatX, opts.repeatY, maxAnisotropy),
+  };
+}
+
+/**
+ * Generates a seamless, joint-free Lutetian limestone surface for individual physical 3D blocks.
+ * The geometric blocks already provide real bevels and mortar gaps, so this map must contain only
+ * organic stone grain, strata, pitting and hairline cracks — no baked masonry grid.
+ */
+function createSeamlessLimestonePBR(
+  seed: number,
+  size: number,
+  baseTone: [number, number, number],
+  maxAnisotropy: number,
+  repeatX = 1,
+  repeatY = 1,
+): PBRTextureSet {
+  const albedo = new Uint8Array(size * size * 4);
+  const rough = new Uint8Array(size * size * 4);
+  const ao = new Uint8Array(size * size * 4);
+  const height = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const macro = tileableFbm(u, v, 5, 4, seed + 7);
+      const mid = tileableFbm(u, v, 16, 3, seed + 29);
+      const micro = tileableNoise(u, v, 72, seed + 53);
+      const grain = tileableNoise(u, v, 160, seed + 89);
+
+      // Soft sedimentary bedding planes & porous weathering pits
+      const strata = Math.sin((v * 7.0 + macro * 1.7) * Math.PI * 2) * 0.5 + 0.5;
+      const pitMask = micro < 0.17 ? (0.17 - micro) * 2.1 : 0;
+
+      // Sparse hairline fissures wandering across the dressed face
+      const crackField = tileableFbm(u, v, 9, 3, seed + 127);
+      const crackDist = Math.abs(crackField - 0.5);
+      const crack = crackDist < 0.0045 ? (0.0045 - crackDist) / 0.0045 : 0;
+
+      // Broad mineral mottling: pale chalky patches vs slightly darker damp veining
+      const mottle = tileableFbm(u, v, 3, 3, seed + 163);
+      const mottleShade = (mottle - 0.5) * 0.16;
+
+      const hVal = Math.max(
+        0.02,
+        Math.min(
+          1.0,
+          0.58 +
+            (macro - 0.5) * 0.14 +
+            (mid - 0.5) * 0.1 +
+            (grain - 0.5) * 0.07 +
+            (strata - 0.5) * 0.04 -
+            pitMask * 0.24 -
+            crack * 0.36,
+        ),
+      );
+
+      const shade =
+        0.92 +
+        (macro - 0.5) * 0.15 +
+        (mid - 0.5) * 0.09 +
+        (grain - 0.5) * 0.06 +
+        mottleShade +
+        (strata - 0.5) * 0.035 -
+        pitMask * 0.2 -
+        crack * 0.34;
+
+      // Subtle warm ochre vs cool grey drift across the slab
+      const warmth = (tileableFbm(u, v, 4, 2, seed + 211) - 0.5) * 0.06;
+      const cr = baseTone[0] * shade * (1 + warmth);
+      const cg = baseTone[1] * shade * (1 + warmth * 0.35);
+      const cb = baseTone[2] * shade * (1 - warmth * 0.65);
+
+      const rVal = 0.86 + (1 - macro) * 0.1 + pitMask * 0.1 - crack * 0.08;
+      const aoVal = 0.82 - pitMask * 0.34 - crack * 0.46 - (1 - mid) * 0.08;
+
+      const idx = (y * size + x) * 4;
+      height[y * size + x] = hVal;
+
+      albedo[idx] = Math.max(24, Math.min(240, Math.round(cr)));
+      albedo[idx + 1] = Math.max(24, Math.min(238, Math.round(cg)));
+      albedo[idx + 2] = Math.max(22, Math.min(232, Math.round(cb)));
+      albedo[idx + 3] = 255;
+
+      const rByte = Math.max(105, Math.min(250, Math.round(rVal * 255)));
+      rough[idx] = rByte;
+      rough[idx + 1] = rByte;
+      rough[idx + 2] = rByte;
+      rough[idx + 3] = 255;
+
+      const aoByte = Math.max(70, Math.min(255, Math.round(aoVal * 255)));
+      ao[idx] = aoByte;
+      ao[idx + 1] = aoByte;
+      ao[idx + 2] = aoByte;
+      ao[idx + 3] = 255;
+    }
+  }
+
+  return {
+    map: finalizeDataTexture(albedo, size, true, repeatX, repeatY, maxAnisotropy),
+    normalMap: buildNormalFromHeight(height, size, 2.6, repeatX, repeatY, maxAnisotropy),
+    roughnessMap: finalizeDataTexture(rough, size, false, repeatX, repeatY, maxAnisotropy),
+    aoMap: finalizeDataTexture(ao, size, false, repeatX, repeatY, maxAnisotropy),
   };
 }
 
@@ -788,27 +892,27 @@ function injectWorldWeathering(
         float fineStreak = mwNoise(vec2(mwHorizCoord * 4.2, mwPos.y * 0.28));
         float streakMask = smoothstep(0.46, 0.82, streakField * 0.72 + fineStreak * 0.28);
 
-        float underCornice = smoothstep(4.65, 4.35, mwPos.y) * smoothstep(1.3, 4.35, mwPos.y);
-        float underTopCap = smoothstep(14.8, 14.2, mwPos.y) * smoothstep(11.6, 14.2, mwPos.y);
-        float underTier2 = smoothstep(11.1, 10.7, mwPos.y) * smoothstep(8.4, 10.7, mwPos.y);
-        float underTier1 = smoothstep(7.8, 7.4, mwPos.y) * smoothstep(5.1, 7.4, mwPos.y);
+        float underCornice = smoothstep(4.45, 4.15, mwPos.y) * smoothstep(1.3, 4.15, mwPos.y);
+        float underTopCap = smoothstep(12.95, 12.35, mwPos.y) * smoothstep(10.0, 12.35, mwPos.y);
+        float underTier2 = smoothstep(9.85, 9.45, mwPos.y) * smoothstep(7.6, 9.45, mwPos.y);
+        float underTier1 = smoothstep(7.15, 6.75, mwPos.y) * smoothstep(4.9, 6.75, mwPos.y);
         float ledgeDrip = max(max(underCornice, underTopCap), max(underTier1, underTier2)) * 0.85 + 0.25;
 
         float rainSoot = streakMask * ledgeDrip * uStreakStrength * (1.0 - abs(mwNrm.y) * 0.85);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.42, 0.43, 0.39), clamp(rainSoot, 0.0, 0.68));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.5, 0.51, 0.47), clamp(rainSoot, 0.0, 0.58));
 
         // 3. Basal soil dampness & creeping olive-brown moss rising irregularly from y = 0
         float mossNoise = mwFbm(vec2(mwHorizCoord * 0.85 + 11.4, mwPos.y * 0.95));
         float localMossH = uMossHeight * (0.45 + mossNoise * 1.1);
         float basalMask = (1.0 - smoothstep(0.0, max(0.05, localMossH), mwPos.y)) * uMossStrength;
-        vec3 dampMossCol = mix(vec3(0.14, 0.16, 0.10), vec3(0.22, 0.23, 0.15), mossNoise);
-        diffuseColor.rgb = mix(diffuseColor.rgb, dampMossCol, clamp(basalMask * (0.55 + mossNoise * 0.55), 0.0, 0.76));
+        vec3 dampMossCol = mix(vec3(0.3, 0.32, 0.22), vec3(0.4, 0.4, 0.29), mossNoise);
+        diffuseColor.rgb = mix(diffuseColor.rgb, dampMossCol, clamp(basalMask * (0.55 + mossNoise * 0.55), 0.0, 0.66));
 
         // 4. Upward-facing stone ledge weathering & moss dust (or wood sun-bleach)
         float upFace = smoothstep(0.55, 0.96, mwNrm.y);
         if (uIsWood < 0.5) {
-          vec3 topLichen = mix(vec3(0.26, 0.29, 0.20), vec3(0.45, 0.44, 0.39), macroB);
-          diffuseColor.rgb = mix(diffuseColor.rgb, topLichen, upFace * (0.22 + macroB * 0.22));
+          vec3 topLichen = mix(vec3(0.38, 0.4, 0.32), vec3(0.56, 0.55, 0.49), macroB);
+          diffuseColor.rgb = mix(diffuseColor.rgb, topLichen, upFace * (0.14 + macroB * 0.16));
         } else {
           // Sun-bleached silvered upper oak face & darker damp underside
           diffuseColor.rgb *= mix(0.68, 1.14, smoothstep(-0.6, 0.75, mwNrm.y));
@@ -822,6 +926,66 @@ function injectWorldWeathering(
         roughnessFactor = clamp(roughnessFactor - mwWet, 0.45, 0.98);`,
       );
   };
+}
+
+/**
+ * Applies per-instance UV offset/rotation to ashlar blocks so scanned seamless textures
+ * never repeat the same motif from block to block. Requires the `aStoneUv` instanced attribute.
+ */
+function injectBlockUvRandomization(material: THREE.MeshStandardMaterial): void {
+  const prevCompile = material.onBeforeCompile;
+  const prevKey = material.customProgramCacheKey.bind(material);
+
+  material.customProgramCacheKey = () => `${prevKey()}_blockuv`;
+  material.onBeforeCompile = (shader, renderer) => {
+    prevCompile.call(material, shader, renderer);
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec3 aStoneUv;`,
+      )
+      .replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+        #ifdef USE_INSTANCING
+          vec2 mwStoneUv = uv - 0.5;
+          float mwStoneCs = cos(aStoneUv.z);
+          float mwStoneSn = sin(aStoneUv.z);
+          mwStoneUv = mat2(mwStoneCs, -mwStoneSn, mwStoneSn, mwStoneCs) * mwStoneUv;
+          mwStoneUv = mwStoneUv * 0.62 + 0.5 + aStoneUv.xy;
+          #ifdef USE_MAP
+            vMapUv = mwStoneUv;
+          #endif
+          #ifdef USE_AOMAP
+            vAoMapUv = mwStoneUv;
+          #endif
+          #ifdef USE_NORMALMAP
+            vNormalMapUv = mwStoneUv;
+          #endif
+          #ifdef USE_ROUGHNESSMAP
+            vRoughnessMapUv = mwStoneUv;
+          #endif
+          #ifdef USE_METALNESSMAP
+            vMetalnessMapUv = mwStoneUv;
+          #endif
+        #endif`,
+      );
+  };
+}
+
+/**
+ * Shared configuration for every physical ashlar block material (and its cutaway clone).
+ */
+export function configureAshlarMaterial(material: THREE.MeshStandardMaterial): void {
+  injectWorldWeathering(material, {
+    mossHeight: 2.0,
+    mossStrength: 0.78,
+    streakStrength: 1.0,
+    macroVariation: 0.36,
+  });
+  injectBlockUvRandomization(material);
 }
 
 export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
@@ -842,13 +1006,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
         size: 1024,
         rows: 10,
         cols: 6,
-        baseTone: [148, 143, 132],
-        warmVariance: 24,
-        valueVariance: 48,
-        mossAmount: 1.05,
+        baseTone: [150, 145, 133],
+        warmVariance: 14,
+        valueVariance: 28,
+        mossAmount: 0.55,
         bottomDampness: true,
-        rainStreaks: 24,
-        normalStrength: 5.2,
+        rainStreaks: 14,
+        normalStrength: 3.8,
         repeatX: 1,
         repeatY: 1,
       },
@@ -864,13 +1028,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
         size: 1024,
         rows: 10,
         cols: 4,
-        baseTone: [158, 153, 141],
-        warmVariance: 24,
-        valueVariance: 46,
-        mossAmount: 0.72,
+        baseTone: [156, 151, 139],
+        warmVariance: 14,
+        valueVariance: 26,
+        mossAmount: 0.42,
         bottomDampness: false,
-        rainStreaks: 20,
-        normalStrength: 5.4,
+        rainStreaks: 12,
+        normalStrength: 3.8,
         repeatX: 1,
         repeatY: 1,
       },
@@ -886,13 +1050,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
         size: 512,
         rows: 7,
         cols: 7,
-        baseTone: [130, 125, 114],
-        warmVariance: 16,
-        valueVariance: 36,
-        mossAmount: 0.9,
+        baseTone: [152, 146, 134],
+        warmVariance: 12,
+        valueVariance: 20,
+        mossAmount: 0.6,
         bottomDampness: false,
         rainStreaks: 8,
-        normalStrength: 4.0,
+        normalStrength: 3.2,
         repeatX: 1,
         repeatY: 1,
       },
@@ -908,13 +1072,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
         size: 512,
         rows: 9,
         cols: 6,
-        baseTone: [100, 95, 86],
-        warmVariance: 16,
-        valueVariance: 36,
-        mossAmount: 1.1,
+        baseTone: [112, 106, 96],
+        warmVariance: 12,
+        valueVariance: 24,
+        mossAmount: 0.8,
         bottomDampness: true,
-        rainStreaks: 16,
-        normalStrength: 4.4,
+        rainStreaks: 12,
+        normalStrength: 3.6,
         repeatX: 1,
         repeatY: 1,
       },
@@ -930,13 +1094,13 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
         size: 512,
         rows: 2,
         cols: 2,
-        baseTone: [158, 153, 142],
-        warmVariance: 22,
-        valueVariance: 34,
-        mossAmount: 0.75,
+        baseTone: [170, 165, 152],
+        warmVariance: 14,
+        valueVariance: 22,
+        mossAmount: 0.45,
         bottomDampness: false,
-        rainStreaks: 10,
-        normalStrength: 4.4,
+        rainStreaks: 8,
+        normalStrength: 3.4,
         repeatX: 1,
         repeatY: 1,
       },
@@ -947,6 +1111,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   const oakPBR = track(createPhotorealOakPBR(404, false, 1, 1, maxAnisotropy));
   const gateOakPBR = track(createPhotorealOakPBR(505, true, 1, 1, maxAnisotropy));
   const ironPBR = track(createPhotorealIronPBR(maxAnisotropy));
+  const ashlarPBR = track(createSeamlessLimestonePBR(1611, 512, [145, 141, 131], maxAnisotropy));
 
   const podiumStone = new THREE.MeshStandardMaterial({
     map: podiumPBR.map,
@@ -960,10 +1125,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     envMapIntensity: 0.48,
   });
   injectWorldWeathering(podiumStone, {
-    mossHeight: 2.15,
-    mossStrength: 0.88,
+    mossHeight: 2.0,
+    mossStrength: 0.72,
     streakStrength: 0.78,
-    macroVariation: 0.34,
+    macroVariation: 0.32,
   });
 
   const podiumCutawayStone = new THREE.MeshStandardMaterial({
@@ -980,10 +1145,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     opacity: 1.0,
   });
   injectWorldWeathering(podiumCutawayStone, {
-    mossHeight: 2.15,
-    mossStrength: 0.88,
-    streakStrength: 0.78,
-    macroVariation: 0.34,
+    mossHeight: 2.0,
+    mossStrength: 0.52,
+    streakStrength: 0.52,
+    macroVariation: 0.24,
   });
 
   const pillarStone = new THREE.MeshStandardMaterial({
@@ -998,11 +1163,24 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     envMapIntensity: 0.48,
   });
   injectWorldWeathering(pillarStone, {
-    mossHeight: 1.85,
-    mossStrength: 0.72,
-    streakStrength: 0.82,
-    macroVariation: 0.32,
+    mossHeight: 1.7,
+    mossStrength: 0.45,
+    streakStrength: 0.68,
+    macroVariation: 0.3,
   });
+
+  const ashlarStone = new THREE.MeshStandardMaterial({
+    map: ashlarPBR.map,
+    normalMap: ashlarPBR.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: ashlarPBR.roughnessMap,
+    aoMap: ashlarPBR.aoMap,
+    aoMapIntensity: 0.55,
+    roughness: 1.0,
+    metalness: 0.0,
+    envMapIntensity: 0.42,
+  });
+  configureAshlarMaterial(ashlarStone);
 
   const corniceStone = new THREE.MeshStandardMaterial({
     map: cornicePBR.map,
@@ -1016,10 +1194,10 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     envMapIntensity: 0.48,
   });
   injectWorldWeathering(corniceStone, {
-    mossHeight: 2.1,
-    mossStrength: 0.85,
-    streakStrength: 0.72,
-    macroVariation: 0.34,
+    mossHeight: 2.0,
+    mossStrength: 0.45,
+    streakStrength: 0.5,
+    macroVariation: 0.24,
   });
 
   const courtyardStone = new THREE.MeshStandardMaterial({
@@ -1121,7 +1299,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   });
 
   const treeBark = new THREE.MeshStandardMaterial({
-    color: 0x3b3228,
+    color: 0x6b5d4c,
     normalMap: oakPBR.normalMap,
     normalScale: new THREE.Vector2(1.1, 1.1),
     roughness: 0.95,
@@ -1129,7 +1307,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
   });
 
   const rockStone = new THREE.MeshStandardMaterial({
-    color: 0x8f8a7f,
+    color: 0xb8b2a4,
     normalMap: podiumPBR.normalMap,
     normalScale: new THREE.Vector2(1.1, 1.1),
     roughness: 0.92,
@@ -1140,6 +1318,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     podiumStone,
     podiumCutawayStone,
     pillarStone,
+    ashlarStone,
     corniceStone,
     courtyardStone,
     vaultInteriorStone,
@@ -1158,6 +1337,7 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     podiumStone,
     podiumCutawayStone,
     pillarStone,
+    ashlarStone,
     corniceStone,
     courtyardStone,
     vaultInteriorStone,

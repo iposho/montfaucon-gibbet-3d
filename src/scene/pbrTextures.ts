@@ -1,0 +1,121 @@
+import * as THREE from 'three';
+
+export interface ExternalPbrSet {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  armMap: THREE.Texture;
+}
+
+export interface ExternalTextureBundle {
+  limestone: ExternalPbrSet;
+  ground: ExternalPbrSet;
+  road: ExternalPbrSet;
+  wood: ExternalPbrSet;
+  iron: ExternalPbrSet;
+}
+
+const TEXTURE_ROOT = '/textures';
+
+function configureTexture(
+  tex: THREE.Texture,
+  colorSpace: THREE.ColorSpace,
+  anisotropy: number,
+): THREE.Texture {
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = colorSpace;
+  tex.anisotropy = anisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+async function loadMapSet(
+  loader: THREE.TextureLoader,
+  folder: string,
+  prefix: string,
+  anisotropy: number,
+  repeat?: [number, number],
+): Promise<ExternalPbrSet> {
+  const base = `${TEXTURE_ROOT}/${folder}/${prefix}`;
+  const [map, normalMap, armMap] = await Promise.all([
+    loader.loadAsync(`${base}_diff.jpg`),
+    loader.loadAsync(`${base}_nor_gl.jpg`),
+    loader.loadAsync(`${base}_arm.jpg`),
+  ]);
+
+  configureTexture(map, THREE.SRGBColorSpace, anisotropy);
+  configureTexture(normalMap, THREE.NoColorSpace, anisotropy);
+  configureTexture(armMap, THREE.NoColorSpace, anisotropy);
+
+  if (repeat) {
+    for (const t of [map, normalMap, armMap]) t.repeat.set(repeat[0], repeat[1]);
+  }
+
+  return { map, normalMap, armMap };
+}
+
+/**
+ * Loads CC0 scanned PBR sets from Poly Haven (stored locally in /public/textures).
+ * Resolves to null when assets are unavailable so the scene keeps its procedural maps.
+ */
+export async function loadExternalPBRTextures(
+  renderer: THREE.WebGLRenderer,
+): Promise<ExternalTextureBundle | null> {
+  const loader = new THREE.TextureLoader();
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+  try {
+    const [limestone, ground, road, wood, iron] = await Promise.all([
+      loadMapSet(loader, 'limestone', 'limestone', anisotropy),
+      loadMapSet(loader, 'ground', 'ground', anisotropy, [56, 56]),
+      loadMapSet(loader, 'road', 'road', anisotropy),
+      loadMapSet(loader, 'wood', 'wood', anisotropy),
+      loadMapSet(loader, 'iron', 'iron', anisotropy),
+    ]);
+    return { limestone, ground, road, wood, iron };
+  } catch (error) {
+    console.warn(
+      '[Montfaucon] External PBR textures failed to load — keeping procedural maps.',
+      error,
+    );
+    return null;
+  }
+}
+
+export function disposeExternalPBRTextures(bundle: ExternalTextureBundle | null): void {
+  if (!bundle) return;
+  for (const set of [bundle.limestone, bundle.ground, bundle.road, bundle.wood, bundle.iron]) {
+    set.map.dispose();
+    set.normalMap.dispose();
+    set.armMap.dispose();
+  }
+}
+
+/**
+ * Applies a scanned PBR set to a MeshStandardMaterial. Poly Haven ARM maps pack
+ * AO (R), roughness (G) and metalness (B), matching Three.js channel expectations.
+ */
+export function applyExternalPbrToMaterial(
+  material: THREE.MeshStandardMaterial,
+  set: ExternalPbrSet,
+  opts: { normalScale?: number; aoIntensity?: number; color?: number; metalness?: number } = {},
+): void {
+  material.map = set.map;
+  material.normalMap = set.normalMap;
+  material.normalScale.set(opts.normalScale ?? 0.9, opts.normalScale ?? 0.9);
+  material.roughnessMap = set.armMap;
+  material.aoMap = set.armMap;
+  material.aoMapIntensity = opts.aoIntensity ?? 0.65;
+  material.roughness = 1.0;
+  if (opts.metalness !== undefined) {
+    material.metalnessMap = set.armMap;
+    material.metalness = opts.metalness;
+  }
+  if (opts.color !== undefined) {
+    material.color.setHex(opts.color);
+  }
+  material.needsUpdate = true;
+}

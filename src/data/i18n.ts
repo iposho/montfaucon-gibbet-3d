@@ -166,6 +166,9 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Каменные столбы', value: '16 столбов из тёсаного известняка (~10 м)' },
         { label: 'Общая высота', value: 'до 15–16 м над вершиной холма' },
         { label: 'Вместимость', value: 'до 45–60 казнённых в три яруса' },
+        { label: 'Подвал-оссуарий (B)', value: 'Стрельчатый свод внутри цоколя, пролёт ~5,4 м' },
+        { label: 'Колодец-люк (C)', value: 'Центральный квадратный люк ~1,4 × 1,4 м в полу площадки' },
+        { label: 'Вентиляция и доступ', value: 'Боковой арочный проём с железной решёткой + ворота лестницы' },
         { label: 'Расположение', value: 'Холм Монфокон, дорога на Мо (ныне X округ)' },
       ],
       timelineTitle: 'Хронология',
@@ -286,6 +289,13 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           'Возведение госпиталя Сен-Луи неподалёку от холма стало одной из главных причин упадка Монфокона при Людовике XIII и его окончательного сноса в 1760 году. Известные панорамные гравюры XVII века изображают холм Монфокон именно со стороны павильонов и садовых стен госпиталя.',
         dimensions: 'XVII век · кирпич, известняк и аспидная кровля',
       },
+      well: {
+        title: 'Центральный колодец-костница',
+        subtitle: 'Каменный люк (C) в полу верхней площадки',
+        description:
+          'В самом центре мощёной площадки располагался глубокий каменный колодец-люк с массивной плитой и кованым железным кольцом, ведущий прямо в подземный сводчатый склеп (charnier). Сюда сбрасывали останки, когда цепи на балках освобождали для новых казнённых.',
+        dimensions: 'Люк 1,4 × 1,4 м · глубина свода ~4,5 м',
+      },
     },
     plates: {
       'viollet-section': {
@@ -386,6 +396,9 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Stone Pillars', value: '16 rough-hewn limestone pillars (~10 m tall)' },
         { label: 'Total Height', value: 'up to 15–16 m above the hilltop' },
         { label: 'Capacity', value: '45–60 suspended bodies across 3 tiers' },
+        { label: 'Ossuary Cellar (B)', value: 'Pointed Gothic barrel vault inside podium (~5.4 m span)' },
+        { label: 'Charnel Well (C)', value: 'Central ~1.4 × 1.4 m stone trapdoor in upper courtyard' },
+        { label: 'Access & Grate', value: 'Side wrought-iron barred arch + lockable double oak gates' },
         { label: 'Location', value: 'Butte de Montfaucon, road to Meaux (10th arr.)' },
       ],
       timelineTitle: 'Historical Timeline',
@@ -506,6 +519,13 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           'The construction of Hôpital Saint-Louis just south of the hill accelerated Montfaucon’s abandonment during the 17th century and its eventual demolition in 1760. Famous 17th-century panoramic engravings depict the mound and stone gallows looking directly across the hospital’s slate pavilions and walled gardens.',
         dimensions: '17th century · brick, limestone & slate roofs',
       },
+      well: {
+        title: 'Central Charnel Well',
+        subtitle: 'Stone trapdoor (C) in the upper courtyard',
+        description:
+          'At the center of the paved upper platform sat a deep stone well shaft sealed by a heavy limestone slab and wrought-iron lifting ring, opening directly into the vaulted charnel vault (charnier) below. Remains were cast down this shaft whenever chains on the crossbeams were cleared for newly executed prisoners.',
+        dimensions: 'Trapdoor 1.4 × 1.4 m · vault depth ~4.5 m',
+      },
     },
     plates: {
       'viollet-section': {
@@ -606,6 +626,9 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Piliers de pierre', value: '16 piliers de pierre brute (~10 m de haut)' },
         { label: 'Hauteur totale', value: 'jusqu’à 15–16 m au sommet de la butte' },
         { label: 'Capacité', value: '45 à 60 corps exposés sur 3 étages' },
+        { label: 'Caveau-ossuaire (B)', value: 'Voûte en berceau brisé dans le massif (portée ~5,4 m)' },
+        { label: 'Puits-trappe (C)', value: 'Trappe centrale en pierre (~1,4 × 1,4 m) sur la terrasse' },
+        { label: 'Accès et grille', value: 'Baie latérale grillagée en fer forgé + portail à deux vantaux' },
         { label: 'Emplacement', value: 'Butte de Montfaucon, route de Meaux (10e arr.)' },
       ],
       timelineTitle: 'Repères chronologiques',
@@ -725,6 +748,13 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         description:
           'L’édification de l’hôpital Saint-Louis au pied de la butte précipita le déclin du gibet sous Louis XIII puis sa démolition définitive en 1760. Les célèbres gravures panoramiques du XVIIe siècle représentent précisément la butte de Montfaucon vue par-dessus les pavillons d’ardoise et les murs de jardins de l’hôpital.',
         dimensions: 'XVIIe siècle · brique, pierre et ardoise',
+      },
+      well: {
+        title: 'Puits central du charnier',
+        subtitle: 'Trappe de pierre (C) sur la plateforme supérieure',
+        description:
+          'Au centre de la terrasse pavée s’ouvrait un profond puits maçonné fermé par une lourde dalle de calcaire munie d’un anneau de fer forgé, plongeant directement dans le caveau voûté (charnier). On y précipitait les ossements lorsque les chaînes des traverses devaient être libérées pour de nouveaux suppliciés.',
+        dimensions: 'Trappe 1,4 × 1,4 m · profondeur ~4,5 m',
       },
     },
     plates: {

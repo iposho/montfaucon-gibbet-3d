@@ -12,6 +12,12 @@ import { createMaterialLibrary } from './textures';
 import { buildHilltopTerrain, groundHeightAt } from './terrain';
 import { buildMontfauconMonument } from './monument';
 import { buildSurroundings } from './surroundings';
+import {
+  applyExternalPbrToMaterial,
+  disposeExternalPBRTextures,
+  loadExternalPBRTextures,
+  type ExternalTextureBundle,
+} from './pbrTextures';
 
 export interface ProjectedHotspot {
   id: string;
@@ -68,6 +74,7 @@ export class MontfauconSceneController {
   private monument!: ReturnType<typeof buildMontfauconMonument>;
   private surroundings!: ReturnType<typeof buildSurroundings>;
   private envRT: THREE.WebGLRenderTarget | null = null;
+  private externalPbr: ExternalTextureBundle | null = null;
 
   private frameId = 0;
   private disposed = false;
@@ -148,7 +155,7 @@ export class MontfauconSceneController {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.26;
+    this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
@@ -237,6 +244,88 @@ export class MontfauconSceneController {
     // Kick off animation loop
     this.clock.start();
     this.tick();
+
+    // Upgrade procedural maps to CC0 scanned PBR sets once downloaded (keeps fallback on failure)
+    void this.upgradeWithExternalTextures();
+  }
+
+  private async upgradeWithExternalTextures(): Promise<void> {
+    const bundle = await loadExternalPBRTextures(this.renderer);
+    if (!bundle) return;
+    if (this.disposed) {
+      disposeExternalPBRTextures(bundle);
+      return;
+    }
+    this.externalPbr = bundle;
+
+    // 1. Dressed limestone blocks (podium, pillars, steps, portal details + cutaway clone)
+    applyExternalPbrToMaterial(this.materials.ashlarStone, bundle.limestone, {
+      normalScale: 0.95,
+      aoIntensity: 0.72,
+    });
+    applyExternalPbrToMaterial(this.monument.cutawayBlockMaterial, bundle.limestone, {
+      normalScale: 0.95,
+      aoIntensity: 0.72,
+    });
+    applyExternalPbrToMaterial(this.materials.courtyardStone, bundle.limestone, {
+      normalScale: 0.85,
+      aoIntensity: 0.68,
+      color: 0xc8c3b8,
+    });
+    applyExternalPbrToMaterial(this.materials.crossStone, bundle.limestone, {
+      normalScale: 0.85,
+      aoIntensity: 0.65,
+      color: 0xd8d3c8,
+    });
+
+    // 2. Weathered rough-hewn oak beams, knee braces, ladders & gate doors
+    applyExternalPbrToMaterial(this.materials.agedOak, bundle.wood, {
+      normalScale: 1.15,
+      aoIntensity: 0.75,
+      color: 0x91806d,
+    });
+    applyExternalPbrToMaterial(this.materials.gateOak, bundle.wood, {
+      normalScale: 1.1,
+      aoIntensity: 0.72,
+      color: 0x7d6d5c,
+    });
+
+    // 3. Forged & rusted wrought iron (chains, hooks, cellar grate, door straps)
+    applyExternalPbrToMaterial(this.materials.wroughtIron, bundle.iron, {
+      normalScale: 1.0,
+      aoIntensity: 0.7,
+      color: 0x6b645c,
+      metalness: 0.72,
+    });
+
+    // 4. Natural limestone outcrops / boulders
+    applyExternalPbrToMaterial(this.materials.rockStone, bundle.limestone, {
+      normalScale: 0.8,
+      aoIntensity: 0.55,
+      color: 0xdfdbcf,
+    });
+
+    // 3. Hilltop ground (scanned dry grass/soil layer, tinted by vertex-colour masks)
+    const groundMat = this.terrain.groundMaterial;
+    groundMat.map = bundle.ground.map;
+    groundMat.normalMap = bundle.ground.normalMap;
+    groundMat.normalScale.set(0.85, 0.85);
+    groundMat.roughnessMap = bundle.ground.armMap;
+    groundMat.aoMap = bundle.ground.armMap;
+    groundMat.aoMapIntensity = 0.55;
+    groundMat.bumpMap = null;
+    groundMat.needsUpdate = true;
+
+    // 4. Dedicated dirt road ribbon
+    const roadMat = this.terrain.roadMaterial;
+    roadMat.map = bundle.road.map;
+    roadMat.normalMap = bundle.road.normalMap;
+    roadMat.normalScale.set(0.95, 0.95);
+    roadMat.roughnessMap = bundle.road.armMap;
+    roadMat.aoMap = bundle.road.armMap;
+    roadMat.aoMapIntensity = 0.6;
+    roadMat.color.setHex(0xc9bca7);
+    roadMat.needsUpdate = true;
   }
 
   private handleContextLost = (event: Event): void => {
@@ -483,6 +572,8 @@ export class MontfauconSceneController {
     this.terrain?.dispose();
     this.surroundings?.dispose();
     this.materials?.dispose();
+    disposeExternalPBRTextures(this.externalPbr);
+    this.externalPbr = null;
     this.envRT?.dispose();
   }
 }

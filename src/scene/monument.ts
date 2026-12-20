@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { MaterialLibrary } from './textures';
+import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
 export interface SwayingChainRef {
   pivot: THREE.Object3D;
@@ -14,6 +14,7 @@ export interface MonumentBuildResult {
   group: THREE.Group;
   swayingChains: SwayingChainRef[];
   cutawayWallGroup: THREE.Group;
+  cutawayBlockMaterial: THREE.MeshStandardMaterial;
   torchLights: THREE.PointLight[];
   torchFlames: THREE.Mesh[];
   perchPoints: THREE.Vector3[];
@@ -166,21 +167,21 @@ interface BlockPlacement {
 function pickLimestoneBlockTint(rand: () => number, yWorld: number): number {
   const c = new THREE.Color();
   const roll = rand();
-  if (roll < 0.15) {
-    c.setRGB(0.76, 0.76, 0.73); // Darker soot-weathered stone
-  } else if (roll < 0.36) {
-    c.setRGB(1.06, 1.03, 0.96); // Warm buff Lutetian limestone
-  } else if (roll < 0.58) {
-    c.setRGB(0.91, 0.92, 0.90); // Cool weathered grey
-  } else if (roll > 0.91) {
-    c.setRGB(1.13, 1.11, 1.05); // Pale chalky ashlar
+  if (roll < 0.12) {
+    c.setRGB(0.8, 0.8, 0.77);
+  } else if (roll < 0.3) {
+    c.setRGB(0.89, 0.89, 0.86);
+  } else if (roll < 0.54) {
+    c.setRGB(1.03, 1.01, 0.95);
+  } else if (roll > 0.86) {
+    c.setRGB(1.07, 1.05, 0.99);
   } else {
-    const v = 0.92 + rand() * 0.16;
-    c.setRGB(v * 1.01, v, v * 0.96);
+    const v = 0.92 + rand() * 0.14;
+    c.setRGB(v * 1.01, v, v * 0.97);
   }
   // Slightly darker & earthier on the lower plinth courses near the ground
   if (yWorld < 1.1) {
-    c.multiplyScalar(0.84 + rand() * 0.12);
+    c.multiplyScalar(0.88 + rand() * 0.1);
   }
   return c.getHex();
 }
@@ -205,9 +206,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     return g;
   };
 
-  // Core dimensions (meters)
-  const W = 14.0;
-  const D = 12.0;
+  // Core dimensions (meters) — aligned with Viollet-le-Duc / Sauval (~14×12m base, ~4.6m podium, ~9.8m piers)
+  const W = 14.4;
+  const D = 12.4;
   const H_PODIUM = 4.6;
   const BASE_DEPTH = 1.4;
 
@@ -219,7 +220,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // Dark recessed mortar core material (sits slightly recessed behind physical 3D stone blocks!)
   const mortarCoreMat = new THREE.MeshStandardMaterial({
-    color: 0x36342e,
+    color: 0x59534a,
     roughness: 0.98,
     metalness: 0.0,
   });
@@ -322,12 +323,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   ) {
     const span = opts.end - opts.start;
     const rowH = (opts.yEnd - opts.yStart) / opts.rows;
-    const mortarGap = 0.024;
+    const mortarGap = 0.018;
 
     for (let r = 0; r < opts.rows; r++) {
       const yCenter = opts.yStart + (r + 0.5) * rowH;
       const isPlinth = yCenter < 0.85;
-      const avgBlockLen = isPlinth ? 1.15 : 0.92;
+      const avgBlockLen = isPlinth ? 1.15 : 0.86;
       const stagger = (r % 2) * (avgBlockLen * 0.48);
 
       let cursor = opts.start - stagger;
@@ -394,7 +395,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     normalSign: -1,
     yStart: 0.82,
     yEnd: H_PODIUM - 0.24,
-    rows: 9,
+    rows: 8,
     thickness: 0.32,
   });
 
@@ -418,7 +419,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     normalSign: 1,
     yStart: 0.82,
     yEnd: H_PODIUM - 0.24,
-    rows: 9,
+    rows: 8,
     thickness: 0.32,
   });
 
@@ -446,7 +447,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       normalSign: 1,
       yStart: 0.82,
       yEnd: H_PODIUM - 0.24,
-      rows: 9,
+      rows: 8,
       thickness: 0.32,
     });
   }
@@ -569,7 +570,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     normalSign: -1,
     yStart: 0.82,
     yEnd: H_PODIUM - 0.24,
-    rows: 9,
+    rows: 8,
     thickness: 0.32,
     skipCheck: skipLeftOpenings,
   });
@@ -688,7 +689,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       rUv.setXY(i, rUv.getX(i) / CORNICE_TILE, rUv.getY(i) / CORNICE_TILE);
     }
     syncAoUv1(ribGeo);
-    const rib = new THREE.Mesh(ribGeo, materials.corniceStone);
+    const rib = new THREE.Mesh(ribGeo, materials.ashlarStone);
     rib.position.set(rx, 0.12, -0.4);
     rib.scale.set(1, 0.985, 0.985);
     vaultGroup.add(rib);
@@ -696,7 +697,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   const innerDoorFrame = new THREE.Mesh(
     trackGeo(createMetricBox(0.32, 2.35, 1.65, CORNICE_TILE, CORNICE_TILE)),
-    materials.corniceStone,
+    materials.ashlarStone,
   );
   innerDoorFrame.position.set(3.45, 1.32, -0.4);
   vaultGroup.add(innerDoorFrame);
@@ -715,7 +716,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   // Central courtyard stone hatch (C) with iron lifting ring
   const hatchFrame = new THREE.Mesh(
     trackGeo(createMetricBox(1.75, 0.14, 1.75, CORNICE_TILE, CORNICE_TILE)),
-    materials.corniceStone,
+    materials.ashlarStone,
   );
   hatchFrame.position.set(0, H_PODIUM + 0.05, -0.4);
   hatchFrame.receiveShadow = true;
@@ -757,7 +758,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
     const flankCap = new THREE.Mesh(
       trackGeo(createMetricBox(0.84, 0.22, 3.45, CORNICE_TILE, CORNICE_TILE)),
-      materials.corniceStone,
+      materials.ashlarStone,
     );
     flankCap.position.set(side * (stairW / 2 + 0.36), 3.72, D / 2 + 1.35);
     flankCap.castShadow = true;
@@ -860,7 +861,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const stepW = s < 3 ? stairW + 0.95 : stairW - 0.08;
     const step = new THREE.Mesh(
       trackGeo(createMetricBox(stepW, sy + 0.25, stepRun + 0.06, CORNICE_TILE, CORNICE_TILE, s * 0.11, 0)),
-      materials.corniceStone,
+      materials.ashlarStone,
     );
     step.position.set(0, sy / 2 - 0.1, sz);
     step.castShadow = true;
@@ -871,7 +872,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(
       trackGeo(createMetricBox(0.42, 0.65, 4.1, CORNICE_TILE, CORNICE_TILE)),
-      materials.corniceStone,
+      materials.ashlarStone,
     );
     cheek.position.set(side * (stairW / 2 + 0.22), H_PODIUM + 0.32, 4.15);
     cheek.castShadow = true;
@@ -885,24 +886,24 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const pillarGroup = new THREE.Group();
   group.add(pillarGroup);
 
-  const PILLAR_H = 10.3;
-  const PILLAR_W = 1.18; // Monumental chunky medieval proportions matching reference!
-  const xCoords = [-6.32, -3.79, -1.26, 1.26, 3.79, 6.32];
-  const zCoords = [-5.32, -3.19, -1.06, 1.06, 3.19, 5.32];
+  const PILLAR_H = 9.8;
+  const PILLAR_W = 1.18;
+  const xCoords = [-6.3, -3.78, -1.26, 1.26, 3.78, 6.3];
+  const zCoords = [-5.3, -3.18, -1.06, 1.06, 3.18, 5.3];
 
   const pillarCoords: [number, number][] = [];
   for (const x of xCoords) pillarCoords.push([x, zCoords[0]]);
   for (let i = 1; i < zCoords.length; i++) pillarCoords.push([xCoords[0], zCoords[i]]);
   for (let i = 1; i < zCoords.length; i++) pillarCoords.push([xCoords[xCoords.length - 1], zCoords[i]]);
 
-  const tierHeights = [3.18, 6.48, 9.78];
+  const tierHeights = [3.05, 6.25, 9.4];
 
   // Recessed dark mortar core column inside each pillar so gaps between physical stone blocks look deep & solid
   const coreColGeo = trackGeo(new THREE.BoxGeometry(PILLAR_W - 0.12, PILLAR_H - 0.12, PILLAR_W - 0.12));
 
-  const courseCount = 21;
+  const courseCount = 19;
   const courseH = PILLAR_H / courseCount;
-  const jointGap = 0.024;
+  const jointGap = 0.018;
 
   pillarCoords.forEach(([px, pz]) => {
     const coreMesh = new THREE.Mesh(coreColGeo, mortarCoreMat);
@@ -915,7 +916,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       const cy = H_PODIUM + (c + 0.5) * courseH;
       const isBaseCourse = c === 0;
       const isCapCourse = c === courseCount - 1;
-      const isTierCourse = c === 6 || c === 13;
+      const isTierCourse = c === 5 || c === 11 || c === 17;
 
       if (isBaseCourse || isCapCourse || isTierCourse) {
         // Monolithic wider limestone plinth / stringcourse / capstone block
@@ -987,7 +988,18 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     list: BlockPlacement[],
     mat: THREE.Material,
   ): THREE.InstancedMesh {
-    const inst = new THREE.InstancedMesh(sculptedBlockGeo, mat, list.length);
+    // Clone the block geometry so each InstancedMesh owns its per-block UV transform attribute
+    const blockGeo = trackGeo(sculptedBlockGeo.clone());
+    const uvRand = mulberry32(48271);
+    const uvOffsets = new Float32Array(list.length * 3);
+    for (let i = 0; i < list.length; i++) {
+      uvOffsets[i * 3] = uvRand();
+      uvOffsets[i * 3 + 1] = uvRand();
+      uvOffsets[i * 3 + 2] = uvRand() * Math.PI * 2;
+    }
+    blockGeo.setAttribute('aStoneUv', new THREE.InstancedBufferAttribute(uvOffsets, 3));
+
+    const inst = new THREE.InstancedMesh(blockGeo, mat, list.length);
     inst.castShadow = true;
     inst.receiveShadow = true;
 
@@ -1009,12 +1021,13 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
 
   // Solid podium & 16 pillars physical 3D stone courses
-  podiumGroup.add(createInstancedMasonry(solidBlocks, materials.corniceStone));
+  podiumGroup.add(createInstancedMasonry(solidBlocks, materials.ashlarStone));
 
   // Cutaway wall physical 3D stone courses (inherits smooth transparency/fade!)
-  const cutawayBlockMat = materials.corniceStone.clone();
+  const cutawayBlockMat = materials.ashlarStone.clone();
   cutawayBlockMat.transparent = true;
   cutawayBlockMat.opacity = 1.0;
+  configureAshlarMaterial(cutawayBlockMat);
   ownedMats.push(cutawayBlockMat);
   cutawayWallGroup.add(createInstancedMasonry(cutawayBlocks, cutawayBlockMat));
 
@@ -1138,9 +1151,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const pivot = new THREE.Group();
     pivot.position.set(wx, wy, wz);
 
-    // Select roughly every third rig (about 12–14 across all 3 tiers) to carry a toggleable silhouette
+    // Select roughly every second rig (about 18–20 across all 3 tiers) to carry a toggleable silhouette
     const idx = rigCounter++;
-    const carriesFigure = idx % 3 === 1 && hangedFigures.length < 14;
+    const carriesFigure = idx % 2 === 1 && hangedFigures.length < 20;
     const effectiveLen = carriesFigure ? Math.min(length, 0.78 + rand() * 0.22) : length;
 
     // Multi-turn coiled hemp rope lashing or forged iron band wrapped around the oak beam
@@ -1321,13 +1334,20 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       ladder.add(rung);
     }
     ladder.position.set(basePos[0], basePos[1], basePos[2]);
-    ladder.rotation.set(tiltX, rotY, tiltZ);
+    // ZYX order: yaw first (align the ladder plane with the wall), then lean in world space
+    ladder.rotation.set(tiltX, rotY, tiltZ, 'ZYX');
     beamsGroup.add(ladder);
   }
 
-  addWoodenLadder([-4.8, H_PODIUM, -4.15], 7.1, -0.17, 0.04, 0.12);
-  addWoodenLadder([5.05, H_PODIUM, -1.95], 6.8, 0.02, -0.16, Math.PI / 2 - 0.08);
-  addWoodenLadder([2.6, H_PODIUM + tierHeights[0] - 0.1, -4.75], 6.9, -0.12, 0.03, -0.05);
+  // Ladders kept strictly to the three beamed sides of the colonnade, each foot resting on the
+  // podium deck and the top rails landing against a real oak beam (tier 2 = +6.25 m, tier 3 = +9.40 m).
+  // Back row (z = -5.3): tiltX < 0 leans the ladder toward -Z.
+  addWoodenLadder([-2.52, H_PODIUM, -3.3], 9.6, -0.21, 0, 0);
+  addWoodenLadder([2.52, H_PODIUM, -3.97], 6.4, -0.21, 0, 0);
+  // Right row (x = +6.3): rotY = π/2, negative tiltZ leans the ladder toward +X.
+  addWoodenLadder([4.3, H_PODIUM, 2.12], 9.6, 0, -0.21, Math.PI / 2);
+  // Left row (x = -6.3): positive tiltZ leans the ladder toward -X.
+  addWoodenLadder([-4.97, H_PODIUM, 0.0], 6.4, 0, 0.21, Math.PI / 2);
 
   // =========================================================================
   // 6. WROUGHT-IRON WALL TORCHES
@@ -1368,6 +1388,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     group,
     swayingChains,
     cutawayWallGroup,
+    cutawayBlockMaterial: cutawayBlockMat,
     torchLights,
     torchFlames,
     perchPoints,

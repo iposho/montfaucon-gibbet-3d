@@ -24,7 +24,7 @@ export default function App() {
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [showHotspots, setShowHotspots] = useState(true);
   const [showBirds, setShowBirds] = useState(true);
-  const [showFigures, setShowFigures] = useState(false);
+  const [showFigures, setShowFigures] = useState(true);
   const [windStrength, setWindStrength] = useState(0.55);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
@@ -165,6 +165,24 @@ export default function App() {
         ref={canvasMountRef}
         className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
         aria-label={locale.canvasAriaLabel}
+      />
+
+      {/* Subtle photographic vignette & film grain over the WebGL canvas */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[5]"
+        style={{
+          background:
+            'radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 52%, rgba(18,21,24,0.26) 100%)',
+        }}
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 z-[5] opacity-[0.05] mix-blend-overlay"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")",
+        }}
+        aria-hidden="true"
       />
 
       {/* Graceful fallback if WebGL is unavailable */}

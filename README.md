@@ -1,5 +1,7 @@
 # Gibet de Montfaucon — Interactive 3D Historical Panorama
 
+![Gibet de Montfaucon — Interactive 3D Historical Panorama](public/assets/readme-hero.jpg)
+
 An interactive, museum-grade 3D WebGL architectural reconstruction and panoramic simulator of the medieval **Gibbet of Montfaucon** (*Gibet de Montfaucon*), the principal royal gallows (*fourches patibulaires*) of medieval Paris and the Kingdom of France.
 
 Built with **React**, **TypeScript**, **Three.js**, and **Tailwind CSS**, the application reconstructs the Butte de Montfaucon and its surrounding Parisian horizon based on the architectural plates of **Eugène Viollet-le-Duc**, the historical chronicles of **Henri Sauval**, 17th–19th-century engravings, and multilingual historical records.
@@ -21,7 +23,7 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 
 ### 3D Architectural & Environmental Reconstruction
 - **Physical 3D Stone Masonry:** Podium walls, overhanging weathered cornice slabs, voussoir arches, and all 16 pillars are built from instanced, hand-hewn beveled limestone ashlar blocks over dark recessed mortar cores.
-- **Procedural PBR & World-Space Weathering Shader:** Runtime-generated 1024×1024 albedo, Sobel normal, roughness, AO, and metalness maps augmented with a custom GLSL `onBeforeCompile` shader that applies non-repeating world-space mineral variation, rainwater runoff streaks, basal dampness/moss, and upward-facing stone lichen.
+- **Procedural PBR + Scanned CC0 Materials:** Runtime-generated 1024×1024 albedo, Sobel normal, roughness, AO, and metalness maps augmented with a custom GLSL `onBeforeCompile` shader that applies non-repeating world-space mineral variation, rainwater runoff streaks, basal dampness/moss, and upward-facing stone lichen. On startup the scene asynchronously upgrades limestone, ground and road materials to 2K scanned Poly Haven CC0 PBR sets (with per-block UV rotation and automatic fallback to the procedural maps offline); see `public/textures/CREDITS.md`.
 - **Interactive Cutaway Cross-Section:** Smoothly dissolves the western masonry wall to reveal the pointed Gothic barrel-vaulted underground charnel house, wrought-iron barred opening, and central floor trapdoor (`C` on Viollet-le-Duc's plan).
 - **Parisian Landscape & Landmarks:**
   - Raised *Butte de Montfaucon* mound, winding dirt track from the Paris–Meaux road, stepped Gothic wayside cross, and medieval travelers.
@@ -33,8 +35,8 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 - **4 Dynamic Atmosphere & Sky Modes:** *Overcast Day*, *Crimson Dusk*, *Morning Fog*, and *Moonlit Night* — with procedural animated FBM cloud canopy, horizon-matched exponential fog, and flickering wall torches at dusk and night.
 - **Scene Element Toggles:**
   - **Birds (`Птицы` / `Birds` / `Oiseaux`):** Toggle the flock of 26 circling ravens and 10 perched ravens (also mutes synthesized raven calls in ambient audio).
-  - **Historical Figures (`Висельники` / `Hanged` / `Pendus`):** Toggle non-graphic, museum-grade medieval shrouded silhouettes suspended from selected gallows bays with weighted wind-sway physics (off by default).
-  - **Architectural Markers:** Toggle 7 interactive 3D-projected hotspot pins with smooth camera fly-to transitions and historical annotations.
+  - **Historical Figures (`Висельники` / `Hanged` / `Pendus`):** Toggle non-graphic, museum-grade medieval shrouded silhouettes suspended from selected gallows bays with weighted wind-sway physics (enabled by default for the reference panorama).
+  - **Architectural Markers:** Toggle 8 interactive 3D-projected hotspot pins (including the central **Charnel Well / Trapdoor `C`** above the ossuary cellar) with smooth camera fly-to transitions and historical annotations.
   - **Cutaway, Auto-Orbit & Wind Strength Slider:** Real-time control over podium cutaway, slow panoramic orbit, and hilltop wind intensity affecting cloud drift, chain sway, and ambient wind sound.
 - **100% Procedural Web Audio Soundscape:** Synthesized pink-noise hilltop wind gusts modulated by the wind slider, subtle metallic chain creaks, and distant raven calls — zero external audio dependencies.
 

@@ -132,12 +132,16 @@ function buildWaysideCross(
 
 /**
  * Builds a subtle cloaked medieval traveler silhouette with wooden staff.
+ * When `faceTexturePath` is supplied, adds an Easter egg monk portrait inside the hood
+ * along with a Franciscan rope cincture around the waist.
  */
 function buildMedievalTraveler(
   cloakColor: number,
   materials: MaterialLibrary,
   trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
   ownedMats: THREE.Material[],
+  faceTexturePath?: string,
+  ownedTex?: THREE.Texture[],
 ): THREE.Group {
   const person = new THREE.Group();
   const cloakMat = new THREE.MeshStandardMaterial({
@@ -166,11 +170,36 @@ function buildMedievalTraveler(
   person.add(mantle);
 
   // Hooded head
-  const hood = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 8, 7)), cloakMat);
+  const hood = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 10, 8)), cloakMat);
   hood.position.set(0, 1.54, 0.02);
   hood.scale.set(0.95, 1.12, 1.05);
   hood.castShadow = true;
   person.add(hood);
+
+  if (faceTexturePath) {
+    // Franciscan rope belt around the waist
+    const belt = new THREE.Mesh(
+      trackGeo(new THREE.TorusGeometry(0.21, 0.018, 6, 16)),
+      materials.hempRope,
+    );
+    belt.rotation.x = Math.PI / 2;
+    belt.position.y = 0.96;
+    person.add(belt);
+
+    // Front-facing portrait inset inside the monk's cowl (Easter egg visible up close)
+    const tex = new THREE.TextureLoader().load(faceTexturePath);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    ownedTex?.push(tex);
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.92,
+      metalness: 0.0,
+    });
+    ownedMats.push(faceMat);
+    const faceDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.115, 20)), faceMat);
+    faceDisc.position.set(0, 1.54, 0.168);
+    person.add(faceDisc);
+  }
 
   // Wooden walking staff
   const staff = new THREE.Mesh(
@@ -204,17 +233,17 @@ function buildMedievalParisPanorama(
     metalness: 0.04,
   });
   const cathedralStone = new THREE.MeshStandardMaterial({
-    color: 0xc2b9a7,
+    color: 0xa8a294,
     roughness: 0.88,
     metalness: 0.02,
   });
   ownedMats.push(cityRoofWarm, cathedralStone);
 
-  // Position Paris ramparts along an arc down in the (+X, +Z) Seine valley
+  // Position Paris ramparts along a distant arc on the right-hand horizon of the panorama
   const arcCenter = new THREE.Vector3(0, -10.5, 0);
-  const wallRadius = 96;
-  const startAngle = -0.22; // slightly toward -Z
-  const endAngle = 1.12; // sweeping across toward +Z
+  const wallRadius = 150;
+  const startAngle = 0.95;
+  const endAngle = 2.25;
   const towerCount = 10;
 
   const towerPositions: THREE.Vector3[] = [];
@@ -316,13 +345,13 @@ function buildMedievalParisPanorama(
   // Positioned & angled in 3/4 profile so BOTH the twin flat-topped West Towers + Great Rose Window
   // AND the long flying-buttress Nave + Crossing Flèche spire read immediately from Montfaucon!
   const notreDame = new THREE.Group();
-  const ndAngle = 0.36;
-  const ndRadius = wallRadius + 15;
+  const ndAngle = 1.62;
+  const ndRadius = wallRadius + 18;
   notreDame.position.set(Math.cos(ndAngle) * ndRadius, -10.2, Math.sin(ndAngle) * ndRadius);
   // Orient West Facade (local -Z) at an exact 30° 3/4 turn facing Montfaucon,
   // with the Twin West Towers on the left and the flying-buttress Nave + Flèche extending right
   notreDame.rotation.y = 0.69;
-  notreDame.scale.setScalar(1.12);
+  notreDame.scale.setScalar(0.62);
 
   const archDarkMat = new THREE.MeshStandardMaterial({
     color: 0x262930,
@@ -330,7 +359,7 @@ function buildMedievalParisPanorama(
     metalness: 0.05,
   });
   const galleryAccentMat = new THREE.MeshStandardMaterial({
-    color: 0xd0c7b4,
+    color: 0xb4ad9e,
     roughness: 0.86,
     metalness: 0.02,
   });
@@ -612,11 +641,12 @@ function buildMedievalParisPanorama(
 
   // Additional medieval Parisian Gothic church spires (Sainte-Chapelle, Saint-Martin, Abbeys)
   const spireSpecs: [number, number, number, number][] = [
-    [0.06, wallRadius + 14, 13.5, 10.5],
-    [0.2, wallRadius + 13, 10.5, 12.2],
-    [0.64, wallRadius + 15, 13.0, 11.8],
-    [0.82, wallRadius + 11, 11.5, 9.5],
-    [0.98, wallRadius + 14, 14.5, 11.0],
+    [1.0, wallRadius + 16, 11.5, 9.5],
+    [1.18, wallRadius + 14, 9.5, 11.2],
+    [1.42, wallRadius + 18, 12.0, 10.8],
+    [1.82, wallRadius + 15, 10.5, 9.0],
+    [2.02, wallRadius + 17, 12.5, 10.0],
+    [2.18, wallRadius + 13, 9.5, 8.5],
   ];
 
   for (const [ang, rad, baseH, spireH] of spireSpecs) {
@@ -981,6 +1011,8 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
         }
 
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -1013,20 +1045,21 @@ export function buildSurroundings(
 
   // 2. Gothic Wayside Stone Cross at the Paris-Meaux road fork
   const cross = buildWaysideCross(materials, trackGeo);
-  const crossX = 15.0;
-  const crossZ = -7.8;
+  const crossX = -11.5;
+  const crossZ = -9.5;
   cross.position.set(crossX, groundHeightAt(crossX, crossZ) - 0.04, crossZ);
-  cross.rotation.y = -0.68;
+  cross.rotation.y = 0.48;
   group.add(cross);
 
   // 3. Subtle medieval travelers walking along the road past the cross toward Paris
-  const travelerSpecs: [number, number, number, number][] = [
-    [13.4, -9.6, 0.42, 0x3b3329],
-    [22.4, -3.2, 0.55, 0x453b2f],
-    [24.1, -1.9, 0.5, 0x35312c],
+  // First figure beside the wayside cross is the Easter egg monk facing the cross camera
+  const travelerSpecs: [number, number, number, number, string?][] = [
+    [-9.8, -11.6, -2.26, 0x3b3025, '/assets/easter-egg-monk.jpg'],
+    [-13.8, -12.5, 0.58, 0x453b2f],
+    [-6.4, -10.6, 0.35, 0x35312c],
   ];
-  for (const [tx, tz, rotY, color] of travelerSpecs) {
-    const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats);
+  for (const [tx, tz, rotY, color, faceTex] of travelerSpecs) {
+    const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats, faceTex);
     traveler.position.set(tx, groundHeightAt(tx, tz), tz);
     traveler.rotation.y = rotY;
     group.add(traveler);
@@ -1034,14 +1067,17 @@ export function buildSurroundings(
 
   // 4. Medieval Paris Panorama on the valley horizon
   const paris = buildMedievalParisPanorama(materials, trackGeo, ownedMats);
+  // Seat the distant city down in the Seine valley, far below the hilltop
+  paris.position.y = -12.0;
   group.add(paris);
 
   // 4b. Hôpital Saint-Louis pavilion & walled garden in the southwestern valley plain
   const hospital = buildHopitalSaintLouis(materials, trackGeo, ownedMats);
-  const hx = 28.0;
-  const hz = 58.0;
+  const hx = 72.0;
+  const hz = 132.0;
   hospital.position.set(hx, groundHeightAt(hx, hz) - 0.35, hz);
   hospital.rotation.y = -0.35;
+  hospital.scale.setScalar(0.82);
   group.add(hospital);
 
   // 4c. Distant suburb villages & church spires (La Villette / Belleville) behind the mound
