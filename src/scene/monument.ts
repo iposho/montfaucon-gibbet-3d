@@ -974,7 +974,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     gfUv.setXY(i, gfUv.getX(i) / PODIUM_TILE_U, gfUv.getY(i) / PODIUM_TILE_V);
   }
   syncAoUv1(gateFacadeGeo);
-  const gateFacade = new THREE.Mesh(gateFacadeGeo, mortarCoreMat);
+  const gateFacade = new THREE.Mesh(gateFacadeGeo, materials.ashlarStone);
   gateFacade.position.set(0, 0, portalZ - 0.35);
   gateFacade.castShadow = true;
   gateFacade.receiveShadow = true;
@@ -1023,12 +1023,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   for (let v = 0; v < 11; v++) {
     const a = Math.PI - ((v + 0.5) / 11) * Math.PI;
     const isKeystone = v === 5;
-    const rOff = isKeystone ? gateArchR + 0.2 : gateArchR + 0.16;
+    const rOff = isKeystone ? gateArchR + 0.2 : gateArchR + 0.17;
     const vx = Math.cos(a) * rOff;
     const vy = gateSpringY + Math.sin(a) * rOff;
     solidBlocks.push({
-      pos: [vx, vy, portalZ + (isKeystone ? 0.09 : 0.04)],
-      scale: isKeystone ? [0.42, 0.52, 0.98] : [0.36, 0.36, 0.9],
+      pos: [vx, vy, portalZ + (isKeystone ? 0.1 : 0.06)],
+      scale: isKeystone ? [0.44, 0.54, 1.02] : [0.42, 0.42, 0.96],
       rot: [0, 0, a - Math.PI / 2],
       colorHex: pickLimestoneBlockTint(rand, vy),
     });
@@ -1057,7 +1057,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const doorPivot = new THREE.Group();
     // Swung wide open outward against the stone portal cheeks (zero clipping into steps)
     doorPivot.position.set(side * (gateArchR - 0.02), 0.68, portalZ + 0.46);
-    doorPivot.rotation.y = side === -1 ? -2.35 : 2.35;
+    doorPivot.rotation.y = side === -1 ? -1.85 : 1.85;
 
     const leafW = gateArchR - 0.08;
     const straightH = 1.25;
