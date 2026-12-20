@@ -111,10 +111,10 @@ function createWeatheredBeamGeo(
 
 /**
  * Creates an organically chamfered, hand-hewn medieval limestone ashlar block geometry (unit 1×1×1).
- * Subdivided edges are slightly tapered inward & micro-chiseled so every single block catches
- * realistic grazing overcast light and gives the pillars and podium a genuine photographic silhouette.
+ * Supports 3 distinct weathering variants (0: dressed, 1: chipped corner, 2: pitted/cracked)
+ * so pillars and podium courses have an authentic, non-repeating 14th-century silhouette.
  */
-function createSculptedStoneBlockGeo(): THREE.BoxGeometry {
+function createSculptedStoneBlockGeo(variant = 0): THREE.BoxGeometry {
   const geo = new THREE.BoxGeometry(1, 1, 1, 3, 2, 3);
   const pos = geo.attributes.position;
 
@@ -134,24 +134,36 @@ function createSculptedStoneBlockGeo(): THREE.BoxGeometry {
     const edgeCount = onEdgeX + onEdgeY + onEdgeZ;
 
     if (edgeCount === 2) {
-      // Bevel along stone arrises
-      x *= onEdgeX ? 0.965 : 1.0;
-      y *= onEdgeY ? 0.945 : 1.0;
-      z *= onEdgeZ ? 0.965 : 1.0;
+      x *= onEdgeX ? 0.962 : 1.0;
+      y *= onEdgeY ? 0.942 : 1.0;
+      z *= onEdgeZ ? 0.962 : 1.0;
     } else if (edgeCount === 3) {
-      // Slightly more worn/chipped stone corners
-      x *= 0.945;
-      y *= 0.92;
-      z *= 0.945;
+      x *= 0.94;
+      y *= 0.915;
+      z *= 0.94;
+    }
+
+    // Variant 1: noticeable chipped top-right corner & worn upper edge
+    if (variant === 1 && x > 0.25 && y > 0.2 && z > 0.25) {
+      x *= 0.87;
+      y *= 0.86;
+      z *= 0.88;
+    }
+    // Variant 2: diagonal fracture notch & pitted face
+    if (variant === 2 && x < -0.22 && y < -0.18 && z > 0.2) {
+      x *= 0.88;
+      y *= 0.88;
+      z *= 0.86;
     }
 
     // Subtle hand-dressed chisel irregularity
+    const phase = variant * 2.1;
     const chiseled =
-      Math.sin(x * 13.7 + y * 9.3 + z * 11.1) * 0.014 +
-      Math.cos(x * 23.1 - z * 19.7) * 0.008;
-    x += Math.sign(x || 1) * chiseled * 0.6;
-    y += Math.sign(y || 1) * chiseled * 0.45;
-    z += Math.sign(z || 1) * chiseled * 0.6;
+      Math.sin(x * 13.7 + y * 9.3 + z * 11.1 + phase) * 0.015 +
+      Math.cos(x * 23.1 - z * 19.7 - phase) * 0.009;
+    x += Math.sign(x || 1) * chiseled * 0.65;
+    y += Math.sign(y || 1) * chiseled * 0.48;
+    z += Math.sign(z || 1) * chiseled * 0.65;
 
     pos.setXYZ(i, x, y, z);
   }
@@ -835,6 +847,24 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
   vaultGroup.add(ossuaryGroup);
 
+  // Subtle dusty daylight shafts slanting inward through the western cellar grate into the ossuary
+  const rayMat = new THREE.MeshBasicMaterial({
+    color: 0xe8dcc4,
+    transparent: true,
+    opacity: 0.075,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  ownedMats.push(rayMat);
+  const rayGeo = trackGeo(new THREE.PlaneGeometry(4.2, 1.35));
+  for (const rzOff of [-0.45, 0.0, 0.45]) {
+    const ray = new THREE.Mesh(rayGeo, rayMat);
+    ray.position.set(-4.3, 1.45, -0.4 + rzOff);
+    ray.rotation.set(0.18, 0.0, -0.46);
+    vaultGroup.add(ray);
+  }
+
   // Central courtyard stone hatch (C) with iron lifting ring
   const hatchFrame = new THREE.Mesh(
     trackGeo(createMetricBox(1.75, 0.14, 1.75, CORNICE_TILE, CORNICE_TILE)),
@@ -932,19 +962,30 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   for (let v = 0; v < 11; v++) {
     const a = Math.PI - ((v + 0.5) / 11) * Math.PI;
-    const vx = Math.cos(a) * (gateArchR + 0.16);
-    const vy = gateSpringY + Math.sin(a) * (gateArchR + 0.16);
+    const isKeystone = v === 5;
+    const rOff = isKeystone ? gateArchR + 0.2 : gateArchR + 0.16;
+    const vx = Math.cos(a) * rOff;
+    const vy = gateSpringY + Math.sin(a) * rOff;
     solidBlocks.push({
-      pos: [vx, vy, portalZ + 0.04],
-      scale: [0.36, 0.36, 0.9],
+      pos: [vx, vy, portalZ + (isKeystone ? 0.09 : 0.04)],
+      scale: isKeystone ? [0.42, 0.52, 0.98] : [0.36, 0.36, 0.9],
       rot: [0, 0, a - Math.PI / 2],
       colorHex: pickLimestoneBlockTint(rand, vy),
     });
   }
 
+  // Soft warm bounce light inside the entrance portal arch for architectural depth
+  const portalBounce = new THREE.PointLight(0xd8c3a3, 0.85, 8.5, 1.9);
+  portalBounce.position.set(0, 2.35, portalZ - 0.65);
+  entranceGroup.add(portalBounce);
+
+  const studGeo = trackGeo(new THREE.SphereGeometry(0.024, 6, 5));
+  const hingeBarrelGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.18, 8));
+  const ringHandleGeo = trackGeo(new THREE.TorusGeometry(0.085, 0.018, 6, 14));
+
   for (const side of [-1, 1]) {
     const doorPivot = new THREE.Group();
-    doorPivot.position.set(side * (gateArchR - 0.04), 0.22, portalZ + 0.15);
+    doorPivot.position.set(side * (gateArchR - 0.04), 0.44, portalZ + 0.15);
     doorPivot.rotation.y = side === -1 ? -0.92 : 0.68;
 
     const leafW = gateArchR - 0.05;
@@ -965,7 +1006,24 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       );
       strap.position.set(-side * (leafW * 0.48), hy, 0);
       doorPivot.add(strap);
+
+      // Forged iron hinge barrel at the stone jamb
+      const barrel = new THREE.Mesh(hingeBarrelGeo, materials.wroughtIron);
+      barrel.position.set(-side * 0.02, hy, 0.08);
+      doorPivot.add(barrel);
+
+      // Forged iron rivets/studs along each strap
+      for (const sFrac of [0.22, 0.5, 0.78]) {
+        const stud = new THREE.Mesh(studGeo, materials.wroughtIron);
+        stud.position.set(-side * (leafW * sFrac), hy, 0.095);
+        doorPivot.add(stud);
+      }
     }
+
+    // Forged iron drop-ring pull handle
+    const handleRing = new THREE.Mesh(ringHandleGeo, materials.wroughtIron);
+    handleRing.position.set(-side * (leafW * 0.8), 1.18, 0.11);
+    doorPivot.add(handleRing);
 
     entranceGroup.add(doorPivot);
   }
@@ -1102,44 +1160,67 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   });
 
   // Build the two high-efficiency InstancedMeshes for ALL physical 3D stone ashlar blocks!
-  const sculptedBlockGeo = trackGeo(createSculptedStoneBlockGeo());
+  // 3 distinct sculpted limestone block variants (dressed, chipped corner, pitted/cracked)
+  const blockVariants = [
+    trackGeo(createSculptedStoneBlockGeo(0)),
+    trackGeo(createSculptedStoneBlockGeo(1)),
+    trackGeo(createSculptedStoneBlockGeo(2)),
+  ];
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();
 
   function createInstancedMasonry(
     list: BlockPlacement[],
     mat: THREE.Material,
-  ): THREE.InstancedMesh {
-    // Clone the block geometry so each InstancedMesh owns its per-block UV transform attribute
-    const blockGeo = trackGeo(sculptedBlockGeo.clone());
+  ): THREE.Group {
+    const grp = new THREE.Group();
     const uvRand = mulberry32(48271);
-    const uvOffsets = new Float32Array(list.length * 3);
+    const buckets: BlockPlacement[][] = [[], [], []];
     for (let i = 0; i < list.length; i++) {
-      uvOffsets[i * 3] = uvRand();
-      uvOffsets[i * 3 + 1] = uvRand();
-      uvOffsets[i * 3 + 2] = uvRand() * Math.PI * 2;
-    }
-    blockGeo.setAttribute('aStoneUv', new THREE.InstancedBufferAttribute(uvOffsets, 3));
-
-    const inst = new THREE.InstancedMesh(blockGeo, mat, list.length);
-    inst.castShadow = true;
-    inst.receiveShadow = true;
-
-    for (let i = 0; i < list.length; i++) {
-      const b = list[i];
-      dummy.position.set(b.pos[0], b.pos[1], b.pos[2]);
-      dummy.rotation.set(b.rot[0], b.rot[1], b.rot[2]);
-      dummy.scale.set(b.scale[0], b.scale[1], b.scale[2]);
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-      cTmp.setHex(b.colorHex);
-      inst.setColorAt(i, cTmp);
+      const r = uvRand();
+      const vIdx = r < 0.56 ? 0 : r < 0.8 ? 1 : 2;
+      buckets[vIdx].push(list[i]);
     }
 
-    inst.instanceMatrix.needsUpdate = true;
-    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    inst.computeBoundingSphere();
-    return inst;
+    for (let vIdx = 0; vIdx < 3; vIdx++) {
+      const sub = buckets[vIdx];
+      if (sub.length === 0) continue;
+      const blockGeo = trackGeo(blockVariants[vIdx].clone());
+      const uvOffsets = new Float32Array(sub.length * 3);
+      for (let i = 0; i < sub.length; i++) {
+        uvOffsets[i * 3] = uvRand();
+        uvOffsets[i * 3 + 1] = uvRand();
+        uvOffsets[i * 3 + 2] = uvRand() * Math.PI * 2;
+      }
+      blockGeo.setAttribute('aStoneUv', new THREE.InstancedBufferAttribute(uvOffsets, 3));
+
+      const inst = new THREE.InstancedMesh(blockGeo, mat, sub.length);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+
+      for (let i = 0; i < sub.length; i++) {
+        const b = sub[i];
+        // Subtle hand-laid medieval micro-jitter in position & tilt
+        const jx = (uvRand() - 0.5) * 0.022;
+        const jy = (uvRand() - 0.5) * 0.014;
+        const jz = (uvRand() - 0.5) * 0.022;
+        const jrot = (uvRand() - 0.5) * 0.024;
+        dummy.position.set(b.pos[0] + jx, b.pos[1] + jy, b.pos[2] + jz);
+        dummy.rotation.set(b.rot[0] + jrot * 0.5, b.rot[1] + jrot, b.rot[2] + jrot * 0.5);
+        dummy.scale.set(b.scale[0], b.scale[1], b.scale[2]);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        cTmp.setHex(b.colorHex);
+        inst.setColorAt(i, cTmp);
+      }
+
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      grp.add(inst);
+    }
+
+    return grp;
   }
 
   // Solid podium & 16 pillars physical 3D stone courses
@@ -1365,11 +1446,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       beam.receiveShadow = true;
       beamsGroup.add(beam);
 
-      // Forged wrought-iron mortise collars where each oak beam meets the stone pillars
+      // Forged wrought-iron mortise collars & carved stone corbel brackets under beam ends
       const collarW = alongX ? 0.09 : beamW + 0.045;
       const collarH = beamH + 0.045;
       const collarD = alongX ? beamD + 0.045 : 0.09;
       const collarGeo = trackGeo(new THREE.BoxGeometry(collarW, collarH, collarD));
+      const corbelGeo = trackGeo(new THREE.BoxGeometry(0.32, 0.24, 0.32));
       for (const endSign of [-1, 1]) {
         const collar = new THREE.Mesh(collarGeo, materials.wroughtIron);
         const cOff = endSign * (clearSpan / 2 - 0.06);
@@ -1380,6 +1462,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         );
         collar.castShadow = true;
         beamsGroup.add(collar);
+
+        const corbel = new THREE.Mesh(corbelGeo, materials.corniceStone);
+        const kOff = endSign * (clearSpan / 2 - 0.04);
+        corbel.position.set(
+          midX + (alongX ? kOff : 0),
+          by - 0.28,
+          midZ + (alongX ? 0 : kOff),
+        );
+        corbel.castShadow = true;
+        beamsGroup.add(corbel);
       }
 
       // Historically accurate per Viollet-le-Duc: horizontal oak crossbeams mortised

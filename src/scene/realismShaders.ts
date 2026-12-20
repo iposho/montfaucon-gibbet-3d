@@ -207,6 +207,15 @@ export function applyRealismShaderPatch(
         float pillarFoot = smoothstep(5.45, 4.7, vMfWorldPos.y) * smoothstep(4.52, 4.72, vMfWorldPos.y) * verticalFace;
         float grime = clamp(underCornice * 0.55 + pillarFoot * 0.48, 0.0, 0.65) * grimeNoise * uMfArchGrime;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.58, 0.50), grime);
+
+        // Worn bright center traffic path & mossy dark corners on the entrance staircase (+Z)
+        if (vMfWorldPos.z > 5.2 && vMfWorldPos.z < 12.2 && abs(vMfWorldPos.x) < 1.75 && vMfWorldPos.y < 4.75) {
+          float treadFace = smoothstep(0.55, 0.9, vMfWorldNormal.y);
+          float centerWear = exp(-vMfWorldPos.x * vMfWorldPos.x * 1.35) * treadFace;
+          float cornerDirt = smoothstep(0.95, 1.55, abs(vMfWorldPos.x)) * grimeNoise;
+          diffuseColor.rgb *= (1.0 + centerWear * 0.14 * uMfArchGrime);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.58, 0.62, 0.52), cornerDirt * 0.45 * uMfArchGrime);
+        }
       }
 
       if (uMfWeatheredWood > 0.001) {
