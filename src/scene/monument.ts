@@ -694,38 +694,27 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   if (flagInst.instanceColor) flagInst.instanceColor.needsUpdate = true;
   podiumGroup.add(flagInst);
 
-  // Creeping dark ivy & stone-joint moss tufts on damp podium corners, arch #3 & stair risers (1 InstancedMesh)
+  // Subtle flattened moss & ivy attached to cutawayWallGroup (fades cleanly in Cutaway mode — never floats!)
   const ivyMat = new THREE.MeshStandardMaterial({
-    color: 0x354228,
-    roughness: 0.92,
+    color: 0x455233,
+    roughness: 0.95,
     metalness: 0.0,
   });
   ownedMats.push(ivyMat);
-  const ivyGeo = trackGeo(new THREE.DodecahedronGeometry(0.15, 0));
+  const ivyGeo = trackGeo(new THREE.DodecahedronGeometry(0.11, 0));
   const ivySpots: [number, number, number, number][] = [];
-  // Climbing ivy along damp NW podium corner (-W/2, -D/2..-1.8)
-  for (let i = 0; i < 52; i++) {
+  // Soft moss clusters clinging flush along damp NW podium corner (-W/2)
+  for (let i = 0; i < 32; i++) {
     const t = rand();
-    const iy = 0.25 + t * 3.55;
-    const iz = -D / 2 + 0.15 + rand() * (3.6 * (1 - t * 0.55));
-    ivySpots.push([-W / 2 - 0.18, iy, iz, 0.7 + rand() * 0.85]);
+    const iy = 0.25 + t * 2.8;
+    const iz = -D / 2 + 0.18 + rand() * (2.9 * (1 - t * 0.55));
+    ivySpots.push([-W / 2 - 0.12, iy, iz, 0.55 + rand() * 0.55]);
   }
-  // Ivy clusters framing the western cellar arch #3
-  for (let i = 0; i < 28; i++) {
+  // Soft moss clusters framing the western cellar arch #3
+  for (let i = 0; i < 20; i++) {
     const a = rand() * Math.PI;
-    const r = archR + 0.34 + rand() * 0.35;
-    ivySpots.push([-W / 2 - 0.18, archSpringY + Math.sin(a) * r, archCenterZ + Math.cos(a) * r, 0.55 + rand() * 0.65]);
-  }
-  // Moss & dry weed tufts sprouting from cornice joints & stair riser corners
-  for (let i = 0; i < 36; i++) {
-    if (i < 20) {
-      const s = i % 2 === 0 ? -1 : 1;
-      ivySpots.push([s * (W / 2 - 0.1), H_PODIUM + 0.06, -D / 2 + rand() * D, 0.45 + rand() * 0.55]);
-    } else {
-      const s = i % 2 === 0 ? -1 : 1;
-      const stepFrac = rand();
-      ivySpots.push([s * 1.48, 0.35 + stepFrac * 3.8, 11.4 - stepFrac * 6.4, 0.4 + rand() * 0.45]);
-    }
+    const r = archR + 0.34 + rand() * 0.25;
+    ivySpots.push([-W / 2 - 0.12, archSpringY + Math.sin(a) * r, archCenterZ + Math.cos(a) * r, 0.45 + rand() * 0.45]);
   }
   const ivyInst = new THREE.InstancedMesh(ivyGeo, ivyMat, ivySpots.length);
   ivyInst.castShadow = false;
@@ -734,15 +723,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const [ix, iy, iz, sc] = ivySpots[i];
     fDummy.position.set(ix, iy, iz);
     fDummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    fDummy.scale.set(sc * 0.75, sc * 0.9, sc * 1.15);
+    // Flatten tightly against the western stone face so they read as organic moss, not blocky blobs
+    fDummy.scale.set(sc * 0.28, sc * 0.85, sc * 1.15);
     fDummy.updateMatrix();
     ivyInst.setMatrixAt(i, fDummy.matrix);
-    fCol.setHex(i % 3 === 0 ? 0x2f3b22 : i % 3 === 1 ? 0x3e4b2c : 0x4b4c2d);
+    fCol.setHex(i % 3 === 0 ? 0x3b482b : i % 3 === 1 ? 0x4c5a37 : 0x565736);
     ivyInst.setColorAt(i, fCol);
   }
   ivyInst.instanceMatrix.needsUpdate = true;
   if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
-  podiumGroup.add(ivyInst);
+  cutawayWallGroup.add(ivyInst);
 
   // =========================================================================
   // 2. INTERIOR GOTHIC POINTED VAULTED CHARNEL CELLAR
@@ -941,11 +931,23 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
   vaultGroup.add(ossuaryGroup);
 
-  // Subtle dusty daylight shafts slanting inward through the western cellar grate into the ossuary
+  // Soft feathered daylight shafts slanting inward through the western cellar grate into the ossuary
+  const rayCanvas = document.createElement('canvas');
+  rayCanvas.width = 64;
+  rayCanvas.height = 64;
+  const rctx = rayCanvas.getContext('2d')!;
+  const rGrad = rctx.createLinearGradient(0, 0, 64, 0);
+  rGrad.addColorStop(0.0, 'rgba(232, 220, 196, 0.0)');
+  rGrad.addColorStop(0.2, 'rgba(232, 220, 196, 0.65)');
+  rGrad.addColorStop(0.85, 'rgba(232, 220, 196, 0.12)');
+  rGrad.addColorStop(1.0, 'rgba(232, 220, 196, 0.0)');
+  rctx.fillStyle = rGrad;
+  rctx.fillRect(0, 0, 64, 64);
+  const rayTex = new THREE.CanvasTexture(rayCanvas);
   const rayMat = new THREE.MeshBasicMaterial({
-    color: 0xe8dcc4,
+    map: rayTex,
     transparent: true,
-    opacity: 0.075,
+    opacity: 0.12,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -999,31 +1001,6 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     rLoop.position.set(-1.35 + c * 0.02, H_PODIUM + 0.07 + c * 0.048, 0.58 + c * 0.02);
     rLoop.scale.setScalar(1 - c * 0.14);
     podiumGroup.add(rLoop);
-  }
-
-  // Subtle weathered stone crack decals on podium walls & cornice edge notches
-  const crackMat = new THREE.MeshBasicMaterial({
-    color: 0x1a1815,
-    transparent: true,
-    opacity: 0.48,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    depthWrite: false,
-  });
-  ownedMats.push(crackMat);
-  const crackGeo = trackGeo(new THREE.PlaneGeometry(0.055, 1.35));
-  const crackSpecs: [number, number, number, number, number][] = [
-    [-W / 2 - 0.19, 2.9, 2.2, -Math.PI / 2, 0.14],
-    [-W / 2 - 0.19, 2.2, -3.4, -Math.PI / 2, -0.18],
-    [W / 2 + 0.19, 3.1, 1.4, Math.PI / 2, 0.12],
-    [3.8, 2.6, -D / 2 - 0.19, Math.PI, -0.15],
-    [-4.1, 3.2, D / 2 + 0.19, 0, 0.11],
-  ];
-  for (const [cx, cy, cz, ry, rz] of crackSpecs) {
-    const crack = new THREE.Mesh(crackGeo, crackMat);
-    crack.position.set(cx, cy, cz);
-    crack.rotation.set(0, ry, rz);
-    podiumGroup.add(crack);
   }
 
   // =========================================================================

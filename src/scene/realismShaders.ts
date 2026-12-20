@@ -59,8 +59,10 @@ export interface WeatheringOptions {
   edgeWear?: number;
   /** Under-cornice & pillar-base contact grime/dampness for the Montfaucon podium & pillars. */
   architecturalGrime?: number;
-  /** Silvered sun-bleached top grain vs dark damp underside on aged outdoor oak beams. */
+  /** Sun-bleached silver-grey patina vs dark damp underside on aged outdoor oak beams. */
   weatheredWood?: number;
+  /** Subtle distance-culled Parallax Occlusion Mapping using the AO map R channel as height proxy. */
+  parallaxDepth?: number;
   /** Wet rut sheen for dirt road. */
   wetRuts?: number;
   /** Shared valley height-fog uniforms. */
@@ -86,6 +88,7 @@ export function applyRealismShaderPatch(
   const edgeWear = opts.edgeWear ?? 0.0;
   const architecturalGrime = opts.architecturalGrime ?? 0.0;
   const weatheredWood = opts.weatheredWood ?? 0.0;
+  const parallaxDepth = opts.parallaxDepth ?? 0.0;
   const wetRuts = opts.wetRuts ?? 0.0;
   const heightFog = opts.heightFog;
 
@@ -102,6 +105,7 @@ export function applyRealismShaderPatch(
     shader.uniforms.uMfEdgeWear = { value: edgeWear };
     shader.uniforms.uMfArchGrime = { value: architecturalGrime };
     shader.uniforms.uMfWeatheredWood = { value: weatheredWood };
+    shader.uniforms.uMfParallaxDepth = { value: parallaxDepth };
     shader.uniforms.uMfWetRuts = { value: wetRuts };
 
     if (heightFog) {
@@ -148,6 +152,7 @@ export function applyRealismShaderPatch(
       uniform float uMfEdgeWear;
       uniform float uMfArchGrime;
       uniform float uMfWeatheredWood;
+      uniform float uMfParallaxDepth;
       uniform float uMfWetRuts;
       ${
         heightFog
@@ -163,6 +168,33 @@ export function applyRealismShaderPatch(
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `#include <map_fragment>
+      #ifdef USE_MAP
+        #ifdef USE_AOMAP
+          if (uMfParallaxDepth > 0.001) {
+            float mfPomDist = length(cameraPosition - vMfWorldPos);
+            if (mfPomDist < 18.0) {
+              float mfPomFade = 1.0 - smoothstep(10.0, 18.0, mfPomDist);
+              vec3 mfViewDir = normalize(cameraPosition - vMfWorldPos);
+              float mfDotN = max(abs(dot(mfViewDir, vMfWorldNormal)), 0.28);
+              vec3 mfTangent = normalize(vec3(vMfWorldNormal.z, 0.0, -vMfWorldNormal.x + 1e-4));
+              vec2 mfDir = vec2(dot(mfViewDir, mfTangent), mfViewDir.y) * (uMfParallaxDepth * mfPomFade / mfDotN);
+              vec2 mfP = mfDir / 4.0;
+              vec2 mfCurUv = vMapUv;
+              float mfLayer = 0.0;
+              float mfH = 1.0 - texture2D(aoMap, mfCurUv).r;
+              for (int i = 0; i < 4; i++) {
+                if (mfLayer < mfH) {
+                  mfCurUv -= mfP;
+                  mfH = 1.0 - texture2D(aoMap, mfCurUv).r;
+                  mfLayer += 0.25;
+                }
+              }
+              vec4 mfPomTexel = texture2D(map, mfCurUv);
+              diffuseColor.rgb = mix(diffuseColor.rgb, mfPomTexel.rgb, mfPomFade);
+            }
+          }
+        #endif
+      #endif
       float mfMacro = mfNoise3(vMfWorldPos * uMfMacroScale);
       float mfDetail = mfNoise3(vMfWorldPos * (uMfMacroScale * 3.1));
       float mfBlend = (mfMacro * 0.68 + mfDetail * 0.32) - 0.5;
@@ -296,7 +328,7 @@ export function applyRealismShaderPatch(
   };
 
   material.customProgramCacheKey = () =>
-    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${wetRuts}-${heightFog ? 1 : 0}`;
+    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${parallaxDepth}-${wetRuts}-${heightFog ? 1 : 0}`;
   material.userData.mfHeightFogPatched = true;
   material.needsUpdate = true;
 }

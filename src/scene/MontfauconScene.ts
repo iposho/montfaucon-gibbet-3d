@@ -390,6 +390,7 @@ export class MontfauconSceneController {
       detailGrain: 0.24,
       edgeWear: 0.7,
       architecturalGrime: 0.9,
+      parallaxDepth: this.isMobileDevice ? 0 : 0.018,
       heightFog: fog,
     };
 
