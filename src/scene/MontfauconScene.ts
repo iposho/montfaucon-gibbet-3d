@@ -464,6 +464,10 @@ export class MontfauconSceneController {
       normalScale: 0.95,
       aoIntensity: 0.72,
     });
+    applyExternalPbrToMaterial(this.materials.podiumCutawayStone, bundle.limestone, {
+      normalScale: 0.9,
+      aoIntensity: 0.7,
+    });
     applyExternalPbrToMaterial(this.materials.courtyardStone, bundle.limestone, {
       normalScale: 0.85,
       aoIntensity: 0.68,

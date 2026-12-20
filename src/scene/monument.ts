@@ -624,12 +624,14 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const voussoirCount = 13;
   for (let v = 0; v < voussoirCount; v++) {
     const a = Math.PI - ((v + 0.5) / voussoirCount) * Math.PI;
-    const vx = -W / 2 - 0.04;
-    const vy = archSpringY + Math.sin(a) * (archR + 0.19);
-    const vz = archCenterZ + Math.cos(a) * (archR + 0.19);
+    const isKey = v === 6;
+    const rOff = isKey ? archR + 0.23 : archR + 0.19;
+    const vx = -W / 2 - (isKey ? 0.08 : 0.04);
+    const vy = archSpringY + Math.sin(a) * rOff;
+    const vz = archCenterZ + Math.cos(a) * rOff;
     cutawayBlocks.push({
       pos: [vx, vy, vz],
-      scale: [0.34, 0.38, 0.36],
+      scale: isKey ? [0.42, 0.48, 0.44] : [0.38, 0.42, 0.4],
       rot: [-a + Math.PI / 2, 0, 0],
       colorHex: pickLimestoneBlockTint(rand, vy),
     });
