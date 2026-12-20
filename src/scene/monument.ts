@@ -661,6 +661,89 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   deckSlab.receiveShadow = true;
   podiumGroup.add(deckSlab);
 
+  // Uneven 14th-century hand-laid limestone flagstones across the upper courtyard (1 InstancedMesh)
+  const flagCoords: [number, number][] = [];
+  for (let fx = -4.6; fx <= 4.6; fx += 1.42) {
+    for (let fz = -4.0; fz <= 4.0; fz += 1.28) {
+      // Leave clear around central hatch C (0, -0.4) and entrance stair opening (+Z)
+      if (Math.abs(fx) < 1.15 && Math.abs(fz + 0.4) < 1.15) continue;
+      if (fz > 1.8 && Math.abs(fx) < 1.95) continue;
+      flagCoords.push([fx, fz]);
+    }
+  }
+  const flagGeo = trackGeo(createSculptedStoneBlockGeo(0));
+  const flagInst = new THREE.InstancedMesh(flagGeo, materials.courtyardStone, flagCoords.length);
+  flagInst.castShadow = false;
+  flagInst.receiveShadow = true;
+  const fDummy = new THREE.Object3D();
+  const fCol = new THREE.Color();
+  for (let i = 0; i < flagCoords.length; i++) {
+    const [fx, fz] = flagCoords[i];
+    const jx = (rand() - 0.5) * 0.12;
+    const jz = (rand() - 0.5) * 0.12;
+    const sy = 0.055 + rand() * 0.032;
+    fDummy.position.set(fx + jx, H_PODIUM + 0.012 + (rand() - 0.5) * 0.016, fz + jz);
+    fDummy.rotation.set((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.02);
+    fDummy.scale.set(1.24 + rand() * 0.14, sy, 1.12 + rand() * 0.14);
+    fDummy.updateMatrix();
+    flagInst.setMatrixAt(i, fDummy.matrix);
+    fCol.setHex(pickLimestoneBlockTint(rand, H_PODIUM));
+    flagInst.setColorAt(i, fCol);
+  }
+  flagInst.instanceMatrix.needsUpdate = true;
+  if (flagInst.instanceColor) flagInst.instanceColor.needsUpdate = true;
+  podiumGroup.add(flagInst);
+
+  // Creeping dark ivy & stone-joint moss tufts on damp podium corners, arch #3 & stair risers (1 InstancedMesh)
+  const ivyMat = new THREE.MeshStandardMaterial({
+    color: 0x354228,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  ownedMats.push(ivyMat);
+  const ivyGeo = trackGeo(new THREE.DodecahedronGeometry(0.15, 0));
+  const ivySpots: [number, number, number, number][] = [];
+  // Climbing ivy along damp NW podium corner (-W/2, -D/2..-1.8)
+  for (let i = 0; i < 52; i++) {
+    const t = rand();
+    const iy = 0.25 + t * 3.55;
+    const iz = -D / 2 + 0.15 + rand() * (3.6 * (1 - t * 0.55));
+    ivySpots.push([-W / 2 - 0.18, iy, iz, 0.7 + rand() * 0.85]);
+  }
+  // Ivy clusters framing the western cellar arch #3
+  for (let i = 0; i < 28; i++) {
+    const a = rand() * Math.PI;
+    const r = archR + 0.34 + rand() * 0.35;
+    ivySpots.push([-W / 2 - 0.18, archSpringY + Math.sin(a) * r, archCenterZ + Math.cos(a) * r, 0.55 + rand() * 0.65]);
+  }
+  // Moss & dry weed tufts sprouting from cornice joints & stair riser corners
+  for (let i = 0; i < 36; i++) {
+    if (i < 20) {
+      const s = i % 2 === 0 ? -1 : 1;
+      ivySpots.push([s * (W / 2 - 0.1), H_PODIUM + 0.06, -D / 2 + rand() * D, 0.45 + rand() * 0.55]);
+    } else {
+      const s = i % 2 === 0 ? -1 : 1;
+      const stepFrac = rand();
+      ivySpots.push([s * 1.48, 0.35 + stepFrac * 3.8, 11.4 - stepFrac * 6.4, 0.4 + rand() * 0.45]);
+    }
+  }
+  const ivyInst = new THREE.InstancedMesh(ivyGeo, ivyMat, ivySpots.length);
+  ivyInst.castShadow = false;
+  ivyInst.receiveShadow = true;
+  for (let i = 0; i < ivySpots.length; i++) {
+    const [ix, iy, iz, sc] = ivySpots[i];
+    fDummy.position.set(ix, iy, iz);
+    fDummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+    fDummy.scale.set(sc * 0.75, sc * 0.9, sc * 1.15);
+    fDummy.updateMatrix();
+    ivyInst.setMatrixAt(i, fDummy.matrix);
+    fCol.setHex(i % 3 === 0 ? 0x2f3b22 : i % 3 === 1 ? 0x3e4b2c : 0x4b4c2d);
+    ivyInst.setColorAt(i, fCol);
+  }
+  ivyInst.instanceMatrix.needsUpdate = true;
+  if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
+  podiumGroup.add(ivyInst);
+
   // =========================================================================
   // 2. INTERIOR GOTHIC POINTED VAULTED CHARNEL CELLAR
   // =========================================================================

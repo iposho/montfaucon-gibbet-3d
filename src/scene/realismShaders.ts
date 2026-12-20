@@ -196,6 +196,15 @@ export function applyRealismShaderPatch(
         float pore = mfNoise3(vMfWorldPos * 14.0) - 0.5;
         float topWeather = smoothstep(0.35, 0.9, vMfWorldNormal.y) * uMfEdgeWear;
         diffuseColor.rgb *= (1.0 + pore * 0.09 * uMfEdgeWear + topWeather * 0.08);
+
+        // Ochre-grey European limestone lichen (Caloplaca) on sun/rain-exposed top faces & cornice
+        float lichenPatch = smoothstep(0.62, 0.84, mfNoise3(vMfWorldPos * 2.4 + vec3(4.2, 0.0, 1.7)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.62, 0.44), lichenPatch * topWeather * 0.38);
+
+        // Pale weathered mineral & bird-roost streaks near the top of the 16 pillars (y ~ 13.5..14.4)
+        float capZone = smoothstep(13.3, 14.25, vMfWorldPos.y) * (1.0 - smoothstep(0.3, 0.75, abs(vMfWorldNormal.y)));
+        float capStreak = smoothstep(0.55, 0.85, mfNoise3(vec3(vMfWorldPos.x * 3.2, vMfWorldPos.y * 0.45, vMfWorldPos.z * 3.2)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.77, 0.72), capZone * capStreak * 0.28 * uMfEdgeWear);
       }
 
       if (uMfArchGrime > 0.001) {
@@ -228,12 +237,17 @@ export function applyRealismShaderPatch(
       }`,
     );
 
-    // Fragment: roughness modulation for damp stone & wet road ruts
+    // Fragment: roughness modulation for damp stone, wet road ruts & historical repair contrast
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <roughnessmap_fragment>',
       `#include <roughnessmap_fragment>
       float mfRoughNoise = mfNoise3(vMfWorldPos * (uMfMacroScale * 1.4)) - 0.5;
       roughnessFactor = clamp(roughnessFactor + mfRoughNoise * uMfMacroStrength * 0.9, 0.18, 1.0);
+      #ifdef USE_INSTANCING_COLOR
+        // Lighter "repaired" blocks feel slightly crisper; darker older blocks rougher
+        float mfBlockLum = dot(vColor.rgb, vec3(0.299, 0.587, 0.114));
+        roughnessFactor = clamp(roughnessFactor + (0.78 - mfBlockLum) * 0.25, 0.24, 1.0);
+      #endif
       if (uMfGroundDamp > 0.001) {
         float dampR = (1.0 - smoothstep(-0.2, 1.8, vMfWorldPos.y)) * uMfGroundDamp;
         roughnessFactor = clamp(roughnessFactor - dampR * 0.18, 0.22, 1.0);
