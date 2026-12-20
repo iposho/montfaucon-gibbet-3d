@@ -1,0 +1,918 @@
+import * as THREE from 'three';
+import type { AtmospherePreset } from '../data/montfauconData';
+import type { MaterialLibrary } from './textures';
+import { groundHeightAt } from './terrain';
+
+interface FlyingRaven {
+  root: THREE.Group;
+  leftWing: THREE.Mesh;
+  rightWing: THREE.Mesh;
+  centerX: number;
+  centerZ: number;
+  radiusX: number;
+  radiusZ: number;
+  baseY: number;
+  speed: number;
+  phase: number;
+  flapSpeed: number;
+  bobAmp: number;
+  dir: number;
+}
+
+interface PerchedRaven {
+  head: THREE.Mesh;
+  phase: number;
+}
+
+export interface SurroundingsBuildResult {
+  group: THREE.Group;
+  skyMaterial: THREE.ShaderMaterial;
+  updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate?: boolean) => void;
+  update: (elapsed: number, delta: number, windStrength: number) => void;
+  dispose: () => void;
+}
+
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Builds the Gothic wayside stone Calvary cross on a 3-stepped plinth beside the road fork.
+ */
+function buildWaysideCross(
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+): THREE.Group {
+  const cross = new THREE.Group();
+
+  // Three stepped square limestone plinths
+  const steps: [number, number, number][] = [
+    [2.15, 0.24, 0.12],
+    [1.68, 0.22, 0.35],
+    [1.24, 0.2, 0.56],
+  ];
+  for (const [w, h, y] of steps) {
+    const step = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(w, h, w)), materials.crossStone);
+    step.position.y = y;
+    step.castShadow = true;
+    step.receiveShadow = true;
+    cross.add(step);
+  }
+
+  // Moulded pedestal die with recessed cornice cap
+  const die = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.76, 0.92, 0.76)), materials.crossStone);
+  die.position.y = 1.12;
+  die.castShadow = true;
+  die.receiveShadow = true;
+  cross.add(die);
+
+  const dieCap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.92, 0.14, 0.92)), materials.corniceStone);
+  dieCap.position.y = 1.62;
+  dieCap.castShadow = true;
+  cross.add(dieCap);
+
+  // Tapered octagonal column shaft
+  const shaft = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.13, 0.19, 2.25, 8)),
+    materials.crossStone,
+  );
+  shaft.position.y = 2.8;
+  shaft.castShadow = true;
+  cross.add(shaft);
+
+  // Moulded neck capital below cross arms
+  const collar = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.24, 0.16, 0.18, 8)),
+    materials.corniceStone,
+  );
+  collar.position.y = 3.92;
+  cross.add(collar);
+
+  // Cross vertical & horizontal arms with Gothic trefoil/flared ends
+  const vArm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 1.18, 0.18)), materials.crossStone);
+  vArm.position.y = 4.42;
+  vArm.castShadow = true;
+  cross.add(vArm);
+
+  const hArm = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.98, 0.22, 0.18)), materials.crossStone);
+  hArm.position.y = 4.52;
+  hArm.castShadow = true;
+  cross.add(hArm);
+
+  // Carved Gothic trefoil finials on the 3 upper ends + central wheel medallion
+  const finialGeo = trackGeo(new THREE.DodecahedronGeometry(0.14, 0));
+  const finialPositions: [number, number, number][] = [
+    [0, 5.04, 0],
+    [-0.52, 4.52, 0],
+    [0.52, 4.52, 0],
+  ];
+  for (const [fx, fy, fz] of finialPositions) {
+    const f = new THREE.Mesh(finialGeo, materials.corniceStone);
+    f.position.set(fx, fy, fz);
+    cross.add(f);
+  }
+
+  const wheel = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.26, 0.045, 6, 16)),
+    materials.crossStone,
+  );
+  wheel.position.y = 4.52;
+  cross.add(wheel);
+
+  return cross;
+}
+
+/**
+ * Builds a subtle cloaked medieval traveler silhouette with wooden staff.
+ */
+function buildMedievalTraveler(
+  cloakColor: number,
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  ownedMats: THREE.Material[],
+): THREE.Group {
+  const person = new THREE.Group();
+  const cloakMat = new THREE.MeshStandardMaterial({
+    color: cloakColor,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  ownedMats.push(cloakMat);
+
+  // Lower cloak / tunic
+  const skirt = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.18, 0.34, 1.15, 8)),
+    cloakMat,
+  );
+  skirt.position.y = 0.58;
+  skirt.castShadow = true;
+  person.add(skirt);
+
+  // Shoulder mantle / cape
+  const mantle = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(0.32, 0.52, 8)),
+    cloakMat,
+  );
+  mantle.position.y = 1.24;
+  mantle.castShadow = true;
+  person.add(mantle);
+
+  // Hooded head
+  const hood = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 8, 7)), cloakMat);
+  hood.position.set(0, 1.54, 0.02);
+  hood.scale.set(0.95, 1.12, 1.05);
+  hood.castShadow = true;
+  person.add(hood);
+
+  // Wooden walking staff
+  const staff = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.022, 0.025, 1.68, 5)),
+    materials.agedOak,
+  );
+  staff.position.set(0.28, 0.84, 0.08);
+  staff.rotation.z = -0.06;
+  staff.castShadow = true;
+  person.add(staff);
+
+  return person;
+}
+
+/**
+ * Builds the distant panorama of medieval Paris on the valley horizon:
+ * Wall of Charles V with crenellated watchtowers, twin-towered Notre-Dame de Paris,
+ * Gothic abbey spires, and clustered medieval rooftops.
+ */
+function buildMedievalParisPanorama(
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  ownedMats: THREE.Material[],
+): THREE.Group {
+  const paris = new THREE.Group();
+  const rand = mulberry32(1380);
+
+  const cityRoofWarm = new THREE.MeshStandardMaterial({
+    color: 0x6e5446,
+    roughness: 0.86,
+    metalness: 0.04,
+  });
+  const cathedralStone = new THREE.MeshStandardMaterial({
+    color: 0xc2b9a7,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  ownedMats.push(cityRoofWarm, cathedralStone);
+
+  // Position Paris ramparts along an arc down in the (+X, +Z) Seine valley
+  const arcCenter = new THREE.Vector3(0, -10.5, 0);
+  const wallRadius = 96;
+  const startAngle = -0.22; // slightly toward -Z
+  const endAngle = 1.12; // sweeping across toward +Z
+  const towerCount = 10;
+
+  const towerPositions: THREE.Vector3[] = [];
+  for (let i = 0; i < towerCount; i++) {
+    const t = i / (towerCount - 1);
+    const a = THREE.MathUtils.lerp(startAngle, endAngle, t);
+    const px = arcCenter.x + Math.cos(a) * wallRadius;
+    const pz = arcCenter.z + Math.sin(a) * wallRadius;
+    towerPositions.push(new THREE.Vector3(px, -11.0, pz));
+  }
+
+  // Curtain wall segments + merlon battlements between watchtowers
+  const wallH = 7.4;
+  for (let i = 0; i < towerPositions.length - 1; i++) {
+    const p1 = towerPositions[i];
+    const p2 = towerPositions[i + 1];
+    const len = p1.distanceTo(p2);
+    const mid = p1.clone().add(p2).multiplyScalar(0.5);
+    const yaw = Math.atan2(p2.z - p1.z, p2.x - p1.x);
+
+    const wall = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(len, wallH, 1.8)),
+      materials.parisWallStone,
+    );
+    wall.position.set(mid.x, mid.y + wallH / 2, mid.z);
+    wall.rotation.y = -yaw;
+    paris.add(wall);
+
+    // Subtle crenellation merlons along wall crest
+    const merlonCount = Math.floor(len / 2.2);
+    for (let m = 0; m < merlonCount; m++) {
+      const f = (m + 0.5) / merlonCount;
+      const mx = THREE.MathUtils.lerp(p1.x, p2.x, f);
+      const mz = THREE.MathUtils.lerp(p1.z, p2.z, f);
+      const merlon = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(1.1, 1.15, 2.0)),
+        materials.parisWallStone,
+      );
+      merlon.position.set(mx, mid.y + wallH + 0.55, mz);
+      merlon.rotation.y = -yaw;
+      paris.add(merlon);
+    }
+  }
+
+  // Cylindrical fortified medieval watchtowers with conical slate roofs
+  const towerCylGeo = trackGeo(new THREE.CylinderGeometry(2.3, 2.6, 10.6, 12));
+  const towerRoofGeo = trackGeo(new THREE.ConeGeometry(2.75, 5.2, 12));
+
+  towerPositions.forEach((tp, idx) => {
+    const tGroup = new THREE.Group();
+    tGroup.position.copy(tp);
+
+    const isGateTower = idx === 3 || idx === 4;
+    const scaleH = isGateTower ? 1.24 : 0.94 + rand() * 0.16;
+
+    const body = new THREE.Mesh(towerCylGeo, materials.parisWallStone);
+    body.scale.y = scaleH;
+    body.position.y = (10.6 * scaleH) / 2;
+    tGroup.add(body);
+
+    const roof = new THREE.Mesh(towerRoofGeo, materials.parisSlateRoof);
+    roof.position.y = 10.6 * scaleH + 2.55;
+    tGroup.add(roof);
+
+    paris.add(tGroup);
+  });
+
+  // Clustered medieval gabled townhouses behind the ramparts
+  const houseGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+  const houseRoofGeo = trackGeo(new THREE.ConeGeometry(0.85, 1, 4));
+  houseRoofGeo.rotateY(Math.PI / 4);
+
+  for (let h = 0; h < 68; h++) {
+    const a = THREE.MathUtils.lerp(startAngle + 0.04, endAngle - 0.04, rand());
+    const r = wallRadius + 5 + rand() * 24;
+    const hx = Math.cos(a) * r;
+    const hz = Math.sin(a) * r;
+    const w = 3.2 + rand() * 4.5;
+    const d = 3.2 + rand() * 4.2;
+    const hh = 5.2 + rand() * 4.8;
+
+    const box = new THREE.Mesh(houseGeo, materials.parisWallStone);
+    box.scale.set(w, hh, d);
+    box.position.set(hx, -11.0 + hh / 2, hz);
+    box.rotation.y = rand() * Math.PI;
+    paris.add(box);
+
+    const roof = new THREE.Mesh(
+      houseRoofGeo,
+      rand() > 0.45 ? materials.parisSlateRoof : cityRoofWarm,
+    );
+    roof.scale.set(w * 0.95, 2.8 + rand() * 2.4, d * 0.95);
+    roof.position.set(hx, -11.0 + hh + roof.scale.y / 2, hz);
+    roof.rotation.y = box.rotation.y;
+    paris.add(roof);
+  }
+
+  // Iconic Notre-Dame de Paris cathedral silhouette rising prominently on the right-mid horizon
+  const notreDame = new THREE.Group();
+  const ndAngle = 0.44;
+  const ndRadius = wallRadius + 18;
+  notreDame.position.set(Math.cos(ndAngle) * ndRadius, -11.0, Math.sin(ndAngle) * ndRadius);
+  notreDame.rotation.y = -ndAngle + Math.PI / 2;
+
+  // Main nave body & steeply pitched slate roof
+  const nave = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.5, 13.5, 22.0)), cathedralStone);
+  nave.position.set(0, 6.75, 2.5);
+  notreDame.add(nave);
+
+  const naveRoof = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.1, 6.8, 22.0, 4)),
+    materials.parisSlateRoof,
+  );
+  naveRoof.rotation.z = Math.PI / 2;
+  naveRoof.rotation.y = Math.PI / 2;
+  naveRoof.scale.set(1, 1, 0.72);
+  naveRoof.position.set(0, 15.6, 2.5);
+  notreDame.add(naveRoof);
+
+  // Iconic Twin West Gothic Towers
+  for (const side of [-1, 1]) {
+    const tower = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 22.5, 4.4)), cathedralStone);
+    tower.position.set(side * 3.4, 11.25, -7.2);
+    notreDame.add(tower);
+
+    // Corner pinnacles
+    const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.5, 0.9, 4.7)), cathedralStone);
+    cap.position.set(side * 3.4, 22.7, -7.2);
+    notreDame.add(cap);
+  }
+  // West facade connecting bridge between twin towers
+  const westBridge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, 16.5, 3.8)), cathedralStone);
+  westBridge.position.set(0, 8.25, -7.2);
+  notreDame.add(westBridge);
+
+  // Slender Gothic central crossing spire (flèche)
+  const fleche = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(1.15, 16.5, 6)),
+    materials.parisSlateRoof,
+  );
+  fleche.position.set(0, 24.5, 3.5);
+  notreDame.add(fleche);
+
+  paris.add(notreDame);
+
+  // Additional medieval Parisian Gothic church spires (Sainte-Chapelle, Saint-Martin, Abbeys)
+  const spireSpecs: [number, number, number, number][] = [
+    [0.08, wallRadius + 14, 14.5, 10.5],
+    [0.26, wallRadius + 12, 11.0, 12.5],
+    [0.64, wallRadius + 15, 13.5, 11.8],
+    [0.82, wallRadius + 11, 12.0, 9.5],
+    [0.98, wallRadius + 14, 15.5, 11.0],
+  ];
+
+  for (const [ang, rad, baseH, spireH] of spireSpecs) {
+    const church = new THREE.Group();
+    church.position.set(Math.cos(ang) * rad, -11.0, Math.sin(ang) * rad);
+
+    const tower = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(3.4, baseH, 3.4)),
+      cathedralStone,
+    );
+    tower.position.y = baseH / 2;
+    church.add(tower);
+
+    const spire = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(2.1, spireH, 6)),
+      materials.parisSlateRoof,
+    );
+    spire.position.y = baseH + spireH / 2;
+    church.add(spire);
+
+    paris.add(church);
+  }
+
+  return paris;
+}
+
+/**
+ * Builds the 17th-century Hôpital Saint-Louis pavilion, ornate lantern cupola, and walled garden
+ * in the southwestern valley foreground (matching Chastillon's historical engraving).
+ */
+function buildHopitalSaintLouis(
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  ownedMats: THREE.Material[],
+): THREE.Group {
+  const hospital = new THREE.Group();
+  const plasterStone = new THREE.MeshStandardMaterial({
+    color: 0xbdaea0,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+  const brickAccent = new THREE.MeshStandardMaterial({
+    color: 0x865345,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  ownedMats.push(plasterStone, brickAccent);
+
+  // Main chapel/pavilion hall with steep pitched slate roof
+  const mainBody = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(15.0, 6.2, 8.8)), plasterStone);
+  mainBody.position.set(0, 3.1, 0);
+  mainBody.castShadow = true;
+  mainBody.receiveShadow = true;
+  hospital.add(mainBody);
+
+  // Brick quoins / corner trim strips
+  for (const sx of [-7.52, 7.52]) {
+    const trim = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.42, 6.2, 8.9)), brickAccent);
+    trim.position.set(sx, 3.1, 0);
+    hospital.add(trim);
+  }
+
+  // Steep pitched French Renaissance slate roof
+  const roofShape = new THREE.Shape();
+  roofShape.moveTo(-4.8, 0);
+  roofShape.lineTo(4.8, 0);
+  roofShape.lineTo(0, 5.2);
+  roofShape.closePath();
+  const roofGeo = trackGeo(
+    new THREE.ExtrudeGeometry(roofShape, { depth: 15.6, bevelEnabled: false }),
+  );
+  roofGeo.rotateY(Math.PI / 2);
+  roofGeo.translate(-7.8, 6.15, 0);
+  const mainRoof = new THREE.Mesh(roofGeo, materials.parisSlateRoof);
+  mainRoof.castShadow = true;
+  hospital.add(mainRoof);
+
+  // Iconic octagonal bell-lantern cupola & cross spire on the ridge (prominent in engraving!)
+  const lanternBase = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(1.15, 1.25, 2.2, 8)),
+    plasterStone,
+  );
+  lanternBase.position.set(0, 11.4, 0);
+  hospital.add(lanternBase);
+
+  const lanternDome = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(1.38, 2.6, 8)),
+    materials.parisSlateRoof,
+  );
+  lanternDome.position.set(0, 13.7, 0);
+  hospital.add(lanternDome);
+
+  const finialRod = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 5)),
+    materials.wroughtIron,
+  );
+  finialRod.position.set(0, 15.6, 0);
+  hospital.add(finialRod);
+
+  const finialCross = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.65, 0.08, 0.08)),
+    materials.wroughtIron,
+  );
+  finialCross.position.set(0, 16.05, 0);
+  hospital.add(finialCross);
+
+  // Flanking wing pavilion
+  const wing = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.5, 5.4, 11.0)), plasterStone);
+  wing.position.set(13.2, 2.7, -3.5);
+  wing.castShadow = true;
+  hospital.add(wing);
+
+  const wingRoof = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(7.2, 4.8, 4)),
+    materials.parisSlateRoof,
+  );
+  wingRoof.rotation.y = Math.PI / 4;
+  wingRoof.position.set(13.2, 7.8, -3.5);
+  hospital.add(wingRoof);
+
+  // Long stone enclosure garden wall running along the plowed fields
+  const gardenWall = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.75, 2.8, 28.0)),
+    materials.parisWallStone,
+  );
+  gardenWall.position.set(16.8, 1.4, -18.5);
+  gardenWall.castShadow = true;
+  gardenWall.receiveShadow = true;
+  hospital.add(gardenWall);
+
+  return hospital;
+}
+
+/**
+ * Builds distant suburban villages & church spires (La Villette / Belleville, marked '6' on engraving)
+ * behind the Butte de Montfaucon so the 360-degree panorama has rich horizon depth in every direction.
+ */
+function buildDistantVillages(
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+  ownedMats: THREE.Material[],
+): THREE.Group {
+  const villages = new THREE.Group();
+  const rand = mulberry32(1612);
+
+  const cottageMat = new THREE.MeshStandardMaterial({
+    color: 0xb6ae9e,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const groveMat = new THREE.MeshStandardMaterial({
+    color: 0x485037,
+    roughness: 0.95,
+    metalness: 0.0,
+  });
+  ownedMats.push(cottageMat, groveMat);
+
+  // Village church towers + slender spires in the northern/eastern plain (-Z)
+  const spireCoords: [number, number, number, number][] = [
+    [-12, -88, 9.5, 11.5],
+    [14, -92, 10.5, 13.0],
+    [-58, -62, 8.5, 9.5],
+  ];
+  for (const [vx, vz, baseH, spireH] of spireCoords) {
+    const vy = groundHeightAt(vx, vz) - 0.5;
+    const tower = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, baseH, 3.2)), cottageMat);
+    tower.position.set(vx, vy + baseH / 2, vz);
+    villages.add(tower);
+
+    const spire = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(1.85, spireH, 6)),
+      materials.parisSlateRoof,
+    );
+    spire.position.set(vx, vy + baseH + spireH / 2, vz);
+    villages.add(spire);
+  }
+
+  // Clustered cottages & woodland groves around the distant village spires
+  const houseGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+  const roofGeo = trackGeo(new THREE.ConeGeometry(0.85, 1, 4));
+  roofGeo.rotateY(Math.PI / 4);
+  const treeBallGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
+
+  for (let i = 0; i < 36; i++) {
+    const cx = -68 + rand() * 115;
+    const cz = -62 - rand() * 44;
+    const cy = groundHeightAt(cx, cz) - 0.4;
+    const w = 2.8 + rand() * 3.4;
+    const h = 3.2 + rand() * 2.6;
+    const d = 2.6 + rand() * 3.0;
+
+    const house = new THREE.Mesh(houseGeo, cottageMat);
+    house.scale.set(w, h, d);
+    house.position.set(cx, cy + h / 2, cz);
+    house.rotation.y = rand() * Math.PI;
+    villages.add(house);
+
+    const roof = new THREE.Mesh(roofGeo, materials.parisSlateRoof);
+    roof.scale.set(w * 0.95, 2.2 + rand() * 1.4, d * 0.95);
+    roof.position.set(cx, cy + h + roof.scale.y / 2, cz);
+    roof.rotation.y = house.rotation.y;
+    villages.add(roof);
+
+    // Adjacent tree cluster
+    const grove = new THREE.Mesh(treeBallGeo, groveMat);
+    const gs = 2.6 + rand() * 3.4;
+    grove.scale.set(gs * 1.2, gs * 0.85, gs);
+    grove.position.set(cx + (rand() - 0.5) * 9, cy + gs * 0.55, cz + (rand() - 0.5) * 9);
+    villages.add(grove);
+  }
+
+  return villages;
+}
+
+/**
+ * Custom GLSL procedural sky dome with multi-octave drifting clouds & atmospheric sun/moon glow.
+ */
+function createProceduralSkyDome(initial: AtmospherePreset): {
+  mesh: THREE.Mesh;
+  material: THREE.ShaderMaterial;
+  geometry: THREE.SphereGeometry;
+} {
+  const geometry = new THREE.SphereGeometry(235, 36, 24);
+  const material = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uZenithColor: { value: new THREE.Color(initial.skyZenith) },
+      uHorizonColor: { value: new THREE.Color(initial.skyHorizon) },
+      uCloudDark: { value: new THREE.Color(initial.cloudDark) },
+      uCloudLight: { value: new THREE.Color(initial.cloudLight) },
+      uSunDir: { value: new THREE.Vector3(...initial.sunPosition).normalize() },
+      uSunGlowColor: { value: new THREE.Color(initial.sunGlowColor) },
+      uSunGlowStrength: { value: initial.sunGlowStrength },
+    },
+    vertexShader: `
+      varying vec3 vWorldDir;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldDir = normalize(worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uZenithColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uCloudDark;
+      uniform vec3 uCloudLight;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunGlowColor;
+      uniform float uSunGlowStrength;
+
+      varying vec3 vWorldDir;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float val = 0.0;
+        float amp = 0.52;
+        for (int i = 0; i < 5; i++) {
+          val += amp * noise(p);
+          p = p * 2.04 + vec2(13.7, 7.3);
+          amp *= 0.5;
+        }
+        return val;
+      }
+
+      void main() {
+        vec3 dir = normalize(vWorldDir);
+        float elev = clamp(dir.y, 0.0, 1.0);
+
+        // Smooth atmospheric sky gradient matching horizon fog
+        float skyMix = pow(elev, 0.58);
+        vec3 col = mix(uHorizonColor, uZenithColor, skyMix);
+
+        // Soft sun / moon atmospheric scattering glow
+        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
+        col += uSunGlowColor * pow(sunAmt, 7.0) * 0.45 * uSunGlowStrength;
+        col += uSunGlowColor * pow(sunAmt, 90.0) * 0.85 * uSunGlowStrength;
+
+        // Projected planar cloud canopy above horizon
+        if (dir.y > 0.015) {
+          vec2 uv = dir.xz / (dir.y + 0.19) * 1.15;
+          vec2 drift = vec2(uTime * 0.018, uTime * 0.008);
+          float c1 = fbm(uv + drift);
+          float c2 = fbm(uv * 2.1 - drift * 1.4 + c1 * 0.55);
+          float cloudDensity = smoothstep(0.32, 0.78, c1 * 0.65 + c2 * 0.35);
+
+          // Cloud self-shading: brighter edges toward sun
+          float litFactor = clamp(c2 * 1.15 + pow(sunAmt, 3.0) * 0.45, 0.0, 1.0);
+          vec3 cloudCol = mix(uCloudDark, uCloudLight, litFactor);
+
+          float horizonFade = smoothstep(0.015, 0.22, dir.y);
+          col = mix(col, cloudCol, cloudDensity * horizonFade * 0.86);
+        }
+
+        // Below horizon blends smoothly into horizon fog
+        if (dir.y < 0.0) {
+          col = mix(uHorizonColor, uHorizonColor * 0.78, clamp(-dir.y * 4.0, 0.0, 1.0));
+        }
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  return { mesh, material, geometry };
+}
+
+export function buildSurroundings(
+  materials: MaterialLibrary,
+  perchPoints: THREE.Vector3[],
+  initialAtmosphere: AtmospherePreset,
+): SurroundingsBuildResult {
+  const group = new THREE.Group();
+  const ownedGeos: THREE.BufferGeometry[] = [];
+  const ownedMats: THREE.Material[] = [];
+  const rand = mulberry32(1450);
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeos.push(g);
+    return g;
+  };
+
+  // 1. Procedural Sky Dome
+  const sky = createProceduralSkyDome(initialAtmosphere);
+  ownedGeos.push(sky.geometry);
+  ownedMats.push(sky.material);
+  group.add(sky.mesh);
+
+  // 2. Gothic Wayside Stone Cross at the Paris-Meaux road fork
+  const cross = buildWaysideCross(materials, trackGeo);
+  const crossX = 15.0;
+  const crossZ = -7.8;
+  cross.position.set(crossX, groundHeightAt(crossX, crossZ) - 0.04, crossZ);
+  cross.rotation.y = -0.68;
+  group.add(cross);
+
+  // 3. Subtle medieval travelers walking along the road past the cross toward Paris
+  const travelerSpecs: [number, number, number, number][] = [
+    [13.4, -9.6, 0.42, 0x3b3329],
+    [22.4, -3.2, 0.55, 0x453b2f],
+    [24.1, -1.9, 0.5, 0x35312c],
+  ];
+  for (const [tx, tz, rotY, color] of travelerSpecs) {
+    const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats);
+    traveler.position.set(tx, groundHeightAt(tx, tz), tz);
+    traveler.rotation.y = rotY;
+    group.add(traveler);
+  }
+
+  // 4. Medieval Paris Panorama on the valley horizon
+  const paris = buildMedievalParisPanorama(materials, trackGeo, ownedMats);
+  group.add(paris);
+
+  // 4b. Hôpital Saint-Louis pavilion & walled garden in the southwestern valley plain
+  const hospital = buildHopitalSaintLouis(materials, trackGeo, ownedMats);
+  const hx = 28.0;
+  const hz = 58.0;
+  hospital.position.set(hx, groundHeightAt(hx, hz) - 0.35, hz);
+  hospital.rotation.y = -0.35;
+  group.add(hospital);
+
+  // 4c. Distant suburb villages & church spires (La Villette / Belleville) behind the mound
+  const villages = buildDistantVillages(materials, trackGeo, ownedMats);
+  group.add(villages);
+
+  // 5. Flock of animated circling & perched ravens/crows
+  const ravenMat = new THREE.MeshStandardMaterial({
+    color: 0x151619,
+    roughness: 0.72,
+    metalness: 0.12,
+    side: THREE.DoubleSide,
+  });
+  ownedMats.push(ravenMat);
+
+  const flyingRavens: FlyingRaven[] = [];
+  const perchedRavens: PerchedRaven[] = [];
+
+  const bodyGeo = trackGeo(new THREE.ConeGeometry(0.11, 0.52, 6));
+  bodyGeo.rotateX(Math.PI / 2);
+
+  // Tapered bird wing silhouette
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0.08);
+  wingShape.lineTo(0.45, 0.14);
+  wingShape.lineTo(0.72, 0.01);
+  wingShape.lineTo(0.42, -0.15);
+  wingShape.lineTo(0, -0.1);
+  wingShape.closePath();
+  const rightWingGeo = trackGeo(new THREE.ShapeGeometry(wingShape));
+  rightWingGeo.rotateX(-Math.PI / 2);
+
+  const leftWingGeo = rightWingGeo.clone();
+  leftWingGeo.scale(-1, 1, 1);
+  ownedGeos.push(leftWingGeo);
+
+  const flyingCount = 26;
+  for (let i = 0; i < flyingCount; i++) {
+    const root = new THREE.Group();
+    const body = new THREE.Mesh(bodyGeo, ravenMat);
+    root.add(body);
+
+    const rWing = new THREE.Mesh(rightWingGeo, ravenMat);
+    rWing.position.set(0.05, 0.02, 0);
+    root.add(rWing);
+
+    const lWing = new THREE.Mesh(leftWingGeo, ravenMat);
+    lWing.position.set(-0.05, 0.02, 0);
+    root.add(lWing);
+
+    const scale = 0.78 + rand() * 0.45;
+    root.scale.setScalar(scale);
+    group.add(root);
+
+    flyingRavens.push({
+      root,
+      leftWing: lWing,
+      rightWing: rWing,
+      centerX: (rand() - 0.5) * 14,
+      centerZ: (rand() - 0.5) * 12,
+      radiusX: 9.5 + rand() * 14.5,
+      radiusZ: 8.5 + rand() * 13.5,
+      baseY: 16.5 + rand() * 11.5,
+      speed: 0.24 + rand() * 0.24,
+      phase: rand() * Math.PI * 2,
+      flapSpeed: 5.2 + rand() * 3.4,
+      bobAmp: 0.45 + rand() * 0.75,
+      dir: rand() > 0.35 ? 1 : -1,
+    });
+  }
+
+  // Perched ravens resting along the upper stone capitals & top crossbeams
+  const perchBodyGeo = trackGeo(new THREE.SphereGeometry(0.14, 7, 6));
+  const perchHeadGeo = trackGeo(new THREE.SphereGeometry(0.09, 6, 6));
+  const beakGeo = trackGeo(new THREE.ConeGeometry(0.032, 0.14, 4));
+  beakGeo.rotateX(Math.PI / 2);
+
+  const selectedPerches = perchPoints.filter((_, idx) => idx % 2 === 0).slice(0, 10);
+  for (let i = 0; i < selectedPerches.length; i++) {
+    const p = selectedPerches[i];
+    const bird = new THREE.Group();
+    bird.position.set(p.x + (rand() - 0.5) * 0.28, p.y + 0.14, p.z + (rand() - 0.5) * 0.28);
+    bird.rotation.y = rand() * Math.PI * 2;
+
+    const torso = new THREE.Mesh(perchBodyGeo, ravenMat);
+    torso.scale.set(0.85, 1.0, 1.55);
+    torso.rotation.x = 0.28;
+    bird.add(torso);
+
+    const head = new THREE.Mesh(perchHeadGeo, ravenMat);
+    head.position.set(0, 0.14, 0.15);
+    const beak = new THREE.Mesh(beakGeo, ravenMat);
+    beak.position.set(0, -0.01, 0.11);
+    head.add(beak);
+    bird.add(head);
+
+    group.add(bird);
+    perchedRavens.push({ head, phase: rand() * Math.PI * 2 });
+  }
+
+  // Pre-allocated color targets for smooth atmospheric blending
+  const targetZenith = new THREE.Color(initialAtmosphere.skyZenith);
+  const targetHorizon = new THREE.Color(initialAtmosphere.skyHorizon);
+  const targetCloudDark = new THREE.Color(initialAtmosphere.cloudDark);
+  const targetCloudLight = new THREE.Color(initialAtmosphere.cloudLight);
+  const targetSunGlow = new THREE.Color(initialAtmosphere.sunGlowColor);
+  const targetSunDir = new THREE.Vector3(...initialAtmosphere.sunPosition).normalize();
+
+  return {
+    group,
+    skyMaterial: sky.material,
+    updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate = false) => {
+      targetZenith.set(preset.skyZenith);
+      targetHorizon.set(preset.skyHorizon);
+      targetCloudDark.set(preset.cloudDark);
+      targetCloudLight.set(preset.cloudLight);
+      targetSunGlow.set(preset.sunGlowColor);
+      targetSunDir.set(...preset.sunPosition).normalize();
+
+      const alpha = immediate ? 1 : 1 - Math.exp(-3.2 * delta);
+      sky.material.uniforms.uZenithColor.value.lerp(targetZenith, alpha);
+      sky.material.uniforms.uHorizonColor.value.lerp(targetHorizon, alpha);
+      sky.material.uniforms.uCloudDark.value.lerp(targetCloudDark, alpha);
+      sky.material.uniforms.uCloudLight.value.lerp(targetCloudLight, alpha);
+      sky.material.uniforms.uSunGlowColor.value.lerp(targetSunGlow, alpha);
+      sky.material.uniforms.uSunDir.value.lerp(targetSunDir, alpha).normalize();
+      sky.material.uniforms.uSunGlowStrength.value = THREE.MathUtils.lerp(
+        sky.material.uniforms.uSunGlowStrength.value,
+        preset.sunGlowStrength,
+        alpha,
+      );
+    },
+    update: (elapsed: number, delta: number, windStrength: number) => {
+      sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
+
+      // Update soaring ravens
+      for (let i = 0; i < flyingRavens.length; i++) {
+        const b = flyingRavens[i];
+        const t = elapsed * b.speed * b.dir + b.phase;
+        const x = b.centerX + Math.cos(t) * b.radiusX;
+        const z = b.centerZ + Math.sin(t) * b.radiusZ;
+        const y = b.baseY + Math.sin(t * 1.8 + b.phase) * b.bobAmp;
+
+        // Tangent heading for realistic facing & bank angle
+        const dx = -Math.sin(t) * b.radiusX * b.dir;
+        const dz = Math.cos(t) * b.radiusZ * b.dir;
+
+        b.root.position.set(x, y, z);
+        b.root.rotation.set(0, Math.atan2(dx, dz), -b.dir * 0.28);
+
+        // Intermittent glide + wing flap cycle
+        const glideCycle = Math.sin(elapsed * 0.7 + b.phase * 1.3);
+        const flapAmp = glideCycle > -0.25 ? 0.58 : 0.1;
+        const flap = Math.sin(elapsed * b.flapSpeed + b.phase) * flapAmp;
+        b.rightWing.rotation.z = flap;
+        b.leftWing.rotation.z = -flap;
+      }
+
+      // Subtle head turns on perched ravens
+      for (let i = 0; i < perchedRavens.length; i++) {
+        const pr = perchedRavens[i];
+        const lookWave = Math.sin(elapsed * 0.55 + pr.phase);
+        pr.head.rotation.y = Math.sign(lookWave) * Math.pow(Math.abs(lookWave), 3) * 0.75;
+      }
+    },
+    dispose: () => {
+      ownedGeos.forEach((g) => g.dispose());
+      ownedMats.forEach((m) => m.dispose());
+    },
+  };
+}

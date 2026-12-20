@@ -1,0 +1,6 @@
+{
+  "name": "Монфокон — 3D Панорама",
+  "description": "Интерактивный 3D симулятор исторической панорамы средневекового Монфокона (Gibet de Montfaucon) в окрестностях Парижа по реконструкциям Эжена Виолле-ле-Дюка.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

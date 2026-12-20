@@ -1,0 +1,480 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  ARCHITECTURAL_HOTSPOTS,
+  ATMOSPHERE_PRESETS,
+  CAMERA_PRESETS,
+  type AtmosphereId,
+  type CameraPresetId,
+} from '../data/montfauconData';
+import { createMaterialLibrary } from './textures';
+import { buildHilltopTerrain, groundHeightAt } from './terrain';
+import { buildMontfauconMonument } from './monument';
+import { buildSurroundings } from './surroundings';
+
+export interface ProjectedHotspot {
+  id: string;
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface SceneCallbacks {
+  onHotspotsProjected?: (points: ProjectedHotspot[]) => void;
+  onWebglUnavailable?: () => void;
+  onManualCameraControl?: () => void;
+}
+
+// Pre-allocated math helpers outside the render loop (Zero GC)
+const _projVec = new THREE.Vector3();
+const _sunColorTarget = new THREE.Color();
+const _hemiSkyTarget = new THREE.Color();
+const _hemiGroundTarget = new THREE.Color();
+const _rimColorTarget = new THREE.Color();
+const _fogColorTarget = new THREE.Color();
+const _sunPosTarget = new THREE.Vector3();
+
+function detectSoftwareGl(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
+
+export class MontfauconSceneController {
+  private container: HTMLElement;
+  private renderer!: THREE.WebGLRenderer;
+  private scene!: THREE.Scene;
+  private camera!: THREE.PerspectiveCamera;
+  private controls!: OrbitControls;
+  private isSoftwareGl: boolean;
+  private callbacks: SceneCallbacks;
+
+  private sunLight!: THREE.DirectionalLight;
+  private hemiLight!: THREE.HemisphereLight;
+  private rimLight!: THREE.DirectionalLight;
+  private fog!: THREE.FogExp2;
+
+  private materials!: ReturnType<typeof createMaterialLibrary>;
+  private terrain!: ReturnType<typeof buildHilltopTerrain>;
+  private monument!: ReturnType<typeof buildMontfauconMonument>;
+  private surroundings!: ReturnType<typeof buildSurroundings>;
+  private envRT: THREE.WebGLRenderTarget | null = null;
+
+  private frameId = 0;
+  private disposed = false;
+  private clock = new THREE.Clock();
+  private elapsed = 0;
+
+  // Dynamic simulation parameters
+  private atmosphereId: AtmosphereId = 'overcast';
+  private windStrength = 0.55;
+  private cutawayEnabled = false;
+  private autoOrbit = false;
+  private showHotspots = true;
+
+  // Smooth camera transition targets
+  private isTransitioning = false;
+  private targetCamPos = new THREE.Vector3();
+  private targetLookAt = new THREE.Vector3();
+  private targetFov = 44;
+
+  // Pre-allocated hotspot world vectors and output array
+  private hotspotVectors = ARCHITECTURAL_HOTSPOTS.map(
+    (h) => new THREE.Vector3(h.worldPos[0], h.worldPos[1], h.worldPos[2]),
+  );
+  private projectedBuffer: ProjectedHotspot[] = ARCHITECTURAL_HOTSPOTS.map((h) => ({
+    id: h.id,
+    x: 0,
+    y: 0,
+    visible: false,
+  }));
+
+  private resizeObserver: ResizeObserver | null = null;
+
+  constructor(container: HTMLElement, callbacks: SceneCallbacks = {}) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.isSoftwareGl = detectSoftwareGl();
+
+    try {
+      this.init();
+    } catch {
+      this.callbacks.onWebglUnavailable?.();
+    }
+  }
+
+  private init(): void {
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: !this.isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = ATMOSPHERE_PRESETS.overcast.exposure;
+    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    this.renderer.setSize(width, height);
+    this.renderer.shadowMap.enabled = !this.isSoftwareGl;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const canvas = this.renderer.domElement;
+    canvas.style.display = 'block';
+    canvas.style.width = '100%';
+    canvas.style.height = '100%';
+    this.container.appendChild(canvas);
+
+    canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+
+    // Scene & horizon-matched fog
+    this.scene = new THREE.Scene();
+    const initialAtmo = ATMOSPHERE_PRESETS[this.atmosphereId];
+    this.scene.background = new THREE.Color(initialAtmo.fogColor);
+    this.fog = new THREE.FogExp2(initialAtmo.fogColor, initialAtmo.fogDensity);
+    this.scene.fog = this.fog;
+
+    // Mandatory studio environment map for crisp PBR iron & stone micro-reflections
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    this.scene.environment = this.envRT.texture;
+    this.scene.environmentIntensity = 0.42;
+    pmrem.dispose();
+
+    // Camera positioned at iconic 3/4 Montfaucon panorama angle
+    const startPreset = CAMERA_PRESETS[0];
+    this.camera = new THREE.PerspectiveCamera(startPreset.fov ?? 44, width / height, 0.35, 360);
+    this.camera.position.set(...startPreset.position);
+
+    // OrbitControls with smooth damping on GPU and instant response on software GL
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.target.set(...startPreset.target);
+    this.controls.enableDamping = !this.isSoftwareGl;
+    this.controls.dampingFactor = 0.055;
+    this.controls.enablePan = true;
+    this.controls.panSpeed = 0.65;
+    this.controls.rotateSpeed = 0.72;
+    this.controls.minDistance = 8.5;
+    this.controls.maxDistance = 92.0;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.minPolarAngle = 0.14;
+    this.controls.update();
+
+    // Cancel any scripted camera transition immediately when user grabs the scene
+    this.controls.addEventListener('start', () => {
+      if (this.isTransitioning) {
+        this.isTransitioning = false;
+      }
+      if (this.autoOrbit) {
+        this.autoOrbit = false;
+        this.callbacks.onManualCameraControl?.();
+      }
+    });
+
+    // Balanced outdoor 3-point + hemisphere lighting rig
+    this.hemiLight = new THREE.HemisphereLight(
+      initialAtmo.hemiSky,
+      initialAtmo.hemiGround,
+      initialAtmo.hemiIntensity,
+    );
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(initialAtmo.sunColor, initialAtmo.sunIntensity);
+    this.sunLight.position.set(...initialAtmo.sunPosition);
+    this.sunLight.castShadow = !this.isSoftwareGl;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 5;
+    this.sunLight.shadow.camera.far = 145;
+    const shadowBound = 32;
+    this.sunLight.shadow.camera.left = -shadowBound;
+    this.sunLight.shadow.camera.right = shadowBound;
+    this.sunLight.shadow.camera.top = shadowBound;
+    this.sunLight.shadow.camera.bottom = -shadowBound;
+    this.sunLight.shadow.bias = -0.00045;
+    this.sunLight.shadow.normalBias = 0.025;
+    this.scene.add(this.sunLight);
+
+    this.rimLight = new THREE.DirectionalLight(initialAtmo.rimColor, initialAtmo.rimIntensity);
+    this.rimLight.position.set(-42, 26, -34);
+    this.scene.add(this.rimLight);
+
+    // Build modular 3D world
+    this.materials = createMaterialLibrary(this.renderer);
+    this.terrain = buildHilltopTerrain(this.renderer, this.materials);
+    this.scene.add(this.terrain.group);
+
+    this.monument = buildMontfauconMonument(this.materials);
+    this.scene.add(this.monument.group);
+
+    this.surroundings = buildSurroundings(
+      this.materials,
+      this.monument.perchPoints,
+      initialAtmo,
+    );
+    this.scene.add(this.surroundings.group);
+
+    // Pre-warm shaders on hardware GPUs
+    if (!this.isSoftwareGl) {
+      this.renderer.compile(this.scene, this.camera);
+    }
+
+    // Resize observer for responsive full-viewport canvas
+    this.resizeObserver = new ResizeObserver(() => this.handleResize());
+    this.resizeObserver.observe(this.container);
+    window.addEventListener('resize', this.handleResize);
+
+    // Kick off animation loop
+    this.clock.start();
+    this.tick();
+  }
+
+  private handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+  };
+
+  private handleContextRestored = (): void => {
+    if (!this.disposed) {
+      this.tick();
+    }
+  };
+
+  private handleResize = (): void => {
+    if (this.disposed || !this.renderer || !this.camera) return;
+    const width = Math.max(1, this.container.clientWidth);
+    const height = Math.max(1, this.container.clientHeight);
+    this.camera.aspect = width / height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height);
+  };
+
+  public setCameraPreset(presetId: CameraPresetId): void {
+    const preset = CAMERA_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    this.flyTo(preset.position, preset.target, preset.fov ?? 44);
+  }
+
+  public flyTo(
+    position: [number, number, number],
+    target: [number, number, number],
+    fov = 44,
+  ): void {
+    this.targetCamPos.set(position[0], position[1], position[2]);
+    this.targetLookAt.set(target[0], target[1], target[2]);
+    this.targetFov = fov;
+    this.isTransitioning = true;
+  }
+
+  public setAtmosphere(id: AtmosphereId): void {
+    this.atmosphereId = id;
+  }
+
+  public setWindStrength(value: number): void {
+    this.windStrength = THREE.MathUtils.clamp(value, 0, 1);
+  }
+
+  public setCutaway(enabled: boolean): void {
+    this.cutawayEnabled = enabled;
+  }
+
+  public setAutoOrbit(enabled: boolean): void {
+    this.autoOrbit = enabled;
+    if (enabled) {
+      this.isTransitioning = false;
+    }
+  }
+
+  public setShowHotspots(visible: boolean): void {
+    this.showHotspots = visible;
+  }
+
+  private afterDraw(cb: () => void): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    if (!gl || typeof gl.fenceSync !== 'function') {
+      this.frameId = window.setTimeout(cb, 80);
+      return;
+    }
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const poll = () => {
+      if (this.disposed) {
+        if (sync) gl.deleteSync(sync);
+        return;
+      }
+      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+      if (state === gl.UNSIGNALED) {
+        this.frameId = window.setTimeout(poll, 5);
+      } else {
+        if (sync) gl.deleteSync(sync);
+        this.frameId = window.setTimeout(cb, 80);
+      }
+    };
+    this.frameId = window.setTimeout(poll, 5);
+  }
+
+  private updateLighting(delta: number): void {
+    const atmo = ATMOSPHERE_PRESETS[this.atmosphereId];
+    const alpha = 1 - Math.exp(-3.2 * delta);
+
+    _sunColorTarget.set(atmo.sunColor);
+    _hemiSkyTarget.set(atmo.hemiSky);
+    _hemiGroundTarget.set(atmo.hemiGround);
+    _rimColorTarget.set(atmo.rimColor);
+    _fogColorTarget.set(atmo.fogColor);
+    _sunPosTarget.set(...atmo.sunPosition);
+
+    this.sunLight.color.lerp(_sunColorTarget, alpha);
+    this.sunLight.intensity = THREE.MathUtils.lerp(this.sunLight.intensity, atmo.sunIntensity, alpha);
+    this.sunLight.position.lerp(_sunPosTarget, alpha);
+
+    this.hemiLight.color.lerp(_hemiSkyTarget, alpha);
+    this.hemiLight.groundColor.lerp(_hemiGroundTarget, alpha);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, atmo.hemiIntensity, alpha);
+
+    this.rimLight.color.lerp(_rimColorTarget, alpha);
+    this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, atmo.rimIntensity, alpha);
+
+    this.fog.color.lerp(_fogColorTarget, alpha);
+    this.fog.density = THREE.MathUtils.lerp(this.fog.density, atmo.fogDensity, alpha);
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.copy(this.fog.color);
+    }
+
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(
+      this.renderer.toneMappingExposure,
+      atmo.exposure,
+      alpha,
+    );
+
+    this.surroundings.updateAtmosphere(atmo, delta);
+  }
+
+  private projectHotspots(): void {
+    if (!this.showHotspots || !this.callbacks.onHotspotsProjected) return;
+
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+
+    for (let i = 0; i < this.hotspotVectors.length; i++) {
+      _projVec.copy(this.hotspotVectors[i]).project(this.camera);
+      const inFront = _projVec.z >= -1 && _projVec.z <= 1;
+      const sx = (_projVec.x * 0.5 + 0.5) * width;
+      const sy = (-_projVec.y * 0.5 + 0.5) * height;
+      const inBounds = sx > 24 && sx < width - 24 && sy > 60 && sy < height - 96;
+
+      this.projectedBuffer[i].x = sx;
+      this.projectedBuffer[i].y = sy;
+      this.projectedBuffer[i].visible = inFront && inBounds;
+    }
+
+    this.callbacks.onHotspotsProjected(this.projectedBuffer);
+  }
+
+  private tick = (): void => {
+    if (this.disposed) return;
+
+    const rawDelta = this.clock.getDelta();
+    const delta = Math.min(rawDelta, 0.1);
+    this.elapsed += delta;
+
+    // 1. Smooth scripted camera flight with exponential damping
+    if (this.isTransitioning) {
+      const k = 4.6;
+      this.camera.position.x = THREE.MathUtils.damp(this.camera.position.x, this.targetCamPos.x, k, delta);
+      this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.targetCamPos.y, k, delta);
+      this.camera.position.z = THREE.MathUtils.damp(this.camera.position.z, this.targetCamPos.z, k, delta);
+
+      this.controls.target.x = THREE.MathUtils.damp(this.controls.target.x, this.targetLookAt.x, k, delta);
+      this.controls.target.y = THREE.MathUtils.damp(this.controls.target.y, this.targetLookAt.y, k, delta);
+      this.controls.target.z = THREE.MathUtils.damp(this.controls.target.z, this.targetLookAt.z, k, delta);
+
+      if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+        this.camera.fov = THREE.MathUtils.damp(this.camera.fov, this.targetFov, k, delta);
+        this.camera.updateProjectionMatrix();
+      }
+
+      const posDist = this.camera.position.distanceTo(this.targetCamPos);
+      const tgtDist = this.controls.target.distanceTo(this.targetLookAt);
+      if (posDist < 0.08 && tgtDist < 0.08) {
+        this.isTransitioning = false;
+      }
+    } else if (this.autoOrbit && !this.isSoftwareGl) {
+      // Gentle panoramic orbital drift around the monument
+      const orbitAngle = delta * 0.12;
+      const offsetX = this.camera.position.x - this.controls.target.x;
+      const offsetZ = this.camera.position.z - this.controls.target.z;
+      const cos = Math.cos(orbitAngle);
+      const sin = Math.sin(orbitAngle);
+      this.camera.position.x = this.controls.target.x + offsetX * cos - offsetZ * sin;
+      this.camera.position.z = this.controls.target.z + offsetX * sin + offsetZ * cos;
+    }
+
+    this.controls.update();
+
+    // Prevent camera from dipping beneath the hilltop terrain
+    const minGroundY = groundHeightAt(this.camera.position.x, this.camera.position.z) + 1.25;
+    if (this.camera.position.y < minGroundY) {
+      this.camera.position.y = minGroundY;
+    }
+
+    // 2. Update lighting, sky, monument animations & soaring ravens
+    this.updateLighting(delta);
+    const currentAtmo = ATMOSPHERE_PRESETS[this.atmosphereId];
+    this.monument.update(
+      this.elapsed,
+      delta,
+      this.windStrength,
+      this.cutawayEnabled ? 1 : 0,
+      currentAtmo.torchIntensity,
+    );
+    this.surroundings.update(this.elapsed, delta, this.windStrength);
+
+    // 3. Render & project 3D architectural hotspots
+    this.renderer.render(this.scene, this.camera);
+    this.projectHotspots();
+
+    if (this.isSoftwareGl) {
+      this.afterDraw(this.tick);
+    } else {
+      this.frameId = requestAnimationFrame(this.tick);
+    }
+  };
+
+  public dispose(): void {
+    this.disposed = true;
+    cancelAnimationFrame(this.frameId);
+    window.clearTimeout(this.frameId);
+
+    window.removeEventListener('resize', this.handleResize);
+    this.resizeObserver?.disconnect();
+
+    if (this.renderer) {
+      const canvas = this.renderer.domElement;
+      canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+      if (canvas.parentElement === this.container) {
+        this.container.removeChild(canvas);
+      }
+      this.renderer.dispose();
+    }
+
+    this.controls?.dispose();
+    this.monument?.dispose();
+    this.terrain?.dispose();
+    this.surroundings?.dispose();
+    this.materials?.dispose();
+    this.envRT?.dispose();
+  }
+}

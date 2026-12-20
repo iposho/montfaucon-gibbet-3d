@@ -1,0 +1,358 @@
+export type AtmosphereId = 'overcast' | 'dusk' | 'fog' | 'night';
+
+export type CameraPresetId =
+  | 'panorama'
+  | 'engraving'
+  | 'entrance'
+  | 'vault'
+  | 'parisView'
+  | 'aerial'
+  | 'roadWalk';
+
+export interface CameraPreset {
+  id: CameraPresetId;
+  label: string;
+  shortLabel: string;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov?: number;
+  suggestCutaway?: boolean;
+}
+
+export interface AtmospherePreset {
+  id: AtmosphereId;
+  label: string;
+  skyZenith: string;
+  skyHorizon: string;
+  cloudDark: string;
+  cloudLight: string;
+  fogColor: string;
+  fogDensity: number;
+  sunColor: string;
+  sunIntensity: number;
+  sunPosition: [number, number, number];
+  hemiSky: string;
+  hemiGround: string;
+  hemiIntensity: number;
+  rimColor: string;
+  rimIntensity: number;
+  exposure: number;
+  torchIntensity: number;
+  sunGlowColor: string;
+  sunGlowStrength: number;
+}
+
+export interface ArchitecturalHotspot {
+  id: string;
+  index: number;
+  title: string;
+  subtitle: string;
+  description: string;
+  dimensions?: string;
+  worldPos: [number, number, number];
+  cameraPos: [number, number, number];
+  cameraTarget: [number, number, number];
+  requiresCutaway?: boolean;
+}
+
+export interface ArchivalPlate {
+  id: string;
+  title: string;
+  source: string;
+  year: string;
+  description: string;
+  imagePath: string;
+}
+
+export const CAMERA_PRESETS: CameraPreset[] = [
+  {
+    id: 'panorama',
+    label: 'Панорама холма',
+    shortLabel: 'Панорама',
+    position: [-24.5, 9.2, -23.0],
+    target: [2.2, 5.8, 2.0],
+    fov: 44,
+    suggestCutaway: false,
+  },
+  {
+    id: 'engraving',
+    label: 'Вид с госпиталя Сен-Луи (гравюра XVII в.)',
+    shortLabel: 'Гравюра',
+    position: [26.0, 12.5, 52.0],
+    target: [-1.0, 4.2, -3.0],
+    fov: 45,
+    suggestCutaway: false,
+  },
+  {
+    id: 'entrance',
+    label: 'Парадный вход и лестница',
+    shortLabel: 'Вход',
+    position: [5.5, 6.2, 24.5],
+    target: [0, 5.2, 4.5],
+    fov: 45,
+    suggestCutaway: false,
+  },
+  {
+    id: 'vault',
+    label: 'Разрез цоколя и склеп',
+    shortLabel: 'Склеп',
+    position: [-15.2, 4.6, 5.8],
+    target: [0.2, 2.5, -0.5],
+    fov: 44,
+    suggestCutaway: true,
+  },
+  {
+    id: 'parisView',
+    label: 'Вид на средневековый Париж',
+    shortLabel: 'На Париж',
+    position: [-16.5, 11.4, -13.5],
+    target: [26.0, 3.6, 20.0],
+    fov: 42,
+    suggestCutaway: false,
+  },
+  {
+    id: 'aerial',
+    label: 'Полёт ворона (план)',
+    shortLabel: 'Сверху',
+    position: [22.0, 30.0, 23.0],
+    target: [0, 4.5, 0],
+    fov: 46,
+    suggestCutaway: false,
+  },
+  {
+    id: 'roadWalk',
+    label: 'Дорога из Парижа в Мо',
+    shortLabel: 'Дорога',
+    position: [15.0, 0.8, -22.5],
+    target: [1.5, 6.2, -2.5],
+    fov: 48,
+    suggestCutaway: false,
+  },
+];
+
+export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
+  overcast: {
+    id: 'overcast',
+    label: 'Пасмурный день',
+    skyZenith: '#788088',
+    skyHorizon: '#c9cfd4',
+    cloudDark: '#697078',
+    cloudLight: '#dee2e6',
+    fogColor: '#bfc6cb',
+    fogDensity: 0.0068,
+    sunColor: '#f5efe2',
+    sunIntensity: 1.95,
+    sunPosition: [42, 48, 28],
+    hemiSky: '#c6d0d9',
+    hemiGround: '#4a473e',
+    hemiIntensity: 1.05,
+    rimColor: '#9fb4c8',
+    rimIntensity: 0.55,
+    exposure: 1.08,
+    torchIntensity: 0,
+    sunGlowColor: '#fff7e6',
+    sunGlowStrength: 0.25,
+  },
+  dusk: {
+    id: 'dusk',
+    label: 'Багровый закат',
+    skyZenith: '#2b2838',
+    skyHorizon: '#c97852',
+    cloudDark: '#3f2e3a',
+    cloudLight: '#e59a64',
+    fogColor: '#9b6b56',
+    fogDensity: 0.0074,
+    sunColor: '#ff9b5e',
+    sunIntensity: 2.45,
+    sunPosition: [68, 16, 46],
+    hemiSky: '#8c6977',
+    hemiGround: '#2f251e',
+    hemiIntensity: 0.78,
+    rimColor: '#e88b5a',
+    rimIntensity: 0.85,
+    exposure: 1.04,
+    torchIntensity: 2.6,
+    sunGlowColor: '#ffad69',
+    sunGlowStrength: 0.72,
+  },
+  fog: {
+    id: 'fog',
+    label: 'Утренний туман',
+    skyZenith: '#939da5',
+    skyHorizon: '#d6dce0',
+    cloudDark: '#879199',
+    cloudLight: '#e8edf0',
+    fogColor: '#cfd6db',
+    fogDensity: 0.0145,
+    sunColor: '#eef2f5',
+    sunIntensity: 1.35,
+    sunPosition: [-36, 34, 44],
+    hemiSky: '#dbe3e8',
+    hemiGround: '#595950',
+    hemiIntensity: 1.15,
+    rimColor: '#bccbd8',
+    rimIntensity: 0.4,
+    exposure: 1.06,
+    torchIntensity: 0.5,
+    sunGlowColor: '#f2f6f9',
+    sunGlowStrength: 0.18,
+  },
+  night: {
+    id: 'night',
+    label: 'Лунная ночь',
+    skyZenith: '#0a0e18',
+    skyHorizon: '#232e42',
+    cloudDark: '#101624',
+    cloudLight: '#364663',
+    fogColor: '#1b2434',
+    fogDensity: 0.0085,
+    sunColor: '#9fb8e0',
+    sunIntensity: 1.05,
+    sunPosition: [-46, 42, -32],
+    hemiSky: '#2e4163',
+    hemiGround: '#141519',
+    hemiIntensity: 0.52,
+    rimColor: '#6d8bbd',
+    rimIntensity: 0.55,
+    exposure: 1.02,
+    torchIntensity: 5.5,
+    sunGlowColor: '#cadcf7',
+    sunGlowStrength: 0.42,
+  },
+};
+
+export const ARCHITECTURAL_HOTSPOTS: ArchitecturalHotspot[] = [
+  {
+    id: 'pillars',
+    index: 1,
+    title: 'Шестнадцать каменных столбов',
+    subtitle: 'П-образная колоннада в три яруса',
+    description:
+      'Перестроенный в 1325–1335 годах казначеем Пьером Реми каменный Монфокон насчитывал 16 массивных столбов из тёсаного известняка высотой около 10 метров, поставленных по трём сторонам платформы. Сам Пьер Реми был повешен здесь в 1328 году.',
+    dimensions: '16 столбов · высота ~10 м · 3 яруса',
+    worldPos: [-6.4, 11.6, -5.4],
+    cameraPos: [-19.0, 12.2, -16.5],
+    cameraTarget: [-2.0, 9.8, -3.5],
+  },
+  {
+    id: 'beams',
+    index: 2,
+    title: 'Дубовые перекладины и цепи',
+    subtitle: 'Трёхъярусный деревянный каркас',
+    description:
+      'Между каменными столбами крепились толстые дубовые балки с подкосами в три яруса. К балкам на кованых железных цепях и крюках подвешивались одновременно до 45–60 казнённых; для подъёма на верхние ярусы использовались длинные приставные лестницы.',
+    dimensions: '45 пролётов · дуб и кованое железо',
+    worldPos: [0.0, 11.2, -5.4],
+    cameraPos: [-10.5, 11.5, -16.2],
+    cameraTarget: [0.0, 10.2, -5.2],
+  },
+  {
+    id: 'podium',
+    index: 3,
+    title: 'Каменный цоколь и сводчатый склеп',
+    subtitle: 'Подземная костница (charnier)',
+    description:
+      'Монументальное основание высотой 4,6 метра защищало сооружение от подкопов и зверей. Внутри располагался стрельчатый каменный свод-костница с железной решёткой сбоку и центральным люком в полу верхней площадки (C на плане Виолле-ле-Дюка).',
+    dimensions: '14 × 12 м · высота цоколя 4,6 м',
+    worldPos: [-7.1, 2.4, -0.4],
+    cameraPos: [-15.2, 4.6, 5.8],
+    cameraTarget: [0.2, 2.5, -0.5],
+    requiresCutaway: true,
+  },
+  {
+    id: 'stairs',
+    index: 4,
+    title: 'Арочный портал и лестница',
+    subtitle: 'Запираемый вход на верхнюю площадку',
+    description:
+      'На четвёртой, открытой стороне цоколя находилась широкая каменная лестница, ведущая на мощёную площадку. Вход перекрывался массивными двустворчатыми дубовыми воротами в каменной арке, чтобы на платформу не проникали посторонние и бродячие животные.',
+    dimensions: 'Арочный портал · 18 каменных ступеней',
+    worldPos: [0.0, 2.8, 8.6],
+    cameraPos: [4.8, 5.8, 22.8],
+    cameraTarget: [0.0, 4.4, 5.2],
+  },
+  {
+    id: 'cross',
+    index: 5,
+    title: 'Придорожный каменный крест',
+    subtitle: 'У подножия холма на дороге в Мо',
+    description:
+      'У подножия холма, на развилке дороги из Парижа в Мо, стоял каменный готический крест на ступенчатом постаменте. Перед ним священник принимал последнюю исповедь осуждённых перед восхождением по тропе на вершину холма Монфокон.',
+    dimensions: 'Готический крест · известняк',
+    worldPos: [15.0, 1.4, -7.8],
+    cameraPos: [22.0, 3.0, -17.5],
+    cameraTarget: [14.6, 0.8, -7.5],
+  },
+  {
+    id: 'paris',
+    index: 6,
+    title: 'Панорама средневекового Парижа',
+    subtitle: 'Стены Карла V и Собор Парижской Богоматери',
+    description:
+      'Холм Монфокон возвышался к северо-востоку от средневековой городской стены (ныне район площади Полковника Фабьена в X округе). Отсюда открывалась панорама крепостных башен Парижа и двойных башен Нотр-Дам, а само сооружение было видно за многие километры.',
+    dimensions: 'Северо-восточный пригород · ок. 1,5 км от стен',
+    worldPos: [28.0, 5.2, 20.5],
+    cameraPos: [-16.5, 11.4, -13.5],
+    cameraTarget: [26.0, 3.6, 20.0],
+  },
+  {
+    id: 'saint-louis',
+    index: 7,
+    title: 'Госпиталь Сен-Луи',
+    subtitle: 'Построен при Генрихе IV в 1607–1612 гг.',
+    description:
+      'Сооружение госпиталя Сен-Луи в непосредственной близости от холма стало главной причиной упадка Монфокона в XVII веке. Знаменитые панорамные гравюры XVII столетия изображают холм и виселицу именно со стороны крыш и садовых стен госпиталя.',
+    dimensions: 'XVII век · кирпич, известняк и аспидная кровля',
+    worldPos: [28.0, 7.2, 58.0],
+    cameraPos: [26.0, 12.5, 52.0],
+    cameraTarget: [-1.0, 4.2, -3.0],
+  },
+];
+
+export const ARCHIVAL_PLATES: ArchivalPlate[] = [
+  {
+    id: 'viollet-section',
+    title: 'Разрез и план Монфокона (лист 1)',
+    source: 'Эжен Виолле-ле-Дюк, «Словарь французской архитектуры»',
+    year: '1854–1868',
+    description:
+      'Архитектурный разрез показывает трёхъярусную конструкцию из 16 столбов, входную лестницу (a), стрельчатый свод склепа-костницы и план верхней площадки с люком (C) над подземной камерой (B).',
+    imagePath: '/assets/aistudio/image_e290122c.png',
+  },
+  {
+    id: 'viollet-perspective',
+    title: 'Перспективный вид с дороги (лист 2)',
+    source: 'Эжен Виолле-ле-Дюк, гравюра Бадуро',
+    year: '1854–1868',
+    description:
+      'Классический ракурс с холма: монументальный каменный цоколь, три яруса перекладин, просёлочная дорога, придорожный каменный крест и очертания парижских стен на горизонте.',
+    imagePath: '/assets/aistudio/image_c11429e1.png',
+  },
+  {
+    id: 'front-gate',
+    title: 'Парадный арочный вход и лестница',
+    source: 'Историческая гравюра XIX века (Lacoste Jeune)',
+    year: 'XIX век',
+    description:
+      'Вид со стороны открытого четвёртого фасада: массивные распахнутые дубовые ворота в каменной арке, ступени, ведущие на платформу, и придорожный крест на склоне.',
+    imagePath: '/assets/aistudio/image_c2124ea6.png',
+  },
+  {
+    id: 'recon-overcast',
+    title: 'Художественная реконструкция панорамы',
+    source: 'Визуальный референс реконструкции',
+    year: 'Реконструкция',
+    description:
+      'Атмосферный вид холма в пасмурную погоду: выветренный известняк, решётка склепа, стаи воронов, каменный крест у дороги и средневековые стены Парижа вдали.',
+    imagePath: '/assets/aistudio/image_8f1935d1.png',
+  },
+  {
+    id: 'paris-plaque',
+    title: 'Памятная табличка «Histoire de Paris»',
+    source: 'Париж, X округ (улица де ла Гранж-о-Бель)',
+    year: 'Современность',
+    description:
+      'Исторический знак на месте, где возвышался Монфокон. Упоминает Людовика Святого, Пьера де ла Бросса (1276), Пьера Реми (1335), снос в 1760 году и археологическую находку остатков двух столбов в 1954 году.',
+    imagePath: '/assets/aistudio/image_34e997ff.png',
+  },
+];

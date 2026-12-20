@@ -1,0 +1,236 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ARCHITECTURAL_HOTSPOTS,
+  CAMERA_PRESETS,
+  type ArchitecturalHotspot,
+  type AtmosphereId,
+  type CameraPresetId,
+} from './data/montfauconData';
+import { MontfauconSceneController, type ProjectedHotspot } from './scene/MontfauconScene';
+import { MontfauconAmbientAudio } from './scene/ambientAudio';
+import { PanoramaHUD } from './components/PanoramaHUD';
+
+export default function App() {
+  const canvasMountRef = useRef<HTMLDivElement | null>(null);
+  const controllerRef = useRef<MontfauconSceneController | null>(null);
+  const audioRef = useRef<MontfauconAmbientAudio | null>(null);
+  const hotspotButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const [activeCamera, setActiveCamera] = useState<CameraPresetId | null>('panorama');
+  const [atmosphere, setAtmosphere] = useState<AtmosphereId>('overcast');
+  const [cutaway, setCutaway] = useState(false);
+  const [autoOrbit, setAutoOrbit] = useState(false);
+  const [showHotspots, setShowHotspots] = useState(true);
+  const [windStrength, setWindStrength] = useState(0.55);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
+
+  // Direct DOM positioning for 3D-projected hotspot pins so React never re-renders per frame
+  const handleHotspotsProjected = useCallback((points: ProjectedHotspot[]) => {
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      const el = hotspotButtonRefs.current[p.id];
+      if (!el) continue;
+      if (p.visible) {
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
+        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      } else {
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      }
+    }
+  }, []);
+
+  // Mount Three.js scene controller once in isolated ref container
+  useEffect(() => {
+    const container = canvasMountRef.current;
+    if (!container) return;
+
+    const audio = new MontfauconAmbientAudio();
+    audioRef.current = audio;
+
+    const controller = new MontfauconSceneController(container, {
+      onHotspotsProjected: handleHotspotsProjected,
+      onWebglUnavailable: () => setWebglUnavailable(true),
+      onManualCameraControl: () => {
+        setAutoOrbit(false);
+        setActiveCamera(null);
+      },
+    });
+    controllerRef.current = controller;
+
+    return () => {
+      controller.dispose();
+      controllerRef.current = null;
+      audio.dispose();
+      audioRef.current = null;
+    };
+  }, [handleHotspotsProjected]);
+
+  // Sync interactive settings into the running Three.js controller without recreating the canvas
+  useEffect(() => {
+    controllerRef.current?.setAtmosphere(atmosphere);
+  }, [atmosphere]);
+
+  useEffect(() => {
+    controllerRef.current?.setCutaway(cutaway);
+  }, [cutaway]);
+
+  useEffect(() => {
+    controllerRef.current?.setAutoOrbit(autoOrbit);
+  }, [autoOrbit]);
+
+  useEffect(() => {
+    controllerRef.current?.setShowHotspots(showHotspots);
+  }, [showHotspots]);
+
+  useEffect(() => {
+    controllerRef.current?.setWindStrength(windStrength);
+    audioRef.current?.setWindStrength(windStrength);
+  }, [windStrength]);
+
+  const handleSelectCamera = useCallback((id: CameraPresetId) => {
+    const preset = CAMERA_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setActiveCamera(id);
+    setSelectedHotspot(null);
+    if (typeof preset.suggestCutaway === 'boolean') {
+      setCutaway(preset.suggestCutaway);
+    }
+    controllerRef.current?.setCameraPreset(id);
+  }, []);
+
+  const handleSelectHotspot = useCallback((hotspot: ArchitecturalHotspot) => {
+    setSelectedHotspot(hotspot);
+    setActiveCamera(null);
+    if (hotspot.requiresCutaway) {
+      setCutaway(true);
+    }
+    controllerRef.current?.flyTo(hotspot.cameraPos, hotspot.cameraTarget, 44);
+  }, []);
+
+  const handleToggleAudio = useCallback(() => {
+    if (!audioRef.current) return;
+    const isOn = audioRef.current.toggle();
+    setAudioEnabled(isOn);
+  }, []);
+
+  // Keyboard shortcuts: H for Zen HUD collapse, 1-6 for camera presets, Escape to close hotspot
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
+        setDockCollapsed((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setSelectedHotspot(null);
+      } else if (e.key >= '1' && e.key <= '7') {
+        const idx = parseInt(e.key, 10) - 1;
+        const preset = CAMERA_PRESETS[idx];
+        if (preset) handleSelectCamera(preset.id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleSelectCamera]);
+
+  return (
+    <main className="relative h-screen w-screen overflow-hidden bg-[#0e0f11] select-none">
+      {/* Dedicated empty mount node for the WebGL canvas */}
+      <div
+        ref={canvasMountRef}
+        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
+        aria-label="Интерактивная 3D панорама Монфокона"
+      />
+
+      {/* Graceful fallback if WebGL is unavailable */}
+      {webglUnavailable && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#121316] p-6">
+          <div className="max-w-xl rounded-xl border border-white/15 bg-[#181a1e] p-6 text-center">
+            <img
+              src="/assets/aistudio/image_8f1935d1.png"
+              alt="Реконструкция панорамы Монфокона"
+              referrerPolicy="no-referrer"
+              className="mx-auto mb-4 max-h-64 w-full rounded-lg object-cover"
+            />
+            <h2 className="font-display text-2xl font-semibold text-[#f5f2ec]">
+              WebGL недоступен в текущем браузере
+            </h2>
+            <p className="mt-2 text-sm text-[#b9b2a6]">
+              Для запуска интерактивной 3D панорамы Монфокона включите аппаратное ускорение WebGL.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* 3D Projected Architectural Hotspot Pins */}
+      {showHotspots && !webglUnavailable && (
+        <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+          {ARCHITECTURAL_HOTSPOTS.map((h) => {
+            const isSelected = selectedHotspot?.id === h.id;
+            return (
+              <button
+                key={h.id}
+                ref={(el) => {
+                  hotspotButtonRefs.current[h.id] = el;
+                }}
+                type="button"
+                onClick={() => handleSelectHotspot(h)}
+                style={{
+                  opacity: 0,
+                  backgroundColor: isSelected
+                    ? '#c8a26a'
+                    : 'rgba(14, 15, 18, 0.86)',
+                }}
+                className={`group absolute left-0 top-0 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-mono-tabular font-medium transition-colors duration-150 cursor-pointer ${
+                  isSelected
+                    ? 'border-[#f5e7cf] text-[#141311]'
+                    : 'border-white/30 text-[#f2eee7] hover:border-[#c8a26a] hover:text-[#c8a26a]'
+                }`}
+                title={h.title}
+                aria-label={`${h.index}. ${h.title}`}
+              >
+                <span>{h.index}</span>
+                <span
+                  className="pointer-events-none absolute left-full ml-2 hidden whitespace-nowrap rounded-md border border-white/15 px-2.5 py-1 text-[11px] font-sans font-medium text-[#f2eee7] group-hover:block"
+                  style={{ backgroundColor: 'rgba(14, 15, 18, 0.92)' }}
+                >
+                  {h.title}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Museum HUD & Collapsible Bottom Dock */}
+      <PanoramaHUD
+        activeCamera={activeCamera}
+        atmosphere={atmosphere}
+        cutaway={cutaway}
+        autoOrbit={autoOrbit}
+        showHotspots={showHotspots}
+        windStrength={windStrength}
+        audioEnabled={audioEnabled}
+        selectedHotspot={selectedHotspot}
+        dockCollapsed={dockCollapsed}
+        onSelectCamera={handleSelectCamera}
+        onSelectAtmosphere={setAtmosphere}
+        onToggleCutaway={() => setCutaway((prev) => !prev)}
+        onToggleAutoOrbit={() => setAutoOrbit((prev) => !prev)}
+        onToggleHotspots={() => {
+          setShowHotspots((prev) => {
+            if (prev) setSelectedHotspot(null);
+            return !prev;
+          });
+        }}
+        onWindChange={setWindStrength}
+        onToggleAudio={handleToggleAudio}
+        onCloseHotspot={() => setSelectedHotspot(null)}
+        onToggleDock={() => setDockCollapsed((prev) => !prev)}
+      />
+    </main>
+  );
+}
