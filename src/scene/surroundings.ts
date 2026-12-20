@@ -27,6 +27,7 @@ interface PerchedRaven {
 export interface SurroundingsBuildResult {
   group: THREE.Group;
   skyMaterial: THREE.ShaderMaterial;
+  setBirdsVisible: (visible: boolean) => void;
   updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate?: boolean) => void;
   update: (elapsed: number, delta: number, windStrength: number) => void;
   dispose: () => void;
@@ -311,61 +312,309 @@ function buildMedievalParisPanorama(
     paris.add(roof);
   }
 
-  // Iconic Notre-Dame de Paris cathedral silhouette rising prominently on the right-mid horizon
+  // Iconic Notre-Dame de Paris cathedral rising unmistakably on the horizon!
+  // Positioned & angled in 3/4 profile so BOTH the twin flat-topped West Towers + Great Rose Window
+  // AND the long flying-buttress Nave + Crossing Flèche spire read immediately from Montfaucon!
   const notreDame = new THREE.Group();
-  const ndAngle = 0.44;
-  const ndRadius = wallRadius + 18;
+  const ndAngle = 0.36;
+  const ndRadius = wallRadius + 16;
   notreDame.position.set(Math.cos(ndAngle) * ndRadius, -11.0, Math.sin(ndAngle) * ndRadius);
-  notreDame.rotation.y = -ndAngle + Math.PI / 2;
+  // Orient facade facing toward Montfaucon at a classic architectural 3/4 turn
+  notreDame.rotation.y = -ndAngle + Math.PI * 0.82;
 
-  // Main nave body & steeply pitched slate roof
-  const nave = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(10.5, 13.5, 22.0)), cathedralStone);
-  nave.position.set(0, 6.75, 2.5);
+  const archDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x262930,
+    roughness: 0.94,
+    metalness: 0.05,
+  });
+  const galleryAccentMat = new THREE.MeshStandardMaterial({
+    color: 0xd0c7b4,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  ownedMats.push(archDarkMat, galleryAccentMat);
+
+  // 1. Main Gothic Nave & Apse Body + steeply pitched lead-slate roof
+  const naveW = 11.4;
+  const naveH = 15.0;
+  const naveLen = 28.0;
+  const nave = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(naveW, naveH, naveLen)), cathedralStone);
+  nave.position.set(0, naveH / 2, 7.5);
   notreDame.add(nave);
 
-  const naveRoof = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.1, 6.8, 22.0, 4)),
-    materials.parisSlateRoof,
+  // Rounded semicircular apse at the eastern choir end
+  const apse = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(naveW * 0.48, naveW * 0.5, naveH, 10)),
+    cathedralStone,
   );
-  naveRoof.rotation.z = Math.PI / 2;
-  naveRoof.rotation.y = Math.PI / 2;
-  naveRoof.scale.set(1, 1, 0.72);
-  naveRoof.position.set(0, 15.6, 2.5);
+  apse.position.set(0, naveH / 2, 21.2);
+  notreDame.add(apse);
+
+  const naveRoofShape = new THREE.Shape();
+  naveRoofShape.moveTo(-naveW * 0.52, 0);
+  naveRoofShape.lineTo(naveW * 0.52, 0);
+  naveRoofShape.lineTo(0, 6.4);
+  naveRoofShape.closePath();
+  const naveRoofGeo = trackGeo(
+    new THREE.ExtrudeGeometry(naveRoofShape, { depth: naveLen + 1.4, bevelEnabled: false }),
+  );
+  naveRoofGeo.translate(0, naveH, -6.2);
+  const naveRoof = new THREE.Mesh(naveRoofGeo, materials.parisSlateRoof);
   notreDame.add(naveRoof);
 
-  // Iconic Twin West Gothic Towers
+  // 2. Projecting North & South Transepts with steep Gothic gables
+  const transeptW = 21.5;
+  const transeptD = 7.4;
+  const transept = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(transeptW, naveH, transeptD)),
+    cathedralStone,
+  );
+  transept.position.set(0, naveH / 2, 8.2);
+  notreDame.add(transept);
+
+  const transeptRoofShape = new THREE.Shape();
+  transeptRoofShape.moveTo(-transeptD * 0.52, 0);
+  transeptRoofShape.lineTo(transeptD * 0.52, 0);
+  transeptRoofShape.lineTo(0, 6.2);
+  transeptRoofShape.closePath();
+  const transeptRoofGeo = trackGeo(
+    new THREE.ExtrudeGeometry(transeptRoofShape, { depth: transeptW + 0.6, bevelEnabled: false }),
+  );
+  transeptRoofGeo.rotateY(Math.PI / 2);
+  transeptRoofGeo.translate(-transeptW / 2 - 0.3, naveH, 8.2);
+  const transeptRoof = new THREE.Mesh(transeptRoofGeo, materials.parisSlateRoof);
+  notreDame.add(transeptRoof);
+
+  // Transept Rose Windows on both projecting facades
   for (const side of [-1, 1]) {
-    const tower = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.2, 22.5, 4.4)), cathedralStone);
-    tower.position.set(side * 3.4, 11.25, -7.2);
+    const trRose = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(2.1, 2.1, 0.4, 16)),
+      archDarkMat,
+    );
+    trRose.rotation.z = Math.PI / 2;
+    trRose.position.set(side * (transeptW / 2 + 0.1), 10.8, 8.2);
+    notreDame.add(trRose);
+  }
+
+  // 3. Iconic Exterior Flying Buttresses (Аркбутаны) flanking the nave and choir!
+  for (const side of [-1, 1]) {
+    const buttressZs = [-2.2, 1.4, 13.8, 17.2, 20.2];
+    for (const bz of buttressZs) {
+      // Tall outer masonry buttress pier + pinnacle
+      const pier = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(1.4, 12.2, 1.3)),
+        cathedralStone,
+      );
+      pier.position.set(side * (naveW / 2 + 3.2), 6.1, bz);
+      notreDame.add(pier);
+
+      const pinnacle = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.82, 3.0, 4)),
+        galleryAccentMat,
+      );
+      pinnacle.rotation.y = Math.PI / 4;
+      pinnacle.position.set(side * (naveW / 2 + 3.2), 13.6, bz);
+      notreDame.add(pinnacle);
+
+      // Sloped Gothic flying buttress strut spanning pier to upper clerestory wall
+      const flyer = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.8, 0.95, 0.8)),
+        cathedralStone,
+      );
+      flyer.position.set(side * (naveW / 2 + 1.55), 11.4, bz);
+      flyer.rotation.z = -side * 0.44;
+      notreDame.add(flyer);
+
+      const lowerFlyer = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(3.8, 0.85, 0.8)),
+        cathedralStone,
+      );
+      lowerFlyer.position.set(side * (naveW / 2 + 1.55), 8.3, bz);
+      lowerFlyer.rotation.z = -side * 0.36;
+      notreDame.add(lowerFlyer);
+    }
+  }
+
+  // 4. Unmistakable West Facade: Twin Flat-Topped Gothic Towers (height ~27.5m in horizon scale!)
+  const facadeZ = -7.8;
+  const towerH = 27.8;
+  const towerW = 5.4;
+  const towerD = 5.8;
+  const towerOffsetX = 4.9;
+
+  for (const side of [-1, 1]) {
+    const tx = side * towerOffsetX;
+    const tower = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(towerW, towerH, towerD)),
+      cathedralStone,
+    );
+    tower.position.set(tx, towerH / 2, facadeZ);
     notreDame.add(tower);
 
-    // Corner pinnacles
-    const cap = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(4.5, 0.9, 4.7)), cathedralStone);
-    cap.position.set(side * 3.4, 22.7, -7.2);
-    notreDame.add(cap);
-  }
-  // West facade connecting bridge between twin towers
-  const westBridge = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(3.2, 16.5, 3.8)), cathedralStone);
-  westBridge.position.set(0, 8.25, -7.2);
-  notreDame.add(westBridge);
+    // 4 stepped vertical Gothic corner buttress pilasters per tower
+    for (const bx of [-1, 1]) {
+      for (const bz of [-1, 1]) {
+        const pilaster = new THREE.Mesh(
+          trackGeo(new THREE.BoxGeometry(1.15, towerH - 1.2, 1.15)),
+          galleryAccentMat,
+        );
+        pilaster.position.set(tx + bx * (towerW * 0.46), (towerH - 1.2) / 2, facadeZ + bz * (towerD * 0.46));
+        notreDame.add(pilaster);
+      }
+    }
 
-  // Slender Gothic central crossing spire (flèche)
-  const fleche = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(1.15, 16.5, 6)),
+    // Flat parapet crown & recessed cornice molding (signature flat-topped silhouette!)
+    const crown = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(towerW + 0.65, 1.05, towerD + 0.65)),
+      galleryAccentMat,
+    );
+    crown.position.set(tx, towerH + 0.35, facadeZ);
+    notreDame.add(crown);
+
+    // Paired tall dark Gothic belfry lancet arches on the upper tower faces (front & sides!)
+    for (const lx of [-1.05, 1.05]) {
+      const frontLancet = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(1.25, 6.2, 0.36)),
+        archDarkMat,
+      );
+      frontLancet.position.set(tx + lx, 22.8, facadeZ - towerD / 2 - 0.08);
+      notreDame.add(frontLancet);
+
+      const lancetPeak = new THREE.Mesh(
+        trackGeo(new THREE.ConeGeometry(0.88, 1.5, 4)),
+        archDarkMat,
+      );
+      lancetPeak.rotation.y = Math.PI / 4;
+      lancetPeak.scale.set(1, 1, 0.35);
+      lancetPeak.position.set(tx + lx, 26.3, facadeZ - towerD / 2 - 0.08);
+      notreDame.add(lancetPeak);
+    }
+    // Side tower belfry lancets (visible in 3/4 view!)
+    for (const lz of [-1.1, 1.1]) {
+      const sideLancet = new THREE.Mesh(
+        trackGeo(new THREE.BoxGeometry(0.36, 6.2, 1.25)),
+        archDarkMat,
+      );
+      sideLancet.position.set(tx + side * (towerW / 2 + 0.08), 22.8, facadeZ + lz);
+      notreDame.add(sideLancet);
+    }
+
+    // Mid-level paired lancet windows flanking the rose window
+    const midWin = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(2.4, 4.4, 0.35)),
+      archDarkMat,
+    );
+    midWin.position.set(tx, 13.5, facadeZ - towerD / 2 - 0.08);
+    notreDame.add(midWin);
+  }
+
+  // Central West Facade Wall uniting the two towers
+  const centerFacadeW = towerOffsetX * 2 - towerW + 0.6;
+  const centerWall = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(centerFacadeW, 19.8, towerD - 0.6)),
+    cathedralStone,
+  );
+  centerWall.position.set(0, 9.9, facadeZ + 0.2);
+  notreDame.add(centerWall);
+
+  // Horizontal Gallery of Kings (Galerie des Rois) & Grand Gallery (Galerie des Chimères) stringcourses
+  const totalFacadeW = towerOffsetX * 2 + towerW + 0.6;
+  for (const gy of [9.6, 17.6, 19.9]) {
+    const galleryBand = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(totalFacadeW, 0.85, towerD + 0.7)),
+      galleryAccentMat,
+    );
+    galleryBand.position.set(0, gy, facadeZ);
+    notreDame.add(galleryBand);
+  }
+  // Open dark colonnade arcade strip right below the towers (Grand Gallery)
+  const grandArcade = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(totalFacadeW - 0.4, 1.85, 0.42)),
+    archDarkMat,
+  );
+  grandArcade.position.set(0, 18.7, facadeZ - towerD / 2 - 0.08);
+  notreDame.add(grandArcade);
+
+  // Iconic Great West Rose Window centered between the twin towers!
+  const roseOuter = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(2.55, 2.55, 0.42, 20)),
+    galleryAccentMat,
+  );
+  roseOuter.rotation.x = Math.PI / 2;
+  roseOuter.position.set(0, 13.8, facadeZ - towerD / 2 + 0.04);
+  notreDame.add(roseOuter);
+
+  const roseDark = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(2.1, 2.1, 0.48, 20)),
+    archDarkMat,
+  );
+  roseDark.rotation.x = Math.PI / 2;
+  roseDark.position.set(0, 13.8, facadeZ - towerD / 2 - 0.02);
+  notreDame.add(roseDark);
+
+  // Stone rose-window tracery spokes
+  for (let sp = 0; sp < 4; sp++) {
+    const spoke = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(4.0, 0.16, 0.52)),
+      galleryAccentMat,
+    );
+    spoke.rotation.z = (sp / 4) * Math.PI;
+    spoke.position.set(0, 13.8, facadeZ - towerD / 2 - 0.04);
+    notreDame.add(spoke);
+  }
+
+  // Triple Recessed Gothic West Portals at the base
+  for (const px of [-4.9, 0, 4.9]) {
+    const portalW = px === 0 ? 3.2 : 2.7;
+    const portalH = px === 0 ? 5.2 : 4.6;
+    const portal = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(portalW, portalH, 0.45)),
+      archDarkMat,
+    );
+    portal.position.set(px, portalH / 2 + 0.4, facadeZ - towerD / 2 - 0.08);
+    notreDame.add(portal);
+
+    const gable = new THREE.Mesh(
+      trackGeo(new THREE.ConeGeometry(portalW * 0.72, 2.6, 4)),
+      galleryAccentMat,
+    );
+    gable.rotation.y = Math.PI / 4;
+    gable.scale.set(1, 1, 0.35);
+    gable.position.set(px, portalH + 1.5, facadeZ - towerD / 2 - 0.08);
+    notreDame.add(gable);
+  }
+
+  // 5. Iconic Slender Crossing Flèche Spire rising above the transept intersection
+  const flecheBase = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(1.15, 1.55, 3.8, 8)),
     materials.parisSlateRoof,
   );
-  fleche.position.set(0, 24.5, 3.5);
-  notreDame.add(fleche);
+  flecheBase.position.set(0, naveH + 6.4, 8.2);
+  notreDame.add(flecheBase);
+
+  const flecheSpire = new THREE.Mesh(
+    trackGeo(new THREE.ConeGeometry(1.1, 18.5, 8)),
+    materials.parisSlateRoof,
+  );
+  flecheSpire.position.set(0, naveH + 17.5, 8.2);
+  notreDame.add(flecheSpire);
+
+  const flecheCross = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 5)),
+    materials.wroughtIron,
+  );
+  flecheCross.position.set(0, naveH + 27.6, 8.2);
+  notreDame.add(flecheCross);
 
   paris.add(notreDame);
 
   // Additional medieval Parisian Gothic church spires (Sainte-Chapelle, Saint-Martin, Abbeys)
   const spireSpecs: [number, number, number, number][] = [
-    [0.08, wallRadius + 14, 14.5, 10.5],
-    [0.26, wallRadius + 12, 11.0, 12.5],
-    [0.64, wallRadius + 15, 13.5, 11.8],
-    [0.82, wallRadius + 11, 12.0, 9.5],
-    [0.98, wallRadius + 14, 15.5, 11.0],
+    [0.06, wallRadius + 14, 13.5, 10.5],
+    [0.2, wallRadius + 13, 10.5, 12.2],
+    [0.64, wallRadius + 15, 13.0, 11.8],
+    [0.82, wallRadius + 11, 11.5, 9.5],
+    [0.98, wallRadius + 14, 14.5, 11.0],
   ];
 
   for (const [ang, rad, baseH, spireH] of spireSpecs) {
@@ -380,7 +629,7 @@ function buildMedievalParisPanorama(
     church.add(tower);
 
     const spire = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(2.1, spireH, 6)),
+      trackGeo(new THREE.ConeGeometry(1.85, spireH, 6)),
       materials.parisSlateRoof,
     );
     spire.position.y = baseH + spireH / 2;
@@ -752,6 +1001,9 @@ export function buildSurroundings(
   group.add(villages);
 
   // 5. Flock of animated circling & perched ravens/crows
+  const birdsGroup = new THREE.Group();
+  group.add(birdsGroup);
+
   const ravenMat = new THREE.MeshStandardMaterial({
     color: 0x151619,
     roughness: 0.72,
@@ -797,7 +1049,7 @@ export function buildSurroundings(
 
     const scale = 0.78 + rand() * 0.45;
     root.scale.setScalar(scale);
-    group.add(root);
+    birdsGroup.add(root);
 
     flyingRavens.push({
       root,
@@ -841,7 +1093,7 @@ export function buildSurroundings(
     head.add(beak);
     bird.add(head);
 
-    group.add(bird);
+    birdsGroup.add(bird);
     perchedRavens.push({ head, phase: rand() * Math.PI * 2 });
   }
 
@@ -856,6 +1108,9 @@ export function buildSurroundings(
   return {
     group,
     skyMaterial: sky.material,
+    setBirdsVisible: (visible: boolean) => {
+      birdsGroup.visible = visible;
+    },
     updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate = false) => {
       targetZenith.set(preset.skyZenith);
       targetHorizon.set(preset.skyHorizon);
@@ -879,6 +1134,8 @@ export function buildSurroundings(
     },
     update: (elapsed: number, delta: number, windStrength: number) => {
       sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
+
+      if (!birdsGroup.visible) return;
 
       // Update soaring ravens
       for (let i = 0; i < flyingRavens.length; i++) {

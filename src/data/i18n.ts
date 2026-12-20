@@ -1,0 +1,797 @@
+import type { AtmosphereId, CameraPresetId } from './montfauconData';
+
+export type Language = 'ru' | 'en' | 'fr';
+
+export const SUPPORTED_LANGUAGES: { code: Language; label: string; nativeName: string }[] = [
+  { code: 'ru', label: 'RU', nativeName: 'Русский' },
+  { code: 'en', label: 'EN', nativeName: 'English' },
+  { code: 'fr', label: 'FR', nativeName: 'Français' },
+];
+
+export interface LocalizedCameraText {
+  label: string;
+  shortLabel: string;
+}
+
+export interface LocalizedHotspotText {
+  title: string;
+  subtitle: string;
+  description: string;
+  dimensions: string;
+}
+
+export interface LocalizedPlateText {
+  title: string;
+  source: string;
+  year: string;
+  description: string;
+}
+
+export interface TimelineEntry {
+  year: string;
+  title: string;
+  detail: string;
+}
+
+export interface NotableFigure {
+  year: string;
+  name: string;
+  role: string;
+}
+
+export interface LocaleBundle {
+  documentTitle: string;
+  canvasAriaLabel: string;
+  header: {
+    title: string;
+    subtitle: string;
+    years: string;
+    location: string;
+    hotspotsButton: string;
+    hotspotsTooltip: string;
+    archiveButton: string;
+    languageLabel: string;
+    githubLabel: string;
+    githubTooltip: string;
+  };
+  dock: {
+    showPanel: string;
+    hidePanel: string;
+    toggleTooltip: string;
+    cutaway: string;
+    cutawayTooltip: string;
+    autoOrbit: string;
+    autoOrbitTooltip: string;
+    birds: string;
+    birdsTooltip: string;
+    figures: string;
+    figuresTooltip: string;
+    windLabel: string;
+    windTooltip: string;
+    audioOnTooltip: string;
+    audioOffTooltip: string;
+    audioAriaLabel: string;
+  };
+  hotspotCard: {
+    closeAria: string;
+  };
+  webglFallback: {
+    imageAlt: string;
+    title: string;
+    description: string;
+  };
+  archiveModal: {
+    title: string;
+    subtitle: string;
+    closeAria: string;
+    tabPlates: string;
+    tabHistory: string;
+    plateCounterPrefix: string;
+    selectPlateLabel: string;
+    historyLead: string;
+    specsTitle: string;
+    specs: { label: string; value: string }[];
+    timelineTitle: string;
+    timeline: TimelineEntry[];
+    notableTitle: string;
+    notableFigures: NotableFigure[];
+    literatureTitle: string;
+    literatureText: string;
+    wikiNote: string;
+  };
+  cameras: Record<CameraPresetId, LocalizedCameraText>;
+  atmospheres: Record<AtmosphereId, { label: string; shortLabel: string }>;
+  hotspots: Record<string, LocalizedHotspotText>;
+  plates: Record<string, LocalizedPlateText>;
+}
+
+export const LOCALES: Record<Language, LocaleBundle> = {
+  ru: {
+    documentTitle: 'Монфокон — 3D Панорама',
+    canvasAriaLabel: 'Интерактивная 3D панорама Монфокона',
+    header: {
+      title: 'Монфокон',
+      subtitle: 'Gibet de Montfaucon',
+      years: 'ок. 1303–1760',
+      location: 'Париж',
+      hotspotsButton: 'Метки',
+      hotspotsTooltip: 'Показать или скрыть исторические метки на модели',
+      archiveButton: 'Архив и история',
+      languageLabel: 'Выбор языка',
+      githubLabel: 'GitHub',
+      githubTooltip: 'Открыть репозиторий проекта на GitHub',
+    },
+    dock: {
+      showPanel: 'Панель управления',
+      hidePanel: 'Скрыть панель',
+      toggleTooltip: 'Скрыть или показать панель управления (клавиша H)',
+      cutaway: 'Разрез',
+      cutawayTooltip: 'Показать сводчатый склеп-костницу внутри каменного цоколя',
+      autoOrbit: 'Облёт',
+      autoOrbitTooltip: 'Плавный круговой облёт памятника',
+      birds: 'Птицы',
+      birdsTooltip: 'Включить или выключить стаю воронов над холмом',
+      figures: 'Висельники',
+      figuresTooltip: 'Показать или скрыть исторические силуэты в пролётах виселицы',
+      windLabel: 'Сила ветра',
+      windTooltip: 'Сила ветра на холме',
+      audioOnTooltip: 'Выключить звуки холма и ветра',
+      audioOffTooltip: 'Включить звуки ветра и воронов',
+      audioAriaLabel: 'Переключить звук',
+    },
+    hotspotCard: {
+      closeAria: 'Закрыть описание',
+    },
+    webglFallback: {
+      imageAlt: 'Реконструкция панорамы Монфокона',
+      title: 'WebGL недоступен в текущем браузере',
+      description:
+        'Для запуска интерактивной 3D панорамы Монфокона включите аппаратное ускорение WebGL.',
+    },
+    archiveModal: {
+      title: 'Монфокон — чертежи и историческая справка',
+      subtitle:
+        'Реконструкция по чертежам Эжена Виолле-ле-Дюка, трудам Анри Соваля и материалам Википедии',
+      closeAria: 'Закрыть архив',
+      tabPlates: 'Чертежи и гравюры',
+      tabHistory: 'История и хроника',
+      plateCounterPrefix: 'Лист',
+      selectPlateLabel: 'Выберите материал',
+      historyLead:
+        'Монфокон (фр. Gibet de Montfaucon) — крупнейшая и самая известная королевская виселица (fourches patibulaires) средневекового Парижа и всего Королевства Франция. Монументальное каменное сооружение возвышалось на холме к северо-востоку от городских стен — примерно в 150 метрах от нынешней площади Полковника Фабьена в X округе Парижа.',
+      specsTitle: 'Архитектурные параметры (по Совалю и Виолле-ле-Дюку)',
+      specs: [
+        { label: 'Основание (цоколь)', value: 'ок. 14 × 10–12 м (40 × 30 королевских футов)' },
+        { label: 'Высота цоколя', value: '4,6–5 м (ок. 15 футов)' },
+        { label: 'Каменные столбы', value: '16 столбов из тёсаного известняка (~10 м)' },
+        { label: 'Общая высота', value: 'до 15–16 м над вершиной холма' },
+        { label: 'Вместимость', value: 'до 45–60 казнённых в три яруса' },
+        { label: 'Расположение', value: 'Холм Монфокон, дорога на Мо (ныне X округ)' },
+      ],
+      timelineTitle: 'Хронология',
+      timeline: [
+        {
+          year: 'XI–XIII вв.',
+          title: 'Первые деревянные виселицы',
+          detail:
+            'На холме Монфокон, получившем имя графа Фулькона, возводятся первые деревянные королевские виселицы; при Людовике IX Святом и Филиппе III место становится главным местом казней.',
+        },
+        {
+          year: '1303–1314',
+          title: 'Каменная перестройка при Филиппе IV Красивом',
+          detail:
+            'Камергер и фактический глава финансов Ангерран де Мариньи перестраивает Монфокон в монументальный каменный массив с 16 столбами. По иронии судьбы 30 апреля 1315 года сам Мариньи был повешен на верхнем ярусе Монфокона.',
+        },
+        {
+          year: '1325–1328',
+          title: 'Ремонт Пьера Реми',
+          detail:
+            'Казначей Карла IV Красивого Пьер Реми руководит капитальным ремонтом и укреплением столбов, а в мае 1328 года сам оканчивает жизнь на этой виселице.',
+        },
+        {
+          year: '1607–1629',
+          title: 'Госпиталь Сен-Луи и упадок',
+          detail:
+            'Строительство Генрихом IV госпиталя Сен-Луи рядом с холмом и разрастание парижских предместий приводят к прекращению казней при Людовике XIII; сооружение постепенно ветшает.',
+        },
+        {
+          year: '1760',
+          title: 'Окончательный снос',
+          detail:
+            'Развалины Монфокона сносят в 1760 году, перенося королевскую виселицу дальше к северо-востоку (к заставе Комба).',
+        },
+        {
+          year: '1954',
+          title: 'Археологическая находка',
+          detail:
+            'Во время строительных работ на улице де ла Гранж-о-Бель (X округ) были обнаружены остатки двух каменных столбов и человеческие кости; сегодня об этом напоминает мемориальная табличка «Histoire de Paris».',
+        },
+      ],
+      notableTitle: 'Известные казнённые и выставленные в Монфоконе',
+      notableFigures: [
+        { year: '1278', name: 'Пьер де ла Бросс', role: 'Камергер и фаворит короля Филиппа III Смелого' },
+        { year: '1315', name: 'Ангерран де Мариньи', role: 'Советник и казначей Филиппа IV Красивого' },
+        { year: '1328', name: 'Пьер Реми', role: 'Главный казначей при Карле IV Красивом' },
+        { year: '1409', name: 'Жан де Монтагю', role: 'Великий магистр двора при Карле VI' },
+        { year: '1527', name: 'Жак де Бон де Самблансе', role: 'Сюринтендант финансов Франциска I' },
+        { year: '1572', name: 'Адмирал Гаспар де Колиньи', role: 'Тело выставлено после Варфоломеевской ночи' },
+      ],
+      literatureTitle: 'В литературе и культуре',
+      literatureText:
+        'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой, а также в «Балладе повешенных» Франсуа Вийона.',
+      wikiNote: 'По материалам Википедии и «Словаря французской архитектуры» Э. Виолле-ле-Дюка.',
+    },
+    cameras: {
+      panorama: { label: 'Панорама холма', shortLabel: 'Панорама' },
+      engraving: { label: 'Вид с госпиталя Сен-Луи (гравюра XVII в.)', shortLabel: 'Гравюра' },
+      entrance: { label: 'Парадный вход и лестница', shortLabel: 'Вход' },
+      vault: { label: 'Разрез цоколя и склеп', shortLabel: 'Склеп' },
+      parisView: { label: 'Вид на средневековый Париж', shortLabel: 'На Париж' },
+      aerial: { label: 'Полёт ворона (план)', shortLabel: 'Сверху' },
+      roadWalk: { label: 'Дорога из Парижа в Мо', shortLabel: 'Дорога' },
+    },
+    atmospheres: {
+      overcast: { label: 'Пасмурный день', shortLabel: 'Пасмурно' },
+      dusk: { label: 'Багровый закат', shortLabel: 'Закат' },
+      fog: { label: 'Утренний туман', shortLabel: 'Туман' },
+      night: { label: 'Лунная ночь', shortLabel: 'Ночь' },
+    },
+    hotspots: {
+      pillars: {
+        title: 'Шестнадцать каменных столбов',
+        subtitle: 'П-образная колоннада в три яруса',
+        description:
+          'Перестроенный в камне в 1303–1314 годах при Ангерране де Мариньи и отремонтированный казначеем Пьером Реми (1325–1328), Монфокон насчитывал 16 массивных столбов из тёсаного известняка высотой около 10 метров. По иронии судьбы оба министра — и Мариньи (1315), и Реми (1328) — были повешены именно здесь.',
+        dimensions: '16 столбов · высота ~10 м · 3 яруса',
+      },
+      beams: {
+        title: 'Дубовые перекладины и цепи',
+        subtitle: 'Трёхъярусный деревянный каркас',
+        description:
+          'Между каменными столбами крепились толстые дубовые балки с подкосами в три яруса, образуя до 45 пролётов. На кованых железных цепях и крюках могли одновременно оставаться до 45–60 казнённых, включая знаменитых государственных узников (Самблансе, Монтагю, адмирала Колиньи); для подъёма служили длинные приставные лестницы.',
+        dimensions: '45 пролётов · дуб и кованое железо',
+      },
+      podium: {
+        title: 'Каменный цоколь и сводчатый склеп',
+        subtitle: 'Подземная костница (charnier)',
+        description:
+          'Монументальный каменный массив (около 14 × 10–12 м и 4,6 м в высоту) защищал площадку от зверей и подкопов. Внутри находился стрельчатый сводчатый склеп-костница с железной решёткой сбоку и центральным люком в полу верхней площадки (C на плане Виолле-ле-Дюка), описанный Виктором Гюго в финале «Собора Парижской Богоматери».',
+        dimensions: '14 × 12 м · высота цоколя 4,6 м',
+      },
+      stairs: {
+        title: 'Арочный портал и лестница',
+        subtitle: 'Запираемый вход на верхнюю площадку',
+        description:
+          'На четвёртой, открытой стороне цоколя располагалась широкая каменная лестница, ведущая на мощёную платформу. Вход закрывался массивными двустворчатыми дубовыми воротами в каменной арке, не позволявшими бродячим собакам и посторонним проникать на помост.',
+        dimensions: 'Арочный портал · 18 каменных ступеней',
+      },
+      cross: {
+        title: 'Придорожный каменный крест',
+        subtitle: 'У подножия холма на дороге в Мо',
+        description:
+          'У подножия холма, на развилке королевской дороги из Парижа в Мо (ныне район предместья Сен-Мартен), стоял каменный готический крест на ступенчатом постаменте. Перед ним священник принимал последнюю исповедь осуждённых перед восхождением на вершину Монфокона.',
+        dimensions: 'Готический крест · известняк',
+      },
+      paris: {
+        title: 'Панорама средневекового Парижа',
+        subtitle: 'Стены Карла V и Собор Парижской Богоматери',
+        description:
+          'Холм Монфокон возвышался к северо-востоку от крепостной стены Карла V (ныне в 150 м от площади Полковника Фабьена в X округе). Отсюда открывалась панорама городских башен и двойных башен собора Нотр-Дам со шпилем, а силуэт виселицы был виден путникам за многие километры.',
+        dimensions: 'Северо-восточный пригород · ок. 1,5 км от стен',
+      },
+      'saint-louis': {
+        title: 'Госпиталь Сен-Луи',
+        subtitle: 'Основан Генрихом IV в 1607–1612 гг.',
+        description:
+          'Возведение госпиталя Сен-Луи неподалёку от холма стало одной из главных причин упадка Монфокона при Людовике XIII и его окончательного сноса в 1760 году. Известные панорамные гравюры XVII века изображают холм Монфокон именно со стороны павильонов и садовых стен госпиталя.',
+        dimensions: 'XVII век · кирпич, известняк и аспидная кровля',
+      },
+    },
+    plates: {
+      'viollet-section': {
+        title: 'Разрез и план Монфокона (лист 1)',
+        source: 'Эжен Виолле-ле-Дюк, «Словарь французской архитектуры»',
+        year: '1854–1868',
+        description:
+          'Архитектурный разрез показывает трёхъярусную конструкцию из 16 столбов, входную лестницу (a), стрельчатый свод склепа-костницы и план верхней площадки с люком (C) над подземной камерой (B).',
+      },
+      'viollet-perspective': {
+        title: 'Перспективный вид с дороги (лист 2)',
+        source: 'Эжен Виолле-ле-Дюк, гравюра Бадуро',
+        year: '1854–1868',
+        description:
+          'Классический ракурс с холма: монументальный каменный цоколь, три яруса перекладин, просёлочная дорога, придорожный каменный крест и очертания парижских стен на горизонте.',
+      },
+      'front-gate': {
+        title: 'Парадный арочный вход и лестница',
+        source: 'Историческая гравюра XIX века (Lacoste Jeune)',
+        year: 'XIX век',
+        description:
+          'Вид со стороны открытого четвёртого фасада: массивные распахнутые дубовые ворота в каменной арке, ступени, ведущие на платформу, и придорожный крест на склоне.',
+      },
+      'recon-overcast': {
+        title: 'Художественная реконструкция панорамы',
+        source: 'Визуальный референс реконструкции',
+        year: 'Реконструкция',
+        description:
+          'Атмосферный вид холма в пасмурную погоду: выветренный известняк, решётка склепа, стаи воронов, каменный крест у дороги и средневековые стены Парижа вдали.',
+      },
+      'paris-plaque': {
+        title: 'Памятная табличка «Histoire de Paris»',
+        source: 'Париж, X округ (улица де ла Гранж-о-Бель)',
+        year: 'Современность',
+        description:
+          'Исторический знак на месте, где возвышался Монфокон. Упоминает Людовика Святого, Пьера де ла Бросса (1276/1278), Пьера Реми (1335), снос в 1760 году и археологическую находку остатков двух столбов в 1954 году.',
+      },
+    },
+  },
+
+  en: {
+    documentTitle: 'Gibbet of Montfaucon — 3D Panorama',
+    canvasAriaLabel: 'Interactive 3D panorama of the Gibbet of Montfaucon',
+    header: {
+      title: 'Gibbet of Montfaucon',
+      subtitle: 'Royal Gallows of Paris',
+      years: 'c. 1303–1760',
+      location: 'Paris',
+      hotspotsButton: 'Markers',
+      hotspotsTooltip: 'Show or hide architectural markers on the 3D scene',
+      archiveButton: 'Archive & History',
+      languageLabel: 'Select language',
+      githubLabel: 'GitHub',
+      githubTooltip: 'Open project repository on GitHub',
+    },
+    dock: {
+      showPanel: 'Controls',
+      hidePanel: 'Hide Controls',
+      toggleTooltip: 'Collapse or expand controls (Key H)',
+      cutaway: 'Cutaway',
+      cutawayTooltip: 'Reveal the vaulted underground charnel house inside the stone base',
+      autoOrbit: 'Orbit',
+      autoOrbitTooltip: 'Smoothly orbit around the monument',
+      birds: 'Birds',
+      birdsTooltip: 'Toggle circling and perched ravens on or off',
+      figures: 'Hanged',
+      figuresTooltip: 'Toggle historical shrouded silhouettes suspended in the gallows bays',
+      windLabel: 'Wind strength',
+      windTooltip: 'Hilltop wind intensity',
+      audioOnTooltip: 'Mute hilltop wind and ambient sounds',
+      audioOffTooltip: 'Enable hilltop wind and raven ambience',
+      audioAriaLabel: 'Toggle ambient audio',
+    },
+    hotspotCard: {
+      closeAria: 'Close details',
+    },
+    webglFallback: {
+      imageAlt: 'Reconstruction of the Gibbet of Montfaucon panorama',
+      title: 'WebGL is unavailable in this browser',
+      description:
+        'Please enable hardware-accelerated WebGL to explore the interactive 3D panorama of Montfaucon.',
+    },
+    archiveModal: {
+      title: 'Gibbet of Montfaucon — Plates & Historical Chronicle',
+      subtitle:
+        'Reconstructed from Eugène Viollet-le-Duc’s architectural drawings, Henri Sauval’s accounts, and Wikipedia sources',
+      closeAria: 'Close archive',
+      tabPlates: 'Plates & Drawings',
+      tabHistory: 'History & Chronicle',
+      plateCounterPrefix: 'Plate',
+      selectPlateLabel: 'Select archival plate',
+      historyLead:
+        'The Gibbet of Montfaucon (French: Gibet de Montfaucon) was the principal royal gallows (fourches patibulaires) of medieval Paris and the Kingdom of France. Standing atop a prominent mound northeast of the city walls—about 150 meters from today’s Place du Colonel-Fabien in the 10th arrondissement—it served as both an execution site and a stark monument of royal justice visible for miles.',
+      specsTitle: 'Architectural Specifications (Sauval & Viollet-le-Duc)',
+      specs: [
+        { label: 'Masonry Base', value: 'approx. 14 × 10–12 m (40 × 30 royal feet)' },
+        { label: 'Podium Height', value: '4.6–5 m (approx. 15 feet)' },
+        { label: 'Stone Pillars', value: '16 rough-hewn limestone pillars (~10 m tall)' },
+        { label: 'Total Height', value: 'up to 15–16 m above the hilltop' },
+        { label: 'Capacity', value: '45–60 suspended bodies across 3 tiers' },
+        { label: 'Location', value: 'Butte de Montfaucon, road to Meaux (10th arr.)' },
+      ],
+      timelineTitle: 'Historical Timeline',
+      timeline: [
+        {
+          year: '11th–13th c.',
+          title: 'Early Wooden Gallows',
+          detail:
+            'Named after a Count Faucon, the mound north of Paris first hosted timber royal gallows. Under Louis IX (Saint Louis) and Philip III, it became the primary royal execution ground outside the city.',
+        },
+        {
+          year: '1303–1314',
+          title: 'Stone Reconstruction under Philip IV',
+          detail:
+            'Enguerrand de Marigny, chamberlain and chief minister to Philip IV the Fair, rebuilt Montfaucon as a monumental stone portico with 16 pillars. In a famous twist of fate, Marigny himself was hanged at Montfaucon on April 30, 1315.',
+        },
+        {
+          year: '1325–1328',
+          title: 'Repairs by Pierre Rémy',
+          detail:
+            'Royal treasurer Pierre Rémy oversaw structural repairs under Charles IV the Fair—and was himself condemned and hanged on the same gibbet in May 1328.',
+        },
+        {
+          year: '1607–1629',
+          title: 'Hôpital Saint-Louis & Decline',
+          detail:
+            'After Henry IV founded Hôpital Saint-Louis nearby and Paris’s northern suburbs expanded, executions ceased under Louis XIII and the stone pillars fell into ruin.',
+        },
+        {
+          year: '1760',
+          title: 'Final Demolition',
+          detail:
+            'The remaining ruins of Montfaucon were permanently dismantled in 1760 as urbanization overtook the former outskirts of Paris.',
+        },
+        {
+          year: '1954',
+          title: 'Archaeological Discovery',
+          detail:
+            'Excavations along rue de la Grange-aux-Belles in Paris’s 10th arrondissement uncovered foundations of two stone pillars and skeletal remains. A Parisian historic plaque marks the site today.',
+        },
+      ],
+      notableTitle: 'Notable Historical Figures Hanged or Displayed',
+      notableFigures: [
+        { year: '1278', name: 'Pierre de La Brosse', role: 'Grand Chamberlain and favorite of King Philip III' },
+        { year: '1315', name: 'Enguerrand de Marigny', role: 'Chamberlain and minister to Philip IV the Fair' },
+        { year: '1328', name: 'Pierre Rémy', role: 'Royal Treasurer under Charles IV the Fair' },
+        { year: '1409', name: 'Jean de Montagu', role: 'Grand Master of France under Charles VI' },
+        { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Superintendent of Finances to Francis I' },
+        { year: '1572', name: 'Admiral Gaspard de Coligny', role: 'Body hung after the St. Bartholomew’s Day Massacre' },
+      ],
+      literatureTitle: 'Literary & Cultural Legacy',
+      literatureText:
+        'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and inspired François Villon’s “Ballad of the Hanged Men.”',
+      wikiNote: 'Compiled from Wikipedia (EN/FR) and Eugène Viollet-le-Duc’s Dictionnaire raisonné.',
+    },
+    cameras: {
+      panorama: { label: 'Hilltop Panorama', shortLabel: 'Panorama' },
+      engraving: { label: 'View from Hôpital Saint-Louis (17th-c. engraving)', shortLabel: 'Engraving' },
+      entrance: { label: 'Arched Portal & Staircase', shortLabel: 'Entrance' },
+      vault: { label: 'Podium Cutaway & Charnel Vault', shortLabel: 'Vault' },
+      parisView: { label: 'Vista of Medieval Paris', shortLabel: 'Paris' },
+      aerial: { label: 'Raven’s View (Plan)', shortLabel: 'Aerial' },
+      roadWalk: { label: 'Road from Paris to Meaux', shortLabel: 'Road' },
+    },
+    atmospheres: {
+      overcast: { label: 'Overcast Day', shortLabel: 'Overcast' },
+      dusk: { label: 'Crimson Dusk', shortLabel: 'Dusk' },
+      fog: { label: 'Morning Fog', shortLabel: 'Fog' },
+      night: { label: 'Moonlit Night', shortLabel: 'Night' },
+    },
+    hotspots: {
+      pillars: {
+        title: 'Sixteen Stone Pillars',
+        subtitle: 'Three-sided limestone colonnade',
+        description:
+          'Rebuilt in masonry around 1303–1314 under Enguerrand de Marigny and repaired by royal treasurer Pierre Rémy (1325–1328), Montfaucon comprised 16 massive rough-hewn limestone pillars rising roughly 10 meters high along three sides of the platform. Ironically, both Marigny (1315) and Rémy (1328) were hanged here themselves.',
+        dimensions: '16 pillars · ~10 m tall · 3 tiers',
+      },
+      beams: {
+        title: 'Oak Crossbeams & Iron Chains',
+        subtitle: 'Three-tier timber gallows frame',
+        description:
+          'Heavy braced oak crossbeams spanned between the stone piers across three stacked tiers, forming up to 45 bays. Wrought-iron chains and hooks could suspend 45 to 60 bodies simultaneously—including disgraced ministers such as Semblançay, Montagu, and Admiral Coligny—reached by long wooden executioner ladders.',
+        dimensions: '45 bays · oak timber & wrought iron',
+      },
+      podium: {
+        title: 'Stone Podium & Charnel Vault',
+        subtitle: 'Subterranean ossuary pit (charnier)',
+        description:
+          'The thick masonry base (about 14 × 10–12 m and 4.6 m tall) protected the platform from animals and interference. Beneath it lay a pointed vaulted charnel house sealed by an iron grate on the side and a central trapdoor in the upper floor (marked C on Viollet-le-Duc’s plan)—immortalized in the ending of Victor Hugo’s Notre-Dame de Paris.',
+        dimensions: '14 × 12 m · podium height 4.6 m',
+      },
+      stairs: {
+        title: 'Arched Portal & Stone Staircase',
+        subtitle: 'Lockable access to the upper platform',
+        description:
+          'On the open fourth side of the base, a wide stone staircase climbed to the paved terrace. The entrance was secured by heavy double oak doors beneath a stone arch to prevent stray dogs and trespassers from reaching the platform.',
+        dimensions: 'Arched gateway · 18 stone steps',
+      },
+      cross: {
+        title: 'Roadside Stone Cross',
+        subtitle: 'At the foot of the mound on the road to Meaux',
+        description:
+          'At the fork of the royal road leading from Paris toward Meaux stood a Gothic limestone wayside cross atop a stepped pedestal. Here, a priest heard the final confession of condemned prisoners before they ascended the dirt track to the summit of Montfaucon.',
+        dimensions: 'Gothic wayside cross · limestone',
+      },
+      paris: {
+        title: 'Panorama of Medieval Paris',
+        subtitle: 'Wall of Charles V & Notre-Dame Cathedral',
+        description:
+          'The Butte de Montfaucon rose northeast of the Wall of Charles V—around 150 meters from modern Place du Colonel-Fabien in Paris’s 10th arrondissement. From the hilltop stretched a sweeping view of Paris’s fortified towers and the twin towers and spire of Notre-Dame, while the gallows itself loomed visibly over the approach to the capital.',
+        dimensions: 'Northeast outskirts · ~1.5 km from city walls',
+      },
+      'saint-louis': {
+        title: 'Hôpital Saint-Louis',
+        subtitle: 'Founded by Henry IV in 1607–1612',
+        description:
+          'The construction of Hôpital Saint-Louis just south of the hill accelerated Montfaucon’s abandonment during the 17th century and its eventual demolition in 1760. Famous 17th-century panoramic engravings depict the mound and stone gallows looking directly across the hospital’s slate pavilions and walled gardens.',
+        dimensions: '17th century · brick, limestone & slate roofs',
+      },
+    },
+    plates: {
+      'viollet-section': {
+        title: 'Cross-Section & Plan of Montfaucon (Plate 1)',
+        source: 'Eugène Viollet-le-Duc, Dictionnaire raisonné de l’architecture française',
+        year: '1854–1868',
+        description:
+          'Architectural section showing the three-tiered frame of 16 pillars, the entrance staircase (a), the pointed barrel vault of the charnel house, and the plan of the upper platform with central trapdoor (C) above the underground chamber (B).',
+      },
+      'viollet-perspective': {
+        title: 'Perspective View from the Road (Plate 2)',
+        source: 'Eugène Viollet-le-Duc, engraved by Badoureau',
+        year: '1854–1868',
+        description:
+          'Classic hilltop perspective: the monumental masonry podium, three tiers of oak crossbeams, the dirt road to Meaux, the wayside stone cross, and the silhouette of Paris’s walls on the horizon.',
+      },
+      'front-gate': {
+        title: 'Main Arched Entrance & Staircase',
+        source: '19th-Century Historical Engraving (Lacoste Jeune)',
+        year: '19th century',
+        description:
+          'View facing the open fourth facade: massive opened double oak doors set inside a stone arch, stone steps climbing to the terrace, and the roadside cross on the lower slope.',
+      },
+      'recon-overcast': {
+        title: 'Atmospheric Panorama Reconstruction',
+        source: 'Visual Reconstruction Reference',
+        year: 'Reconstruction',
+        description:
+          'Overcast hilltop reconstruction showing weathered limestone masonry, the iron charnel grille, flocks of ravens, the stone cross by the road, and the walled skyline of medieval Paris.',
+      },
+      'paris-plaque': {
+        title: '“Histoire de Paris” Commemorative Plaque',
+        source: 'Paris, 10th Arrondissement (rue de la Grange-aux-Belles)',
+        year: 'Modern',
+        description:
+          'Historic City of Paris marker standing near the site of Montfaucon. It recalls Louis IX, Pierre de La Brosse (1276/1278), Pierre Rémy (1335), the 1760 demolition, and the 1954 discovery of two pillar bases and human bones.',
+      },
+    },
+  },
+
+  fr: {
+    documentTitle: 'Gibet de Montfaucon — Panorama 3D',
+    canvasAriaLabel: 'Panorama 3D interactif du gibet de Montfaucon',
+    header: {
+      title: 'Gibet de Montfaucon',
+      subtitle: 'Fourches patibulaires royales',
+      years: 'v. 1303–1760',
+      location: 'Paris',
+      hotspotsButton: 'Repères',
+      hotspotsTooltip: 'Afficher ou masquer les repères architecturaux sur la scène 3D',
+      archiveButton: 'Archives & Histoire',
+      languageLabel: 'Choisir la langue',
+      githubLabel: 'GitHub',
+      githubTooltip: 'Ouvrir le dépôt du projet sur GitHub',
+    },
+    dock: {
+      showPanel: 'Commandes',
+      hidePanel: 'Masquer',
+      toggleTooltip: 'Afficher ou masquer la barre de commandes (touche H)',
+      cutaway: 'Coupe',
+      cutawayTooltip: 'Révéler le caveau voûté (charnier) à l’intérieur du massif de pierre',
+      autoOrbit: 'Orbite',
+      autoOrbitTooltip: 'Rotation panoramique lente autour du monument',
+      birds: 'Oiseaux',
+      birdsTooltip: 'Afficher ou masquer les corbeaux en vol et perchés',
+      figures: 'Pendus',
+      figuresTooltip: 'Afficher ou masquer les silhouettes historiques dans les travées du gibet',
+      windLabel: 'Force du vent',
+      windTooltip: 'Intensité du vent sur la butte',
+      audioOnTooltip: 'Couper les sons ambiants du vent et des corbeaux',
+      audioOffTooltip: 'Activer l’ambiance sonore du vent et des corbeaux',
+      audioAriaLabel: 'Activer ou couper le son ambiant',
+    },
+    hotspotCard: {
+      closeAria: 'Fermer la notice',
+    },
+    webglFallback: {
+      imageAlt: 'Restitution du panorama du gibet de Montfaucon',
+      title: 'WebGL est indisponible dans ce navigateur',
+      description:
+        'Activez l’accélération matérielle WebGL pour explorer le panorama 3D interactif du gibet de Montfaucon.',
+    },
+    archiveModal: {
+      title: 'Gibet de Montfaucon — Planches et chronique historique',
+      subtitle:
+        'Restitution d’après les relevés d’Eugène Viollet-le-Duc, les récits d’Henri Sauval et Wikipédia',
+      closeAria: 'Fermer les archives',
+      tabPlates: 'Planches et gravures',
+      tabHistory: 'Histoire et chronique',
+      plateCounterPrefix: 'Planche',
+      selectPlateLabel: 'Choisir un document',
+      historyLead:
+        'Le gibet de Montfaucon était le plus grand et le plus célèbre ensemble de fourches patibulaires des rois de France. Érigé sur une butte au nord-est de Paris — à environ 150 mètres de l’actuelle place du Colonel-Fabien dans le 10e arrondissement — ce monumental édifice de pierre et de bois servait à l’exécution et à l’exposition prolongée des condamnés.',
+      specsTitle: 'Caractéristiques architecturales (Sauval et Viollet-le-Duc)',
+      specs: [
+        { label: 'Massif de base', value: 'env. 14 × 10–12 m (40 × 30 pieds du roi)' },
+        { label: 'Hauteur du soubassement', value: '4,6 à 5 m (env. 15 pieds)' },
+        { label: 'Piliers de pierre', value: '16 piliers de pierre brute (~10 m de haut)' },
+        { label: 'Hauteur totale', value: 'jusqu’à 15–16 m au sommet de la butte' },
+        { label: 'Capacité', value: '45 à 60 corps exposés sur 3 étages' },
+        { label: 'Emplacement', value: 'Butte de Montfaucon, route de Meaux (10e arr.)' },
+      ],
+      timelineTitle: 'Repères chronologiques',
+      timeline: [
+        {
+          year: 'XIe–XIIIe s.',
+          title: 'Les premières fourches en bois',
+          detail:
+            'Sur la butte qui doit son nom à un comte Faucon s’élèvent dès le XIe siècle des fourches patibulaires en bois. Sous Saint Louis et Philippe III le Hardi, le lieu s’impose comme le grand gibet royal de Paris.',
+        },
+        {
+          year: '1303–1314',
+          title: 'Reconstruction monumentale en pierre',
+          detail:
+            'Enguerrand de Marigny, chambellan et puissant ministre de Philippe IV le Bel, fait reconstruire le gibet en pierre de taille avec 16 grands piliers. Par une tragique ironie, Marigny y est lui-même pendu le 30 avril 1315.',
+        },
+        {
+          year: '1325–1328',
+          title: 'Réfections par Pierre Rémy',
+          detail:
+            'Le trésorier des finances Pierre Rémy supervise des travaux de réfection sous Charles IV le Bel avant d’être à son tour condamné et pendu à Montfaucon en mai 1328.',
+        },
+        {
+          year: '1607–1629',
+          title: 'Hôpital Saint-Louis et déclin',
+          detail:
+            'La fondation de l’hôpital Saint-Louis par Henri IV et l’extension des faubourgs entraînent l’abandon progressif des exécutions sous Louis XIII ; l’édifice tombe peu à peu en ruine.',
+        },
+        {
+          year: '1760',
+          title: 'Démolition définitive',
+          detail:
+            'Les vestiges du gibet de Montfaucon sont définitivement abattus en 1760 face à l’urbanisation croissante des anciens faubourgs parisiens.',
+        },
+        {
+          year: '1954',
+          title: 'Découverte archéologique',
+          detail:
+            'Des travaux menés rue de la Grange-aux-Belles (10e arrondissement) mettent au jour les restes de deux piliers de pierre et des ossements humains, rappelés aujourd’hui par une pelle « Histoire de Paris ».',
+        },
+      ],
+      notableTitle: 'Personnages célèbres suppliciés ou exposés',
+      notableFigures: [
+        { year: '1278', name: 'Pierre de La Brosse', role: 'Grand chambellan et favori de Philippe III le Hardi' },
+        { year: '1315', name: 'Enguerrand de Marigny', role: 'Chambellan et coadjuteur de Philippe IV le Bel' },
+        { year: '1328', name: 'Pierre Rémy', role: 'Trésorier des finances sous Charles IV le Bel' },
+        { year: '1409', name: 'Jean de Montagu', role: 'Grand maître de France sous Charles VI' },
+        { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Surintendant des finances de François Ier' },
+        { year: '1572', name: 'Amiral Gaspard de Coligny', role: 'Dépouille exposée après la Saint-Barthélemy' },
+      ],
+      literatureTitle: 'Postérité littéraire',
+      literatureText:
+        'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, ainsi que la célèbre « Ballade des pendus » de François Villon.',
+      wikiNote: 'D’après Wikipédia et le Dictionnaire raisonné de l’architecture française d’E. Viollet-le-Duc.',
+    },
+    cameras: {
+      panorama: { label: 'Panorama de la butte', shortLabel: 'Panorama' },
+      engraving: { label: 'Vue depuis l’hôpital Saint-Louis (gravure XVIIe s.)', shortLabel: 'Gravure' },
+      entrance: { label: 'Portail voûté et escalier', shortLabel: 'Entrée' },
+      vault: { label: 'Coupe du massif et caveau', shortLabel: 'Caveau' },
+      parisView: { label: 'Vue sur le Paris médiéval', shortLabel: 'Paris' },
+      aerial: { label: 'Vol de corbeau (plan)', shortLabel: 'Vue aérienne' },
+      roadWalk: { label: 'Route de Paris à Meaux', shortLabel: 'Route' },
+    },
+    atmospheres: {
+      overcast: { label: 'Ciel couvert', shortLabel: 'Couvert' },
+      dusk: { label: 'Crépuscule pourpre', shortLabel: 'Crépuscule' },
+      fog: { label: 'Brouillard matinal', shortLabel: 'Brouillard' },
+      night: { label: 'Nuit de lune', shortLabel: 'Nuit' },
+    },
+    hotspots: {
+      pillars: {
+        title: 'Les seize piliers de pierre',
+        subtitle: 'Colonnade en U sur trois étages',
+        description:
+          'Reconstruit en pierre de taille vers 1303–1314 par Enguerrand de Marigny puis réparé par le trésorier Pierre Rémy (1325–1328), Montfaucon comptait 16 massifs piliers de calcaire d’environ 10 mètres de hauteur sur trois côtés de la plateforme. Par une ironie célèbre, Marigny (1315) comme Rémy (1328) y furent eux-mêmes pendus.',
+        dimensions: '16 piliers · hauteur ~10 m · 3 étages',
+      },
+      beams: {
+        title: 'Traverses de chêne et chaînes',
+        subtitle: 'Charpente patibulaire à trois niveaux',
+        description:
+          'D’épaisses poutres de chêne contreventées reliaient les piliers sur trois niveaux, formant jusqu’à 45 compartiments. Les chaînes et crochets de fer forgé permettaient d’exposer simultanément de 45 à 60 suppliciés — parmi lesquels Semblançay, Montagu ou l’amiral de Coligny — à l’aide de longues échelles de bois.',
+        dimensions: '45 travées · chêne et fer forgé',
+      },
+      podium: {
+        title: 'Massif de pierre et caveau-charnier',
+        subtitle: 'Fosse sépulcrale souterraine',
+        description:
+          'L’épais massif maçonné (env. 14 × 10–12 m pour 4,6 m de haut) protégeait l’esplanade des bêtes et des intrusions. Il abritait un caveau en voûte brisée fermé d’une grille de fer latérale et percé d’une trappe centrale dans la plateforme (repère C chez Viollet-le-Duc), rendu célèbre par le dénouement de Notre-Dame de Paris de Victor Hugo.',
+        dimensions: '14 × 12 m · hauteur du massif 4,6 m',
+      },
+      stairs: {
+        title: 'Portail en arc et escalier',
+        subtitle: 'Accès fermé vers la plateforme supérieure',
+        description:
+          'Sur le quatrième côté ouvert du massif, un large escalier de pierre permettait de monter sur la terrasse pavée. L’accès était clos par une lourde porte à deux vantaux en chêne sous un arc de pierre afin d’interdire l’entrée aux chiens errants et aux intrus.',
+        dimensions: 'Portail en arc · 18 marches de pierre',
+      },
+      cross: {
+        title: 'Croix de chemin en pierre',
+        subtitle: 'Au pied de la butte, sur la route de Meaux',
+        description:
+          'Au pied de la colline, près de la route royale menant de Paris à Meaux (faubourg Saint-Martin), se dressait une croix gothique en calcaire sur un socle à degrés. Les condamnés y recevaient une dernière confession avant de gravir le chemin vers la butte de Montfaucon.',
+        dimensions: 'Croix gothique · pierre calcaire',
+      },
+      paris: {
+        title: 'Panorama du Paris médiéval',
+        subtitle: 'Enceinte de Charles V et Notre-Dame de Paris',
+        description:
+          'La butte de Montfaucon dominait le nord-est de l’enceinte de Charles V — à environ 150 mètres de l’actuelle place du Colonel-Fabien (10e arrondissement). On y embrassait les tours fortifiées de Paris et les tours jumelles de Notre-Dame surmontées de sa flèche, tandis que la silhouette du gibet se découpait à des lieues à la ronde.',
+        dimensions: 'Faubourg nord-est · env. 1,5 km des remparts',
+      },
+      'saint-louis': {
+        title: 'Hôpital Saint-Louis',
+        subtitle: 'Fondé par Henri IV en 1607–1612',
+        description:
+          'L’édification de l’hôpital Saint-Louis au pied de la butte précipita le déclin du gibet sous Louis XIII puis sa démolition définitive en 1760. Les célèbres gravures panoramiques du XVIIe siècle représentent précisément la butte de Montfaucon vue par-dessus les pavillons d’ardoise et les murs de jardins de l’hôpital.',
+        dimensions: 'XVIIe siècle · brique, pierre et ardoise',
+      },
+    },
+    plates: {
+      'viollet-section': {
+        title: 'Coupe et plan du gibet de Montfaucon (planche 1)',
+        source: 'Eugène Viollet-le-Duc, Dictionnaire raisonné de l’architecture française',
+        year: '1854–1868',
+        description:
+          'La coupe architecturale détaille la structure à trois étages de 16 piliers, l’escalier d’accès (a), la voûte brisée du caveau-charnier et le plan de la plateforme avec sa trappe centrale (C) au-dessus de la salle souterraine (B).',
+      },
+      'viollet-perspective': {
+        title: 'Vue perspective depuis la route (planche 2)',
+        source: 'Eugène Viollet-le-Duc, gravure de Badoureau',
+        year: '1854–1868',
+        description:
+          'Perspective classique depuis la butte : massif de pierre, trois niveaux de traverses en chêne, chemin de terre, croix de pierre et silhouette des remparts de Paris à l’horizon.',
+      },
+      'front-gate': {
+        title: 'Entrée principale en arc et escalier',
+        source: 'Gravure historique du XIXe siècle (Lacoste Jeune)',
+        year: 'XIXe siècle',
+        description:
+          'Vue du quatrième côté ouvert : lourdes portes de chêne ouvertes sous un arc de pierre, marches montant vers l’esplanade et croix de chemin en contrebas.',
+      },
+      'recon-overcast': {
+        title: 'Restitution atmosphérique du panorama',
+        source: 'Référence visuelle de restitution',
+        year: 'Restitution',
+        description:
+          'Vue de la butte sous un ciel couvert : calcaire patiné par les pluies, grille du caveau, vols de corbeaux, croix de pierre au bord du chemin et remparts du Paris médiéval au loin.',
+      },
+      'paris-plaque': {
+        title: 'Panneau commémoratif « Histoire de Paris »',
+        source: 'Paris, 10e arrondissement (rue de la Grange-aux-Belles)',
+        year: 'Époque contemporaine',
+        description:
+          'Panneau historique marquant l’ancien emplacement du gibet. Il évoque Saint Louis, Pierre de La Brosse (1276/1278), Pierre Rémy (1335), l’abattage en 1760 et la mise au jour de vestiges de deux piliers et d’ossements en 1954.',
+      },
+    },
+  },
+};
+
+const STORAGE_KEY = 'montfaucon_lang';
+
+export function getInitialLanguage(): Language {
+  if (typeof window === 'undefined') return 'ru';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = params.get('lang');
+    if (urlLang === 'ru' || urlLang === 'en' || urlLang === 'fr') {
+      return urlLang;
+    }
+    const saved = window.localStorage.getItem(STORAGE_KEY);
+    if (saved === 'ru' || saved === 'en' || saved === 'fr') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors in restricted iframes
+  }
+  return 'ru';
+}
+
+export function saveLanguage(lang: Language): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, lang);
+  } catch {
+    // Ignore storage errors
+  }
+}

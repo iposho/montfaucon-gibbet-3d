@@ -10,11 +10,16 @@ export class MontfauconAmbientAudio {
   private windFilter: BiquadFilterNode | null = null;
   private windGain: GainNode | null = null;
   private enabled = false;
+  private birdsEnabled = true;
   private windStrength = 0.55;
   private cawTimer: number | null = null;
 
   public isEnabled(): boolean {
     return this.enabled;
+  }
+
+  public setBirdsEnabled(visible: boolean): void {
+    this.birdsEnabled = visible;
   }
 
   public setWindStrength(value: number): void {
@@ -106,7 +111,7 @@ export class MontfauconAmbientAudio {
     const delayMs = 3800 + Math.random() * 6800;
     this.cawTimer = window.setTimeout(() => {
       if (!this.enabled) return;
-      if (Math.random() > 0.35) {
+      if (this.birdsEnabled && Math.random() > 0.35) {
         this.playDistantRavenCaw();
       } else {
         this.playChainClink();

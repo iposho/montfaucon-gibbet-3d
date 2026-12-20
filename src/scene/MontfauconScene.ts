@@ -148,7 +148,7 @@ export class MontfauconSceneController {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.3;
     pmrem.dispose();
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
@@ -298,6 +298,14 @@ export class MontfauconSceneController {
 
   public setShowHotspots(visible: boolean): void {
     this.showHotspots = visible;
+  }
+
+  public setShowBirds(visible: boolean): void {
+    this.surroundings?.setBirdsVisible(visible);
+  }
+
+  public setShowFigures(visible: boolean): void {
+    this.monument?.setFiguresVisible(visible);
   }
 
   private afterDraw(cb: () => void): void {

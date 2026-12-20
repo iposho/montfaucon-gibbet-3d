@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import {
+  Bird,
   BookOpen,
   ChevronDown,
   ChevronUp,
   Cloud,
   CloudFog,
   Compass,
+  ExternalLink,
   Eye,
   EyeOff,
   Layers,
   Moon,
   RotateCw,
   Sunset,
+  User,
   Volume2,
   VolumeX,
   Wind,
@@ -25,83 +28,149 @@ import {
   type AtmosphereId,
   type CameraPresetId,
 } from '../data/montfauconData';
+import { LOCALES, SUPPORTED_LANGUAGES, type Language } from '../data/i18n';
+
+const GITHUB_REPO_URL: string =
+  (import.meta.env.VITE_GITHUB_URL as string | undefined)?.trim() ||
+  'https://github.com';
 
 interface PanoramaHUDProps {
+  language: Language;
   activeCamera: CameraPresetId | null;
   atmosphere: AtmosphereId;
   cutaway: boolean;
   autoOrbit: boolean;
   showHotspots: boolean;
+  showBirds: boolean;
+  showFigures: boolean;
   windStrength: number;
   audioEnabled: boolean;
   selectedHotspot: ArchitecturalHotspot | null;
   dockCollapsed: boolean;
+  onChangeLanguage: (lang: Language) => void;
   onSelectCamera: (id: CameraPresetId) => void;
   onSelectAtmosphere: (id: AtmosphereId) => void;
   onToggleCutaway: () => void;
   onToggleAutoOrbit: () => void;
   onToggleHotspots: () => void;
+  onToggleBirds: () => void;
+  onToggleFigures: () => void;
   onWindChange: (val: number) => void;
   onToggleAudio: () => void;
   onCloseHotspot: () => void;
   onToggleDock: () => void;
 }
 
-const ATMOSPHERE_OPTIONS: { id: AtmosphereId; label: string; icon: React.ReactNode }[] = [
-  { id: 'overcast', label: 'Пасмурно', icon: <Cloud className="w-3.5 h-3.5" /> },
-  { id: 'dusk', label: 'Закат', icon: <Sunset className="w-3.5 h-3.5" /> },
-  { id: 'fog', label: 'Туман', icon: <CloudFog className="w-3.5 h-3.5" /> },
-  { id: 'night', label: 'Ночь', icon: <Moon className="w-3.5 h-3.5" /> },
-];
+const ATMOSPHERE_ICONS: Record<AtmosphereId, React.ReactNode> = {
+  overcast: <Cloud className="w-3.5 h-3.5" />,
+  dusk: <Sunset className="w-3.5 h-3.5" />,
+  fog: <CloudFog className="w-3.5 h-3.5" />,
+  night: <Moon className="w-3.5 h-3.5" />,
+};
+
+const ATMOSPHERE_IDS: AtmosphereId[] = ['overcast', 'dusk', 'fog', 'night'];
+
+function GitHubIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+    </svg>
+  );
+}
 
 export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
+  language,
   activeCamera,
   atmosphere,
   cutaway,
   autoOrbit,
   showHotspots,
+  showBirds,
+  showFigures,
   windStrength,
   audioEnabled,
   selectedHotspot,
   dockCollapsed,
+  onChangeLanguage,
   onSelectCamera,
   onSelectAtmosphere,
   onToggleCutaway,
   onToggleAutoOrbit,
   onToggleHotspots,
+  onToggleBirds,
+  onToggleFigures,
   onWindChange,
   onToggleAudio,
   onCloseHotspot,
   onToggleDock,
 }) => {
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveTab, setArchiveTab] = useState<'plates' | 'history'>('plates');
   const [activePlateIdx, setActivePlateIdx] = useState(0);
 
+  const t = LOCALES[language];
   const activePlate = ARCHIVAL_PLATES[activePlateIdx];
+  const activePlateText = t.plates[activePlate.id] ?? activePlate;
+  const selectedHotspotText = selectedHotspot
+    ? t.hotspots[selectedHotspot.id] ?? selectedHotspot
+    : null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
-      {/* Top Bar: Minimal editorial title on left + concise archival reference button on right */}
-      <header className="flex items-start justify-between gap-4 px-5 pt-4 md:px-7 md:pt-5">
+      {/* Top Bar: Minimal editorial title on left + language switcher, markers, archive & GitHub on right */}
+      <header className="flex items-start justify-between gap-3 px-4 pt-4 md:px-7 md:pt-5">
         <div
           className="pointer-events-auto rounded-lg border border-white/10 px-4 py-2.5"
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.82)' }}
         >
-          <h1 className="font-display text-xl font-semibold tracking-wide text-[#f2eee7] leading-none md:text-2xl">
-            Монфокон
+          <h1 className="font-display text-xl font-semibold tracking-wide text-[#f2eee7] leading-none md:text-2xl whitespace-nowrap">
+            {t.header.title}
           </h1>
-          <div className="mt-1 flex items-center gap-2 text-[11px] tracking-wide text-[#a9a296]">
-            <span>Gibet de Montfaucon</span>
+          <div className="mt-1 flex items-center gap-2 text-[11px] tracking-wide text-[#a9a296] whitespace-nowrap">
+            <span>{t.header.subtitle}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">ок. 1335–1760</span>
+            <span className="font-mono-tabular">{t.header.years}</span>
             <span className="hidden sm:inline" aria-hidden="true">
               ·
             </span>
-            <span className="hidden sm:inline">Париж</span>
+            <span className="hidden sm:inline">{t.header.location}</span>
           </div>
         </div>
 
         <div className="pointer-events-auto flex items-center gap-2">
+          {/* Segmented Language Switcher (RU / EN / FR) */}
+          <div
+            className="flex items-center gap-0.5 rounded-lg border border-white/10 p-1"
+            style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
+            role="group"
+            aria-label={t.header.languageLabel}
+          >
+            {SUPPORTED_LANGUAGES.map((item) => {
+              const active = language === item.code;
+              return (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => onChangeLanguage(item.code)}
+                  title={item.nativeName}
+                  aria-pressed={active}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium font-mono-tabular transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-[#c8a26a] text-[#141311]'
+                      : 'text-[#a9a296] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={onToggleHotspots}
@@ -111,10 +180,16 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                 : 'border-white/10 text-[#a9a296] hover:text-[#f2eee7]'
             }`}
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
-            title="Показать или скрыть исторические метки на модели"
+            title={t.header.hotspotsTooltip}
           >
-            {showHotspots ? <Eye className="w-3.5 h-3.5 text-[#c8a26a]" /> : <EyeOff className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">Метки ({ARCHITECTURAL_HOTSPOTS.length})</span>
+            {showHotspots ? (
+              <Eye className="w-3.5 h-3.5 text-[#c8a26a]" />
+            ) : (
+              <EyeOff className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden md:inline">
+              {t.header.hotspotsButton} ({ARCHITECTURAL_HOTSPOTS.length})
+            </span>
           </button>
 
           <button
@@ -124,13 +199,26 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
           >
             <BookOpen className="w-3.5 h-3.5 text-[#c8a26a]" />
-            <span>Архив и чертежи</span>
+            <span className="hidden sm:inline">{t.header.archiveButton}</span>
           </button>
+
+          <a
+            href={GITHUB_REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-[#c9c3b8] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0"
+            style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
+            title={t.header.githubTooltip}
+            aria-label={t.header.githubTooltip}
+          >
+            <GitHubIcon className="w-3.5 h-3.5" />
+            <span className="hidden lg:inline">{t.header.githubLabel}</span>
+          </a>
         </div>
       </header>
 
       {/* Active Hotspot Detail Card (anchored gently above the bottom dock when a pin is selected) */}
-      {selectedHotspot && (
+      {selectedHotspot && selectedHotspotText && (
         <div className="pointer-events-none flex justify-center px-4 mb-2 mt-auto">
           <aside
             className="pointer-events-auto w-full max-w-lg rounded-xl border border-white/15 px-5 py-4 shadow-2xl"
@@ -140,27 +228,27 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               <div>
                 <div className="flex items-center gap-2 text-xs text-[#c8a26a]">
                   <span className="font-mono-tabular">0{selectedHotspot.index}.</span>
-                  <span>{selectedHotspot.subtitle}</span>
+                  <span>{selectedHotspotText.subtitle}</span>
                 </div>
                 <h2 className="font-display mt-0.5 text-xl font-semibold text-[#f5f2ec] leading-snug">
-                  {selectedHotspot.title}
+                  {selectedHotspotText.title}
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={onCloseHotspot}
                 className="rounded-md p-1.5 text-[#9c968b] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-                aria-label="Закрыть описание"
+                aria-label={t.hotspotCard.closeAria}
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-[#cfc9be]">
-              {selectedHotspot.description}
+              {selectedHotspotText.description}
             </p>
-            {selectedHotspot.dimensions && (
+            {selectedHotspotText.dimensions && (
               <div className="mt-3 border-t border-white/10 pt-2 text-[11px] text-[#9b9488] font-mono-tabular">
-                {selectedHotspot.dimensions}
+                {selectedHotspotText.dimensions}
               </div>
             )}
           </aside>
@@ -173,39 +261,40 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
         <button
           type="button"
           onClick={onToggleDock}
-          className="pointer-events-auto mb-1.5 flex items-center gap-1.5 rounded-md border border-white/12 px-3 py-1 text-[11px] font-medium text-[#c5bfb4] transition-colors hover:border-white/25 hover:text-white cursor-pointer"
+          className="pointer-events-auto mb-1.5 flex items-center gap-1.5 rounded-md border border-white/12 px-3 py-1 text-[11px] font-medium text-[#c5bfb4] transition-colors hover:border-white/25 hover:text-white cursor-pointer whitespace-nowrap"
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.86)' }}
-          title="Скрыть или показать панель управления (клавиша H)"
+          title={t.dock.toggleTooltip}
         >
           {dockCollapsed ? (
             <>
               <ChevronUp className="w-3.5 h-3.5" />
-              <span>Панель управления</span>
+              <span>{t.dock.showPanel}</span>
             </>
           ) : (
             <>
               <ChevronDown className="w-3.5 h-3.5" />
-              <span>Скрыть панель</span>
+              <span>{t.dock.hidePanel}</span>
             </>
           )}
         </button>
 
         {/* Main Consolidated Dock */}
         <div
-          className={`pointer-events-auto w-full max-w-[980px] overflow-hidden rounded-xl border border-white/12 transition-all duration-300 ease-out ${
+          className={`pointer-events-auto w-full max-w-[1220px] overflow-hidden rounded-xl border border-white/12 transition-all duration-300 ease-out ${
             dockCollapsed
               ? 'max-h-0 translate-y-6 opacity-0 pointer-events-none border-transparent'
-              : 'max-h-[260px] translate-y-0 opacity-100'
+              : 'max-h-[300px] translate-y-0 opacity-100'
           }`}
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.90)' }}
         >
-          <div className="flex flex-col gap-2.5 px-3.5 py-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
+          <div className="flex flex-col gap-2.5 px-3.5 py-3 xl:flex-row xl:items-center xl:justify-between xl:gap-3">
             {/* Zone 1: Camera Panorama Presets */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 xl:pb-0">
               <Compass className="w-3.5 h-3.5 text-[#9a9387] shrink-0 mr-0.5 hidden sm:block" />
               <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-1">
                 {CAMERA_PRESETS.map((preset) => {
                   const isActive = activeCamera === preset.id;
+                  const camText = t.cameras[preset.id];
                   return (
                     <button
                       key={preset.id}
@@ -216,35 +305,37 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                           ? 'bg-[#c8a26a] text-[#141311]'
                           : 'text-[#c9c3b8] hover:bg-white/[0.07] hover:text-white'
                       }`}
-                      title={preset.label}
+                      title={camText.label}
                     >
-                      {preset.shortLabel}
+                      {camText.shortLabel}
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="hidden h-6 w-px bg-white/10 lg:block shrink-0" />
+            <div className="hidden h-6 w-px bg-white/10 xl:block shrink-0" />
 
-            {/* Zone 2: Atmosphere & Lighting Switcher */}
-            <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-nowrap">
+            {/* Zone 2 & 3: Atmosphere + Scene Toggles (Cutaway, Birds, Figures, Orbit, Wind, Audio) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 xl:flex-nowrap">
               <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] p-1">
-                {ATMOSPHERE_OPTIONS.map((opt) => {
-                  const isActive = atmosphere === opt.id;
+                {ATMOSPHERE_IDS.map((id) => {
+                  const isActive = atmosphere === id;
+                  const atmoText = t.atmospheres[id];
                   return (
                     <button
-                      key={opt.id}
+                      key={id}
                       type="button"
-                      onClick={() => onSelectAtmosphere(opt.id)}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      onClick={() => onSelectAtmosphere(id)}
+                      className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? 'bg-white/15 text-white'
                           : 'text-[#a9a296] hover:bg-white/[0.06] hover:text-[#eae6df]'
                       }`}
+                      title={atmoText.label}
                     >
-                      {opt.icon}
-                      <span className="hidden sm:inline">{opt.label}</span>
+                      {ATMOSPHERE_ICONS[id]}
+                      <span className="hidden sm:inline">{atmoText.shortLabel}</span>
                     </button>
                   );
                 })}
@@ -252,40 +343,72 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
 
               <div className="hidden h-6 w-px bg-white/10 xl:block shrink-0" />
 
-              {/* Zone 3: Cutaway, Wind, Orbit, Audio */}
-              <div className="flex items-center gap-1.5">
+              {/* Scene Element Toggles */}
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={onToggleCutaway}
+                  aria-pressed={cutaway}
                   className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     cutaway
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
                   }`}
-                  title="Показать сводчатый склеп-костницу внутри каменного цоколя"
+                  title={t.dock.cutawayTooltip}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  <span>Разрез</span>
+                  <span>{t.dock.cutaway}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleBirds}
+                  aria-pressed={showBirds}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    showBirds
+                      ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
+                      : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                  title={t.dock.birdsTooltip}
+                >
+                  <Bird className="w-3.5 h-3.5" />
+                  <span>{t.dock.birds}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleFigures}
+                  aria-pressed={showFigures}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    showFigures
+                      ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
+                      : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                  title={t.dock.figuresTooltip}
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{t.dock.figures}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={onToggleAutoOrbit}
+                  aria-pressed={autoOrbit}
                   className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     autoOrbit
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
                   }`}
-                  title="Плавный круговой облёт памятника"
+                  title={t.dock.autoOrbitTooltip}
                 >
                   <RotateCw className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Облёт</span>
+                  <span className="hidden 2xl:inline">{t.dock.autoOrbit}</span>
                 </button>
 
                 {/* Subtle Wind Slider */}
                 <label
                   className="hidden sm:flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5"
-                  title="Сила ветра на холме"
+                  title={t.dock.windTooltip}
                 >
                   <Wind className="w-3.5 h-3.5 text-[#a9a296] shrink-0" />
                   <input
@@ -295,23 +418,28 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                     step={0.05}
                     value={windStrength}
                     onChange={(e) => onWindChange(parseFloat(e.target.value))}
-                    className="studio-slider w-14"
-                    aria-label="Сила ветра"
+                    className="studio-slider w-12"
+                    aria-label={t.dock.windLabel}
                   />
                 </label>
 
                 <button
                   type="button"
                   onClick={onToggleAudio}
+                  aria-pressed={audioEnabled}
                   className={`flex items-center justify-center rounded-lg border p-2 transition-colors shrink-0 cursor-pointer ${
                     audioEnabled
                       ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
                       : 'border-white/10 bg-white/[0.03] text-[#a9a296] hover:bg-white/[0.08] hover:text-white'
                   }`}
-                  title={audioEnabled ? 'Выключить звуки холма и ветра' : 'Включить звуки ветра и воронов'}
-                  aria-label="Переключить звук"
+                  title={audioEnabled ? t.dock.audioOnTooltip : t.dock.audioOffTooltip}
+                  aria-label={t.dock.audioAriaLabel}
                 >
-                  {audioEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                  {audioEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5" />
+                  )}
                 </button>
               </div>
             </div>
@@ -319,7 +447,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
         </div>
       </div>
 
-      {/* Archival Engravings & Viollet-le-Duc Drawings Lightbox Modal */}
+      {/* Archival Engravings & Wikipedia Historical Chronicle Modal */}
       {archiveOpen && (
         <div
           className="pointer-events-auto fixed inset-0 z-40 flex items-center justify-center p-4 md:p-8"
@@ -332,77 +460,211 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-[#f5f2ec]">
-                  Исторические источники и чертежи Монфокона
+                  {t.archiveModal.title}
                 </h2>
-                <p className="mt-0.5 text-xs text-[#9e978b]">
-                  Реконструкция выполнена по архитектурным чертежам Эжена Виолле-ле-Дюка и гравюрам XIX века
-                </p>
+                <p className="mt-0.5 text-xs text-[#9e978b]">{t.archiveModal.subtitle}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setArchiveOpen(false)}
-                className="rounded-lg p-2 text-[#a8a298] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-                aria-label="Закрыть архив"
-              >
-                <X className="w-5 h-5" />
-              </button>
+
+              <div className="flex items-center gap-3">
+                {/* Modal Tab Switcher */}
+                <div className="flex items-center gap-1 rounded-lg bg-white/[0.05] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setArchiveTab('plates')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      archiveTab === 'plates'
+                        ? 'bg-[#c8a26a] text-[#141311]'
+                        : 'text-[#c5bfb4] hover:text-white'
+                    }`}
+                  >
+                    {t.archiveModal.tabPlates}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setArchiveTab('history')}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                      archiveTab === 'history'
+                        ? 'bg-[#c8a26a] text-[#141311]'
+                        : 'text-[#c5bfb4] hover:text-white'
+                    }`}
+                  >
+                    {t.archiveModal.tabHistory}
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setArchiveOpen(false)}
+                  className="rounded-lg p-2 text-[#a8a298] transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                  aria-label={t.archiveModal.closeAria}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {/* Plate Viewer Split */}
-            <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12">
-              <div className="flex items-center justify-center bg-[#0d0e10] p-4 lg:col-span-8 lg:p-6">
-                <img
-                  src={activePlate.imagePath}
-                  alt={activePlate.title}
-                  referrerPolicy="no-referrer"
-                  className="max-h-[54vh] w-auto rounded-md border border-white/10 object-contain"
-                />
-              </div>
-
-              <div className="flex flex-col justify-between border-t border-white/10 p-5 lg:col-span-4 lg:border-l lg:border-t-0">
-                <div>
-                  <div className="text-xs text-[#c8a26a] font-mono-tabular">
-                    Лист 0{activePlateIdx + 1} / 0{ARCHIVAL_PLATES.length} · {activePlate.year}
-                  </div>
-                  <h3 className="font-display mt-1.5 text-xl font-semibold text-[#f5f2ec]">
-                    {activePlate.title}
-                  </h3>
-                  <div className="mt-1 text-xs text-[#9c9589]">{activePlate.source}</div>
-                  <p className="mt-4 text-sm leading-relaxed text-[#cfc9be]">
-                    {activePlate.description}
-                  </p>
+            {/* Tab 1: Archival Plates & Drawings */}
+            {archiveTab === 'plates' ? (
+              <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-12">
+                <div className="flex items-center justify-center bg-[#0d0e10] p-4 lg:col-span-8 lg:p-6">
+                  <img
+                    src={activePlate.imagePath}
+                    alt={activePlateText.title}
+                    referrerPolicy="no-referrer"
+                    className="max-h-[54vh] w-auto rounded-md border border-white/10 object-contain"
+                  />
                 </div>
 
-                {/* Plate Selector Thumbnails */}
-                <div className="mt-6 border-t border-white/10 pt-4">
-                  <div className="mb-2 text-[11px] text-[#9b958a]">Выберите материал</div>
-                  <div className="grid grid-cols-5 gap-2">
-                    {ARCHIVAL_PLATES.map((plate, idx) => (
-                      <button
-                        key={plate.id}
-                        type="button"
-                        onClick={() => setActivePlateIdx(idx)}
-                        className={`overflow-hidden rounded-md border transition-colors cursor-pointer ${
-                          idx === activePlateIdx
-                            ? 'border-[#c8a26a] ring-1 ring-[#c8a26a]'
-                            : 'border-white/12 opacity-65 hover:opacity-100'
-                        }`}
-                        title={plate.title}
+                <div className="flex flex-col justify-between border-t border-white/10 p-5 lg:col-span-4 lg:border-l lg:border-t-0">
+                  <div>
+                    <div className="text-xs text-[#c8a26a] font-mono-tabular">
+                      {t.archiveModal.plateCounterPrefix} 0{activePlateIdx + 1} / 0
+                      {ARCHIVAL_PLATES.length} · {activePlateText.year}
+                    </div>
+                    <h3 className="font-display mt-1.5 text-xl font-semibold text-[#f5f2ec]">
+                      {activePlateText.title}
+                    </h3>
+                    <div className="mt-1 text-xs text-[#9c9589]">{activePlateText.source}</div>
+                    <p className="mt-4 text-sm leading-relaxed text-[#cfc9be]">
+                      {activePlateText.description}
+                    </p>
+                  </div>
+
+                  {/* Plate Selector Thumbnails */}
+                  <div className="mt-6 border-t border-white/10 pt-4">
+                    <div className="mb-2 text-[11px] text-[#9b958a]">
+                      {t.archiveModal.selectPlateLabel}
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {ARCHIVAL_PLATES.map((plate, idx) => {
+                        const pText = t.plates[plate.id] ?? plate;
+                        return (
+                          <button
+                            key={plate.id}
+                            type="button"
+                            onClick={() => setActivePlateIdx(idx)}
+                            className={`overflow-hidden rounded-md border transition-colors cursor-pointer ${
+                              idx === activePlateIdx
+                                ? 'border-[#c8a26a] ring-1 ring-[#c8a26a]'
+                                : 'border-white/12 opacity-65 hover:opacity-100'
+                            }`}
+                            title={pText.title}
+                          >
+                            <img
+                              src={plate.imagePath}
+                              alt={pText.title}
+                              referrerPolicy="no-referrer"
+                              className="h-12 w-full object-cover"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* Tab 2: Wikipedia-sourced Historical Overview, Specs, Timeline & Notable Figures */
+              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+                <p className="text-sm leading-relaxed text-[#dad4c9] max-w-4xl">
+                  {t.archiveModal.historyLead}
+                </p>
+
+                {/* Architectural Specifications Table */}
+                <section>
+                  <h3 className="font-display text-lg font-semibold text-[#f5f2ec] mb-3">
+                    {t.archiveModal.specsTitle}
+                  </h3>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {t.archiveModal.specs.map((spec) => (
+                      <div
+                        key={spec.label}
+                        className="rounded-lg border border-white/10 bg-white/[0.025] px-3.5 py-2.5"
                       >
-                        <img
-                          src={plate.imagePath}
-                          alt={plate.title}
-                          referrerPolicy="no-referrer"
-                          className="h-12 w-full object-cover"
-                        />
-                      </button>
+                        <div className="text-[11px] text-[#9e978b]">{spec.label}</div>
+                        <div className="mt-0.5 text-xs font-medium text-[#eee9e0] font-mono-tabular">
+                          {spec.value}
+                        </div>
+                      </div>
                     ))}
                   </div>
+                </section>
+
+                {/* Two-Column Split: Timeline + Notable Historical Figures */}
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <section className="lg:col-span-7">
+                    <h3 className="font-display text-lg font-semibold text-[#f5f2ec] mb-3">
+                      {t.archiveModal.timelineTitle}
+                    </h3>
+                    <div className="space-y-3">
+                      {t.archiveModal.timeline.map((item) => (
+                        <div
+                          key={item.year + item.title}
+                          className="border-b border-white/8 pb-3 last:border-b-0"
+                        >
+                          <div className="flex items-baseline gap-2.5">
+                            <span className="text-xs font-medium text-[#c8a26a] font-mono-tabular shrink-0">
+                              {item.year}
+                            </span>
+                            <h4 className="text-sm font-medium text-[#f2eee7]">{item.title}</h4>
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-[#bdb7ac]">
+                            {item.detail}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+
+                  <div className="lg:col-span-5 space-y-5">
+                    <section>
+                      <h3 className="font-display text-lg font-semibold text-[#f5f2ec] mb-3">
+                        {t.archiveModal.notableTitle}
+                      </h3>
+                      <div className="divide-y divide-white/8 rounded-lg border border-white/10 bg-white/[0.02]">
+                        {t.archiveModal.notableFigures.map((fig) => (
+                          <div key={fig.name} className="px-3.5 py-2.5">
+                            <div className="flex items-baseline justify-between gap-2">
+                              <span className="text-xs font-medium text-[#f2eee7]">{fig.name}</span>
+                              <span className="text-[11px] text-[#c8a26a] font-mono-tabular shrink-0">
+                                {fig.year}
+                              </span>
+                            </div>
+                            <div className="mt-0.5 text-[11px] text-[#a59f93]">{fig.role}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+                    <section className="rounded-lg border border-white/10 bg-white/[0.02] p-4">
+                      <h3 className="font-display text-base font-semibold text-[#f5f2ec]">
+                        {t.archiveModal.literatureTitle}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#c6c0b5]">
+                        {t.archiveModal.literatureText}
+                      </p>
+                    </section>
+                  </div>
                 </div>
               </div>
+            )}
+
+            {/* Modal Footer with Source Attribution & GitHub Link */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[11px] text-[#968f83]">
+              <span>{t.archiveModal.wikiNote}</span>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[#c8a26a] hover:text-[#e6c48c] transition-colors"
+              >
+                <GitHubIcon className="w-3.5 h-3.5" />
+                <span>{t.header.githubLabel}</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
         </div>
