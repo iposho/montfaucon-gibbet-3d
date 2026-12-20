@@ -123,29 +123,29 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
       {/* Top Bar: Minimal editorial title on left + language switcher, markers, archive & GitHub on right */}
-      <header className="flex items-start justify-between gap-3 px-4 pt-4 md:px-7 md:pt-5">
+      <header className="flex items-start justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:gap-3 sm:px-4 sm:pt-4 md:px-7 md:pt-5">
         <div
-          className="pointer-events-auto rounded-lg border border-white/10 px-4 py-2.5"
+          className="pointer-events-auto min-w-0 rounded-lg border border-white/10 px-2.5 py-1.5 sm:px-4 sm:py-2.5"
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.82)' }}
         >
-          <h1 className="font-display text-xl font-semibold tracking-wide text-[#f2eee7] leading-none md:text-2xl whitespace-nowrap">
+          <h1 className="font-display text-base font-semibold tracking-wide text-[#f2eee7] leading-none sm:text-xl md:text-2xl truncate">
             {t.header.title}
           </h1>
-          <div className="mt-1 flex items-center gap-2 text-[11px] tracking-wide text-[#a9a296] whitespace-nowrap">
+          <div className="mt-1 hidden sm:flex items-center gap-2 text-[11px] tracking-wide text-[#a9a296] whitespace-nowrap">
             <span>{t.header.subtitle}</span>
             <span aria-hidden="true">·</span>
             <span className="font-mono-tabular">{t.header.years}</span>
-            <span className="hidden sm:inline" aria-hidden="true">
+            <span className="hidden md:inline" aria-hidden="true">
               ·
             </span>
-            <span className="hidden sm:inline">{t.header.location}</span>
+            <span className="hidden md:inline">{t.header.location}</span>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Segmented Language Switcher (RU / EN / FR) */}
           <div
-            className="flex items-center gap-0.5 rounded-lg border border-white/10 p-1"
+            className="flex items-center gap-0.5 rounded-lg border border-white/10 p-0.5 sm:p-1"
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
             role="group"
             aria-label={t.header.languageLabel}
@@ -159,7 +159,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                   onClick={() => onChangeLanguage(item.code)}
                   title={item.nativeName}
                   aria-pressed={active}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium font-mono-tabular transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`rounded-md px-1.5 py-1 sm:px-2 text-[11px] font-medium font-mono-tabular transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-[#c8a26a] text-[#141311]'
                       : 'text-[#a9a296] hover:bg-white/[0.08] hover:text-white'
@@ -174,7 +174,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           <button
             type="button"
             onClick={onToggleHotspots}
-            className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flex items-center gap-2 rounded-lg border p-2 sm:px-3 sm:py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               showHotspots
                 ? 'border-[#c8a26a]/50 text-[#f2eee7]'
                 : 'border-white/10 text-[#a9a296] hover:text-[#f2eee7]'
@@ -195,7 +195,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           <button
             type="button"
             onClick={() => setArchiveOpen(true)}
-            className="flex items-center gap-2 rounded-lg border border-white/10 px-3.5 py-2 text-xs font-medium text-[#eae6df] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex items-center gap-2 rounded-lg border border-white/10 p-2 sm:px-3.5 sm:py-2 text-xs font-medium text-[#eae6df] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
           >
             <BookOpen className="w-3.5 h-3.5 text-[#c8a26a]" />
@@ -206,7 +206,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-[#c9c3b8] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0"
+            className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-[#c9c3b8] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0"
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
             title={t.header.githubTooltip}
             aria-label={t.header.githubTooltip}
@@ -219,9 +219,9 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
 
       {/* Active Hotspot Detail Card (anchored gently above the bottom dock when a pin is selected) */}
       {selectedHotspot && selectedHotspotText && (
-        <div className="pointer-events-none flex justify-center px-4 mb-2 mt-auto">
+        <div className="pointer-events-none flex justify-center px-3 sm:px-4 mb-2 mt-auto">
           <aside
-            className="pointer-events-auto w-full max-w-lg rounded-xl border border-white/15 px-5 py-4 shadow-2xl"
+            className="pointer-events-auto w-full max-w-lg max-h-[42dvh] overflow-y-auto rounded-xl border border-white/15 px-4 py-3 sm:px-5 sm:py-4 shadow-2xl"
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.92)' }}
           >
             <div className="flex items-start justify-between gap-4">
@@ -256,7 +256,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
       )}
 
       {/* Unified Collapsible Bottom Control Dock (Zero Mid-Screen Occlusion) */}
-      <div className="pointer-events-none flex flex-col items-center px-3 pb-4 md:pb-5">
+      <div className="pointer-events-none flex flex-col items-center px-2 sm:px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
         {/* Collapse / Expand Zen Mode Tab */}
         <button
           type="button"
@@ -280,7 +280,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
 
         {/* Main Consolidated Compact 2-Row Dock */}
         <div
-          className={`pointer-events-auto w-fit max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
+          className={`pointer-events-auto w-fit max-w-[calc(100vw-1rem)] sm:max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
             dockCollapsed
               ? 'max-h-0 translate-y-6 opacity-0 pointer-events-none border-transparent'
               : 'max-h-[260px] translate-y-0 opacity-100'
@@ -288,8 +288,8 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.86)' }}
         >
           <div className="flex flex-col divide-y divide-white/[0.08]">
-            {/* Row 1: Camera Panorama Presets */}
-            <div className="flex items-center justify-center gap-1.5 overflow-x-auto px-2.5 py-2">
+            {/* Row 1: Camera Panorama Presets (horizontally swipeable on narrow screens) */}
+            <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto px-2 py-1.5 sm:px-2.5 sm:py-2">
               <Compass className="w-3.5 h-3.5 text-[#9a9387] shrink-0 hidden sm:block" />
               <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
                 {CAMERA_PRESETS.map((preset) => {

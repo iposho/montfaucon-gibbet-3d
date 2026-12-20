@@ -217,11 +217,11 @@ export default function App() {
   }, [handleSelectCamera]);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#0e0f11] select-none">
+    <main className="relative h-dvh w-screen overflow-hidden bg-[#0e0f11] select-none">
       {/* Dedicated empty mount node for the WebGL canvas */}
       <div
         ref={canvasMountRef}
-        className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing"
+        className="absolute inset-0 h-full w-full touch-none cursor-grab active:cursor-grabbing"
         aria-label={locale.canvasAriaLabel}
       />
 
@@ -313,7 +313,7 @@ export default function App() {
                   opacity: 0,
                   backgroundColor: isSelected ? '#c8a26a' : 'rgba(14, 15, 18, 0.86)',
                 }}
-                className={`group absolute left-0 top-0 flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-mono-tabular font-medium transition-colors duration-150 cursor-pointer ${
+                className={`group absolute left-0 top-0 flex h-8 w-8 sm:h-7 sm:w-7 items-center justify-center rounded-full border text-[11px] font-mono-tabular font-medium transition-colors duration-150 cursor-pointer ${
                   isSelected
                     ? 'border-[#f5e7cf] text-[#141311]'
                     : 'border-white/30 text-[#f2eee7] hover:border-[#c8a26a] hover:text-[#c8a26a]'

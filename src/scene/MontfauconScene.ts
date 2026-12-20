@@ -91,6 +91,7 @@ export class MontfauconSceneController {
   private camera!: THREE.PerspectiveCamera;
   private controls!: OrbitControls;
   private isSoftwareGl: boolean;
+  private isMobileDevice: boolean;
   private callbacks: SceneCallbacks;
 
   private sunLight!: THREE.DirectionalLight;
@@ -143,6 +144,9 @@ export class MontfauconSceneController {
     this.container = container;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareGl();
+    this.isMobileDevice =
+      typeof window !== 'undefined' &&
+      (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
 
     void this.init().catch(() => {
       if (!this.disposed) {
@@ -176,7 +180,9 @@ export class MontfauconSceneController {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ATMOSPHERE_PRESETS.overcast.exposure;
-    this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setPixelRatio(
+      this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.25 : 1.5),
+    );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -227,7 +233,7 @@ export class MontfauconSceneController {
     this.controls.dampingFactor = 0.055;
     this.controls.enablePan = true;
     this.controls.panSpeed = 0.65;
-    this.controls.rotateSpeed = 0.72;
+    this.controls.rotateSpeed = this.isMobileDevice ? 0.85 : 0.72;
     this.controls.minDistance = 2.2;
     this.controls.maxDistance = 92.0;
     this.controls.maxPolarAngle = Math.PI * 0.495;
@@ -256,9 +262,10 @@ export class MontfauconSceneController {
     this.sunLight = new THREE.DirectionalLight(initialAtmo.sunColor, initialAtmo.sunIntensity);
     this.sunLight.position.set(...initialAtmo.sunPosition);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    // High-resolution 4096² shadow map with tighter frustum (~1 cm/texel) for crisp chains, hooks & cross
-    this.sunLight.shadow.mapSize.width = 4096;
-    this.sunLight.shadow.mapSize.height = 4096;
+    // High-resolution 4096² shadow map on desktop, 2048² on mobile GPUs for smooth 60 FPS
+    const shadowSize = this.isMobileDevice ? 2048 : 4096;
+    this.sunLight.shadow.mapSize.width = shadowSize;
+    this.sunLight.shadow.mapSize.height = shadowSize;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 135;
     const shadowBound = 22;
@@ -309,8 +316,8 @@ export class MontfauconSceneController {
     if (this.disposed) return;
     this.applyRealismShaders();
 
-    // Post-processing (GTAO, restrained Bloom, subtle film vignette/grain) on hardware GPUs
-    if (!this.isSoftwareGl) {
+    // Post-processing (GTAO, restrained Bloom, subtle film vignette/grain) on desktop hardware GPUs
+    if (!this.isSoftwareGl && !this.isMobileDevice) {
       try {
         this.postFx = createPostProcessingRig(this.renderer, this.scene, this.camera, width, height);
       } catch (err) {
