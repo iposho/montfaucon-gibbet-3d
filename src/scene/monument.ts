@@ -652,14 +652,36 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
   cutawayWallGroup.add(grateGroup);
 
-  // Upper flagged stone courtyard deck
-  const deckSlab = new THREE.Mesh(
-    trackGeo(createMetricBox(W - 0.25, 0.36, D - 0.25, 4.2, 4.2)),
+  // Upper flagged stone courtyard deck (3-piece slab leaving the entrance stairwell opening clear)
+  const deckW = W - 0.25;
+  const deckD = D - 0.25;
+  const stairOpenHalfW = 1.56;
+  const stairOpenEndZ = 2.15;
+  const deckBackD = stairOpenEndZ + deckD / 2;
+  const deckSideW = deckW / 2 - stairOpenHalfW;
+  const deckSideD = deckD / 2 - stairOpenEndZ;
+
+  const deckBack = new THREE.Mesh(
+    trackGeo(createMetricBox(deckW, 0.36, deckBackD, 4.2, 4.2)),
     materials.courtyardStone,
   );
-  deckSlab.position.set(0, H_PODIUM - 0.16, 0);
-  deckSlab.receiveShadow = true;
-  podiumGroup.add(deckSlab);
+  deckBack.position.set(0, H_PODIUM - 0.16, -deckD / 2 + deckBackD / 2);
+  deckBack.receiveShadow = true;
+  podiumGroup.add(deckBack);
+
+  for (const side of [-1, 1]) {
+    const deckSide = new THREE.Mesh(
+      trackGeo(createMetricBox(deckSideW, 0.36, deckSideD, 4.2, 4.2)),
+      materials.courtyardStone,
+    );
+    deckSide.position.set(
+      side * (stairOpenHalfW + deckSideW / 2),
+      H_PODIUM - 0.16,
+      stairOpenEndZ + deckSideD / 2,
+    );
+    deckSide.receiveShadow = true;
+    podiumGroup.add(deckSide);
+  }
 
   // Uneven 14th-century hand-laid limestone flagstones across the upper courtyard (1 InstancedMesh)
   const flagCoords: [number, number][] = [];
