@@ -558,14 +558,6 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   archHole.closePath();
   leftWallShape.holes.push(archHole);
 
-  const slitHole = new THREE.Path();
-  slitHole.moveTo(shapeArchX - 0.11, 3.25);
-  slitHole.lineTo(shapeArchX + 0.11, 3.25);
-  slitHole.lineTo(shapeArchX + 0.11, 3.92);
-  slitHole.lineTo(shapeArchX - 0.11, 3.92);
-  slitHole.closePath();
-  leftWallShape.holes.push(slitHole);
-
   const leftWallGeo = trackGeo(
     new THREE.ExtrudeGeometry(leftWallShape, {
       depth: wallT,
@@ -585,14 +577,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   leftWallMesh.receiveShadow = true;
   cutawayWallGroup.add(leftWallMesh);
 
-  // Physical 3D ashlar blocks wrapping the Left (-X) wall tightly around the arched cellar portal & slit window
+  // Physical 3D ashlar blocks wrapping the Left (-X) wall tightly around the arched cellar portal
   const skipLeftOpenings = (z: number, y: number): boolean => {
     const dz = z - archCenterZ;
     // Skip blocks overlapping the semicircular arch opening
     if (Math.abs(dz) < archR + 0.24 && y < archSpringY + 0.08) return true;
     if (y >= archSpringY && Math.hypot(dz, y - archSpringY) < archR + 0.22) return true;
-    // Skip blocks overlapping the narrow ventilation arrow slit
-    if (Math.abs(dz) < 0.22 && y > 3.2 && y < 3.96) return true;
     return false;
   };
   addWallAshlarCourses(cutawayBlocks, {
@@ -1185,7 +1175,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   for (let i = 1; i < zCoords.length; i++) pillarCoords.push([xCoords[0], zCoords[i]]);
   for (let i = 1; i < zCoords.length; i++) pillarCoords.push([xCoords[xCoords.length - 1], zCoords[i]]);
 
-  const tierHeights = [3.05, 6.25, 9.4];
+  const tierHeights = [3.1, 6.32, 9.54];
 
   // Recessed dark mortar core column inside each pillar so gaps between physical stone blocks look deep & solid
   const coreColGeo = trackGeo(new THREE.BoxGeometry(PILLAR_W - 0.12, PILLAR_H - 0.12, PILLAR_W - 0.12));
