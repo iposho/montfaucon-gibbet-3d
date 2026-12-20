@@ -1250,41 +1250,11 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       beam.receiveShadow = true;
       beamsGroup.add(beam);
 
-      // Sturdy angled oak knee braces framed from the stone pillar sides up into the crossbeam
-      const braceLen = 0.72;
-      for (const endSign of [-1, 1]) {
-        const brace = new THREE.Mesh(
-          trackGeo(
-            createMetricBox(
-              alongX ? braceLen : 0.2,
-              0.2,
-              alongX ? 0.2 : braceLen,
-              OAK_TILE_U,
-              OAK_TILE_V,
-              endSign * 0.3,
-              0,
-            ),
-          ),
-          materials.agedOak,
-        );
-        const offsetFromCenter = endSign * (clearSpan / 2 - 0.2);
-        brace.position.set(
-          midX + (alongX ? offsetFromCenter : 0),
-          by - 0.34,
-          midZ + (alongX ? 0 : offsetFromCenter),
-        );
-        if (alongX) {
-          brace.rotation.z = -endSign * (Math.PI / 4);
-        } else {
-          brace.rotation.x = endSign * (Math.PI / 4);
-        }
-        brace.castShadow = true;
-        beamsGroup.add(brace);
-      }
-
-      const rigCount = rand() > 0.32 ? (rand() > 0.72 ? 2 : 1) : 0;
+      // Historically accurate per Viollet-le-Duc: horizontal oak crossbeams mortised
+      // directly into the stone pillars (no diagonal braces), max 1 chain/figure per bay.
+      const rigCount = rand() > 0.34 ? 1 : 0;
       for (let r = 0; r < rigCount; r++) {
-        const frac = rigCount === 1 ? (rand() - 0.5) * 0.22 : r === 0 ? -0.29 : 0.29;
+        const frac = (rand() - 0.5) * 0.16;
         const rx = midX + (alongX ? frac * clearSpan : 0);
         const rz = midZ + (alongX ? 0 : frac * clearSpan);
         const isChain = (bayIndex + t + r) % 2 === 0;
