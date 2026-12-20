@@ -6,6 +6,8 @@ An interactive, museum-grade 3D WebGL architectural reconstruction and panoramic
 
 Built with **React**, **TypeScript**, **Three.js**, and **Tailwind CSS**, the application reconstructs the Butte de Montfaucon and its surrounding Parisian horizon based on the architectural plates of **Eugène Viollet-le-Duc**, the historical chronicles of **Henri Sauval**, 17th–19th-century engravings, and multilingual historical records.
 
+> **Documentation:** See [`docs/README.md`](docs/README.md) for the technical [Architecture Guide](docs/ARCHITECTURE.md), [Historical Sources & Proportions](docs/HISTORICAL_SOURCES.md), and [Assets & PBR Pipeline](docs/ASSETS_AND_PBR.md).
+
 ---
 
 ## Historical Background
