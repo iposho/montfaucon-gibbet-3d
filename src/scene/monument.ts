@@ -744,6 +744,97 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   vaultFillLight.position.set(-0.5, 2.6, -0.4);
   vaultGroup.add(vaultFillLight);
 
+  // Museum-grade ossuary (charnier) remains beneath central hatch C (matching Viollet-le-Duc's section)
+  const ossuaryGroup = new THREE.Group();
+  const boneMat = new THREE.MeshStandardMaterial({
+    color: 0xc8bfa8,
+    roughness: 0.92,
+    metalness: 0.0,
+  });
+  const shroudVaultMat = new THREE.MeshStandardMaterial({
+    color: 0x52483d,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  ownedMats.push(boneMat, shroudVaultMat);
+
+  // Low dusty debris mound directly beneath the central charnel hatch (x=0, z=-0.4)
+  const moundGeo = trackGeo(new THREE.SphereGeometry(1.75, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5));
+  const mound = new THREE.Mesh(moundGeo, materials.vaultInteriorStone);
+  mound.scale.set(1.25, 0.24, 1.05);
+  mound.position.set(-0.1, 0.22, -0.4);
+  mound.receiveShadow = true;
+  ossuaryGroup.add(mound);
+
+  // Instanced aged bones scattered across the charnel mound
+  const boneCount = 56;
+  const boneGeo = trackGeo(new THREE.CylinderGeometry(0.022, 0.026, 0.44, 6));
+  const boneMesh = new THREE.InstancedMesh(boneGeo, boneMat, boneCount);
+  boneMesh.receiveShadow = true;
+  const oDummy = new THREE.Object3D();
+  for (let i = 0; i < boneCount; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = Math.sqrt(rand()) * 2.1;
+    const bx = -0.1 + Math.cos(a) * rad * 1.15;
+    const bz = -0.4 + Math.sin(a) * rad * 0.85;
+    const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.36;
+    oDummy.position.set(bx, 0.26 + moundH, bz);
+    oDummy.rotation.set(
+      Math.PI / 2 + (rand() - 0.5) * 0.45,
+      rand() * Math.PI,
+      (rand() - 0.5) * 0.4,
+    );
+    oDummy.scale.setScalar(0.7 + rand() * 0.55);
+    oDummy.updateMatrix();
+    boneMesh.setMatrixAt(i, oDummy.matrix);
+  }
+  boneMesh.instanceMatrix.needsUpdate = true;
+  ossuaryGroup.add(boneMesh);
+
+  // Instanced stylized aged skulls resting on the ossuary mound
+  const skullCount = 16;
+  const skullGeo = trackGeo(new THREE.DodecahedronGeometry(0.095, 1));
+  const skullMesh = new THREE.InstancedMesh(skullGeo, boneMat, skullCount);
+  skullMesh.receiveShadow = true;
+  for (let i = 0; i < skullCount; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = 0.25 + rand() * 1.65;
+    const sx = -0.1 + Math.cos(a) * rad * 1.1;
+    const sz = -0.4 + Math.sin(a) * rad * 0.8;
+    const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.38;
+    oDummy.position.set(sx, 0.31 + moundH, sz);
+    oDummy.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI * 2, (rand() - 0.5) * 0.5);
+    oDummy.scale.set(0.92, 1.05, 1.12);
+    oDummy.updateMatrix();
+    skullMesh.setMatrixAt(i, oDummy.matrix);
+  }
+  skullMesh.instanceMatrix.needsUpdate = true;
+  ossuaryGroup.add(skullMesh);
+
+  // 3 museum-grade shrouded reclining silhouettes resting along the vault floor
+  const vaultBodySpecs: [number, number, number][] = [
+    [-1.65, -0.95, 0.32],
+    [0.85, -1.25, -0.45],
+    [-0.55, 0.72, 1.18],
+  ];
+  const bodyTorsoGeo = trackGeo(new THREE.CapsuleGeometry(0.16, 0.95, 6, 10));
+  const bodyHeadGeo = trackGeo(new THREE.SphereGeometry(0.11, 10, 8));
+  for (const [vx, vz, vrot] of vaultBodySpecs) {
+    const fig = new THREE.Group();
+    const torso = new THREE.Mesh(bodyTorsoGeo, shroudVaultMat);
+    torso.rotation.z = Math.PI / 2;
+    torso.scale.set(0.85, 1.0, 1.15);
+    torso.position.y = 0.14;
+    fig.add(torso);
+    const head = new THREE.Mesh(bodyHeadGeo, shroudVaultMat);
+    head.position.set(0.68, 0.14, 0);
+    fig.add(head);
+    fig.position.set(vx, 0.24, vz);
+    fig.rotation.y = vrot;
+    ossuaryGroup.add(fig);
+  }
+  vaultGroup.add(ossuaryGroup);
+
   // Central courtyard stone hatch (C) with iron lifting ring
   const hatchFrame = new THREE.Mesh(
     trackGeo(createMetricBox(1.75, 0.14, 1.75, CORNICE_TILE, CORNICE_TILE)),
