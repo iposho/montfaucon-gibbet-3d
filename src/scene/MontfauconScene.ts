@@ -148,7 +148,7 @@ export class MontfauconSceneController {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.3;
+    this.scene.environmentIntensity = 0.26;
     pmrem.dispose();
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
@@ -196,17 +196,17 @@ export class MontfauconSceneController {
     this.sunLight.shadow.mapSize.height = 2048;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 145;
-    const shadowBound = 32;
+    const shadowBound = 28;
     this.sunLight.shadow.camera.left = -shadowBound;
     this.sunLight.shadow.camera.right = shadowBound;
     this.sunLight.shadow.camera.top = shadowBound;
     this.sunLight.shadow.camera.bottom = -shadowBound;
-    this.sunLight.shadow.bias = -0.00045;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.02;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(initialAtmo.rimColor, initialAtmo.rimIntensity);
-    this.rimLight.position.set(-42, 26, -34);
+    this.rimLight.position.set(-38, 22, 34);
     this.scene.add(this.rimLight);
 
     // Build modular 3D world

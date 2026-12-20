@@ -317,10 +317,12 @@ function buildMedievalParisPanorama(
   // AND the long flying-buttress Nave + Crossing Flèche spire read immediately from Montfaucon!
   const notreDame = new THREE.Group();
   const ndAngle = 0.36;
-  const ndRadius = wallRadius + 16;
-  notreDame.position.set(Math.cos(ndAngle) * ndRadius, -11.0, Math.sin(ndAngle) * ndRadius);
-  // Orient facade facing toward Montfaucon at a classic architectural 3/4 turn
-  notreDame.rotation.y = -ndAngle + Math.PI * 0.82;
+  const ndRadius = wallRadius + 15;
+  notreDame.position.set(Math.cos(ndAngle) * ndRadius, -10.2, Math.sin(ndAngle) * ndRadius);
+  // Orient West Facade (local -Z) at an exact 30° 3/4 turn facing Montfaucon,
+  // with the Twin West Towers on the left and the flying-buttress Nave + Flèche extending right
+  notreDame.rotation.y = 0.69;
+  notreDame.scale.setScalar(1.12);
 
   const archDarkMat = new THREE.MeshStandardMaterial({
     color: 0x262930,
@@ -792,11 +794,24 @@ function buildDistantVillages(
     villages.add(spire);
   }
 
-  // Clustered cottages & woodland groves around the distant village spires
+  // Clustered cottages & realistic Parisian woodland groves (oaks, elms & slender poplars)
   const houseGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
   const roofGeo = trackGeo(new THREE.ConeGeometry(0.85, 1, 4));
   roofGeo.rotateY(Math.PI / 4);
-  const treeBallGeo = trackGeo(new THREE.DodecahedronGeometry(1.0, 1));
+  const distantTrunkGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.34, 1.0, 5));
+  const distantCrownGeo = trackGeo(new THREE.ConeGeometry(1.0, 1.0, 7));
+  const distantPoplarGeo = trackGeo(new THREE.ConeGeometry(0.58, 1.0, 6));
+  const distantBarkMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3228,
+    roughness: 0.96,
+    metalness: 0.0,
+  });
+  const poplarGroveMat = new THREE.MeshStandardMaterial({
+    color: 0x52593e,
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  ownedMats.push(distantBarkMat, poplarGroveMat);
 
   for (let i = 0; i < 36; i++) {
     const cx = -68 + rand() * 115;
@@ -818,12 +833,44 @@ function buildDistantVillages(
     roof.rotation.y = house.rotation.y;
     villages.add(roof);
 
-    // Adjacent tree cluster
-    const grove = new THREE.Mesh(treeBallGeo, groveMat);
-    const gs = 2.6 + rand() * 3.4;
-    grove.scale.set(gs * 1.2, gs * 0.85, gs);
-    grove.position.set(cx + (rand() - 0.5) * 9, cy + gs * 0.55, cz + (rand() - 0.5) * 9);
-    villages.add(grove);
+    // Adjacent Parisian woodland cluster (slender Lombardy poplars & layered oak/elm crowns)
+    const tx = cx + (rand() - 0.5) * 10;
+    const tz = cz + (rand() - 0.5) * 10;
+    const ty = groundHeightAt(tx, tz) - 0.25;
+    const isPoplar = rand() > 0.52;
+
+    if (isPoplar) {
+      const pH = 7.5 + rand() * 4.5;
+      const trunk = new THREE.Mesh(distantTrunkGeo, distantBarkMat);
+      trunk.scale.set(1, pH * 0.35, 1);
+      trunk.position.set(tx, ty + pH * 0.17, tz);
+      villages.add(trunk);
+
+      const spireCrown = new THREE.Mesh(distantPoplarGeo, poplarGroveMat);
+      spireCrown.scale.set(2.1 + rand() * 0.8, pH, 2.1 + rand() * 0.8);
+      spireCrown.position.set(tx, ty + pH * 0.62, tz);
+      villages.add(spireCrown);
+    } else {
+      const treeH = 4.6 + rand() * 2.8;
+      const trunk = new THREE.Mesh(distantTrunkGeo, distantBarkMat);
+      trunk.scale.set(1.2, treeH * 0.55, 1.2);
+      trunk.position.set(tx, ty + treeH * 0.26, tz);
+      villages.add(trunk);
+
+      for (let tier = 0; tier < 3; tier++) {
+        const tierR = (2.2 + rand() * 1.6) * (1.0 - tier * 0.16);
+        const tierH = 1.9 + rand() * 1.1;
+        const crown = new THREE.Mesh(distantCrownGeo, tier === 1 ? poplarGroveMat : groveMat);
+        crown.scale.set(tierR, tierH, tierR * (0.85 + rand() * 0.3));
+        crown.position.set(
+          tx + (rand() - 0.5) * 1.4,
+          ty + treeH * 0.5 + tier * 0.95,
+          tz + (rand() - 0.5) * 1.4,
+        );
+        crown.rotation.y = rand() * Math.PI;
+        villages.add(crown);
+      }
+    }
   }
 
   return villages;
@@ -911,20 +958,21 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
         col += uSunGlowColor * pow(sunAmt, 7.0) * 0.45 * uSunGlowStrength;
         col += uSunGlowColor * pow(sunAmt, 90.0) * 0.85 * uSunGlowStrength;
 
-        // Projected planar cloud canopy above horizon
-        if (dir.y > 0.015) {
-          vec2 uv = dir.xz / (dir.y + 0.19) * 1.15;
+        // Projected planar cloud canopy above horizon with filmic dark-belly / silver-rim contrast
+        if (dir.y > 0.012) {
+          vec2 uv = dir.xz / (dir.y + 0.19) * 1.18;
           vec2 drift = vec2(uTime * 0.018, uTime * 0.008);
           float c1 = fbm(uv + drift);
-          float c2 = fbm(uv * 2.1 - drift * 1.4 + c1 * 0.55);
-          float cloudDensity = smoothstep(0.32, 0.78, c1 * 0.65 + c2 * 0.35);
+          float c2 = fbm(uv * 2.25 - drift * 1.45 + c1 * 0.62);
+          float c3 = fbm(uv * 4.4 + drift * 0.9);
+          float cloudDensity = smoothstep(0.28, 0.78, c1 * 0.62 + c2 * 0.38);
 
-          // Cloud self-shading: brighter edges toward sun
-          float litFactor = clamp(c2 * 1.15 + pow(sunAmt, 3.0) * 0.45, 0.0, 1.0);
-          vec3 cloudCol = mix(uCloudDark, uCloudLight, litFactor);
+          // Richer filmic cloud self-shading: heavy slate undersides with luminous silver breaks
+          float rimLift = smoothstep(0.32, 0.82, c2 * 0.85 + c3 * 0.3 + pow(sunAmt, 3.0) * 0.42);
+          vec3 cloudCol = mix(uCloudDark, uCloudLight, rimLift);
 
-          float horizonFade = smoothstep(0.015, 0.22, dir.y);
-          col = mix(col, cloudCol, cloudDensity * horizonFade * 0.86);
+          float horizonFade = smoothstep(0.012, 0.20, dir.y);
+          col = mix(col, cloudCol, cloudDensity * horizonFade * 0.9);
         }
 
         // Below horizon blends smoothly into horizon fog
