@@ -432,7 +432,7 @@ export default function App() {
         onToggleEngraving={() => {
           setEngravingOpacity((prev) => {
             if (prev > 0) return 0;
-            handleSelectCamera('engraving');
+            handleSelectCamera('roadWalk');
             return 0.45;
           });
         }}
