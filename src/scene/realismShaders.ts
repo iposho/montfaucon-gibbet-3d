@@ -57,6 +57,10 @@ export interface WeatheringOptions {
   detailGrain?: number;
   /** Subtle worn-edge brightening & cavity contrast on dressed masonry. */
   edgeWear?: number;
+  /** Under-cornice & pillar-base contact grime/dampness for the Montfaucon podium & pillars. */
+  architecturalGrime?: number;
+  /** Silvered sun-bleached top grain vs dark damp underside on aged outdoor oak beams. */
+  weatheredWood?: number;
   /** Wet rut sheen for dirt road. */
   wetRuts?: number;
   /** Shared valley height-fog uniforms. */
@@ -80,6 +84,8 @@ export function applyRealismShaderPatch(
   const rainStreaks = opts.rainStreaks ?? 0.0;
   const detailGrain = opts.detailGrain ?? 0.0;
   const edgeWear = opts.edgeWear ?? 0.0;
+  const architecturalGrime = opts.architecturalGrime ?? 0.0;
+  const weatheredWood = opts.weatheredWood ?? 0.0;
   const wetRuts = opts.wetRuts ?? 0.0;
   const heightFog = opts.heightFog;
 
@@ -94,6 +100,8 @@ export function applyRealismShaderPatch(
     shader.uniforms.uMfRainStreaks = { value: rainStreaks };
     shader.uniforms.uMfDetailGrain = { value: detailGrain };
     shader.uniforms.uMfEdgeWear = { value: edgeWear };
+    shader.uniforms.uMfArchGrime = { value: architecturalGrime };
+    shader.uniforms.uMfWeatheredWood = { value: weatheredWood };
     shader.uniforms.uMfWetRuts = { value: wetRuts };
 
     if (heightFog) {
@@ -138,6 +146,8 @@ export function applyRealismShaderPatch(
       uniform float uMfRainStreaks;
       uniform float uMfDetailGrain;
       uniform float uMfEdgeWear;
+      uniform float uMfArchGrime;
+      uniform float uMfWeatheredWood;
       uniform float uMfWetRuts;
       ${
         heightFog
@@ -186,6 +196,26 @@ export function applyRealismShaderPatch(
         float pore = mfNoise3(vMfWorldPos * 14.0) - 0.5;
         float topWeather = smoothstep(0.35, 0.9, vMfWorldNormal.y) * uMfEdgeWear;
         diffuseColor.rgb *= (1.0 + pore * 0.09 * uMfEdgeWear + topWeather * 0.08);
+      }
+
+      if (uMfArchGrime > 0.001) {
+        float verticalFace = 1.0 - smoothstep(0.25, 0.7, abs(vMfWorldNormal.y));
+        float grimeNoise = 0.6 + 0.4 * mfNoise3(vMfWorldPos * 1.2);
+        // Deep contact grime & rainwater shadow band right under the overhanging podium cornice (y ~ 4.0..4.62)
+        float underCornice = smoothstep(4.65, 4.35, vMfWorldPos.y) * smoothstep(3.65, 4.3, vMfWorldPos.y) * verticalFace;
+        // Damp mossy foot where the 16 pillars meet the upper stone courtyard deck (y ~ 4.6..5.45)
+        float pillarFoot = smoothstep(5.45, 4.7, vMfWorldPos.y) * smoothstep(4.52, 4.72, vMfWorldPos.y) * verticalFace;
+        float grime = clamp(underCornice * 0.55 + pillarFoot * 0.48, 0.0, 0.65) * grimeNoise * uMfArchGrime;
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.58, 0.50), grime);
+      }
+
+      if (uMfWeatheredWood > 0.001) {
+        // Sun-bleached silver-grey patina on top faces of outdoor medieval oak vs dark damp underside
+        float topSun = smoothstep(0.25, 0.85, vMfWorldNormal.y) * uMfWeatheredWood;
+        float bottomDamp = smoothstep(-0.2, -0.8, vMfWorldNormal.y) * uMfWeatheredWood;
+        float grainVar = 0.65 + 0.35 * mfNoise3(vMfWorldPos * 3.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.44, 0.40), topSun * 0.42 * grainVar);
+        diffuseColor.rgb *= (1.0 - bottomDamp * 0.32);
       }`,
     );
 
@@ -239,7 +269,7 @@ export function applyRealismShaderPatch(
   };
 
   material.customProgramCacheKey = () =>
-    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${wetRuts}-${heightFog ? 1 : 0}`;
+    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${wetRuts}-${heightFog ? 1 : 0}`;
   material.userData.mfHeightFogPatched = true;
   material.needsUpdate = true;
 }

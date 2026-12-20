@@ -367,8 +367,9 @@ export class MontfauconSceneController {
       macroStrength: 0.11,
       groundDampness: 0.85,
       rainStreaks: 0.72,
-      detailGrain: 0.22,
-      edgeWear: 0.65,
+      detailGrain: 0.24,
+      edgeWear: 0.7,
+      architecturalGrime: 0.9,
       heightFog: fog,
     };
 
@@ -392,13 +393,15 @@ export class MontfauconSceneController {
     });
     applyRealismShaderPatch(this.materials.agedOak, {
       macroScale: 0.24,
-      macroStrength: 0.12,
+      macroStrength: 0.14,
+      weatheredWood: 0.9,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.gateOak, {
       macroScale: 0.24,
       macroStrength: 0.12,
-      groundDampness: 0.45,
+      groundDampness: 0.55,
+      weatheredWood: 0.5,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.wroughtIron, {
