@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   ARCHITECTURAL_HOTSPOTS,
   ATMOSPHERE_PRESETS,
@@ -18,6 +17,14 @@ import {
   loadExternalPBRTextures,
   type ExternalTextureBundle,
 } from './pbrTextures';
+import { buildSkyEnvironmentMap } from './skyEnvironment';
+import {
+  applyHeightFogToObjectTree,
+  applyRealismShaderPatch,
+  createSharedRealismUniforms,
+  type SharedRealismUniforms,
+} from './realismShaders';
+import { createPostProcessingRig, type PostProcessingRig } from './postProcessing';
 
 export interface ProjectedHotspot {
   id: string;
@@ -75,6 +82,8 @@ export class MontfauconSceneController {
   private surroundings!: ReturnType<typeof buildSurroundings>;
   private envRT: THREE.WebGLRenderTarget | null = null;
   private externalPbr: ExternalTextureBundle | null = null;
+  private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
+  private postFx: PostProcessingRig | null = null;
 
   private frameId = 0;
   private disposed = false;
@@ -151,12 +160,10 @@ export class MontfauconSceneController {
     this.fog = new THREE.FogExp2(initialAtmo.fogColor, initialAtmo.fogDensity);
     this.scene.fog = this.fog;
 
-    // Mandatory studio environment map for crisp PBR iron & stone micro-reflections
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    // Outdoor sky-driven PMREM environment map for authentic iron & limestone IBL reflections
+    this.envRT = buildSkyEnvironmentMap(this.renderer, initialAtmo);
     this.scene.environment = this.envRT.texture;
-    this.scene.environmentIntensity = 0.42;
-    pmrem.dispose();
+    this.scene.environmentIntensity = 0.58;
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
     const startPreset = CAMERA_PRESETS[0];
@@ -171,7 +178,7 @@ export class MontfauconSceneController {
     this.controls.enablePan = true;
     this.controls.panSpeed = 0.65;
     this.controls.rotateSpeed = 0.72;
-    this.controls.minDistance = 8.5;
+    this.controls.minDistance = 2.2;
     this.controls.maxDistance = 92.0;
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.minPolarAngle = 0.14;
@@ -199,17 +206,19 @@ export class MontfauconSceneController {
     this.sunLight = new THREE.DirectionalLight(initialAtmo.sunColor, initialAtmo.sunIntensity);
     this.sunLight.position.set(...initialAtmo.sunPosition);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    // High-resolution 4096² shadow map with tighter frustum (~1 cm/texel) for crisp chains, hooks & cross
+    this.sunLight.shadow.mapSize.width = 4096;
+    this.sunLight.shadow.mapSize.height = 4096;
     this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 145;
-    const shadowBound = 28;
+    this.sunLight.shadow.camera.far = 135;
+    const shadowBound = 22;
     this.sunLight.shadow.camera.left = -shadowBound;
     this.sunLight.shadow.camera.right = shadowBound;
     this.sunLight.shadow.camera.top = shadowBound;
     this.sunLight.shadow.camera.bottom = -shadowBound;
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.02;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.015;
+    this.sunLight.shadow.radius = 2.2;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(initialAtmo.rimColor, initialAtmo.rimIntensity);
@@ -231,6 +240,19 @@ export class MontfauconSceneController {
     );
     this.scene.add(this.surroundings.group);
 
+    // Inject world-space weathering, anti-tiling macro-noise & valley height-fog
+    this.applyRealismShaders();
+
+    // Post-processing (GTAO, restrained Bloom, subtle film vignette/grain) on hardware GPUs
+    if (!this.isSoftwareGl) {
+      try {
+        this.postFx = createPostProcessingRig(this.renderer, this.scene, this.camera, width, height);
+      } catch (err) {
+        console.warn('[Montfaucon] Post-processing unavailable — falling back to direct render.', err);
+        this.postFx = null;
+      }
+    }
+
     // Pre-warm shaders on hardware GPUs
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -247,6 +269,83 @@ export class MontfauconSceneController {
 
     // Upgrade procedural maps to CC0 scanned PBR sets once downloaded (keeps fallback on failure)
     void this.upgradeWithExternalTextures();
+  }
+
+  private applyRealismShaders(): void {
+    const fog = this.realismUniforms;
+    const stoneOpts = {
+      macroScale: 0.16,
+      macroStrength: 0.11,
+      groundDampness: 0.85,
+      rainStreaks: 0.72,
+      heightFog: fog,
+    };
+
+    applyRealismShaderPatch(this.materials.ashlarStone, stoneOpts);
+    applyRealismShaderPatch(this.monument.cutawayBlockMaterial, stoneOpts);
+    applyRealismShaderPatch(this.materials.podiumStone, stoneOpts);
+    applyRealismShaderPatch(this.materials.pillarStone, stoneOpts);
+    applyRealismShaderPatch(this.materials.corniceStone, stoneOpts);
+    applyRealismShaderPatch(this.materials.courtyardStone, {
+      macroScale: 0.18,
+      macroStrength: 0.12,
+      groundDampness: 0.55,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.crossStone, {
+      macroScale: 0.25,
+      macroStrength: 0.1,
+      groundDampness: 0.75,
+      rainStreaks: 0.5,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.agedOak, {
+      macroScale: 0.24,
+      macroStrength: 0.12,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.gateOak, {
+      macroScale: 0.24,
+      macroStrength: 0.12,
+      groundDampness: 0.45,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.wroughtIron, {
+      macroScale: 0.45,
+      macroStrength: 0.08,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.rockStone, {
+      macroScale: 0.18,
+      macroStrength: 0.14,
+      groundDampness: 0.65,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.parisWallStone, {
+      macroScale: 0.08,
+      macroStrength: 0.1,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.parisSlateRoof, {
+      macroScale: 0.1,
+      macroStrength: 0.09,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.terrain.groundMaterial, {
+      macroScale: 0.065,
+      macroStrength: 0.16,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.terrain.roadMaterial, {
+      macroScale: 0.11,
+      macroStrength: 0.14,
+      wetRuts: 0.78,
+      heightFog: fog,
+    });
+
+    // Apply valley height-fog seamlessly to remaining foliage, travelers & distant structures
+    applyHeightFogToObjectTree(this.terrain.group, fog);
+    applyHeightFogToObjectTree(this.surroundings.group, fog);
   }
 
   private async upgradeWithExternalTextures(): Promise<void> {
@@ -347,6 +446,7 @@ export class MontfauconSceneController {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.postFx?.setSize(width, height);
   };
 
   public setCameraPreset(presetId: CameraPresetId): void {
@@ -367,7 +467,14 @@ export class MontfauconSceneController {
   }
 
   public setAtmosphere(id: AtmosphereId): void {
+    if (this.atmosphereId === id) return;
     this.atmosphereId = id;
+    if (this.renderer && this.scene && !this.disposed) {
+      const nextEnv = buildSkyEnvironmentMap(this.renderer, ATMOSPHERE_PRESETS[id]);
+      this.envRT?.dispose();
+      this.envRT = nextEnv;
+      this.scene.environment = nextEnv.texture;
+    }
   }
 
   public setWindStrength(value: number): void {
@@ -444,7 +551,8 @@ export class MontfauconSceneController {
     this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, atmo.rimIntensity, alpha);
 
     this.fog.color.lerp(_fogColorTarget, alpha);
-    this.fog.density = THREE.MathUtils.lerp(this.fog.density, atmo.fogDensity, alpha);
+    // Keep upper hilltop air crisper while valley height-fog pools below the mound
+    this.fog.density = THREE.MathUtils.lerp(this.fog.density, atmo.fogDensity * 0.65, alpha);
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.copy(this.fog.color);
     }
@@ -452,6 +560,14 @@ export class MontfauconSceneController {
     this.renderer.toneMappingExposure = THREE.MathUtils.lerp(
       this.renderer.toneMappingExposure,
       atmo.exposure,
+      alpha,
+    );
+
+    const targetValleyFog =
+      atmo.id === 'fog' ? 0.048 : atmo.id === 'night' ? 0.032 : atmo.id === 'dusk' ? 0.028 : 0.022;
+    this.realismUniforms.uHeightFogDensity.value = THREE.MathUtils.lerp(
+      this.realismUniforms.uHeightFogDensity.value,
+      targetValleyFog,
       alpha,
     );
 
@@ -539,7 +655,14 @@ export class MontfauconSceneController {
     this.surroundings.update(this.elapsed, delta, this.windStrength);
 
     // 3. Render & project 3D architectural hotspots
-    this.renderer.render(this.scene, this.camera);
+    if (this.postFx) {
+      const bloomStrength =
+        currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0.11;
+      this.postFx.update(this.elapsed, bloomStrength);
+      this.postFx.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     this.projectHotspots();
 
     if (this.isSoftwareGl) {
@@ -574,6 +697,8 @@ export class MontfauconSceneController {
     this.materials?.dispose();
     disposeExternalPBRTextures(this.externalPbr);
     this.externalPbr = null;
+    this.postFx?.dispose();
+    this.postFx = null;
     this.envRT?.dispose();
   }
 }

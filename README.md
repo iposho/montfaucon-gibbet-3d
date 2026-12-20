@@ -25,10 +25,11 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 
 ### 3D Architectural & Environmental Reconstruction
 - **Physical 3D Stone Masonry:** Podium walls, overhanging weathered cornice slabs, voussoir arches, and all 16 pillars are built from instanced, hand-hewn beveled limestone ashlar blocks over dark recessed mortar cores.
-- **Procedural PBR + Scanned CC0 Materials:** Runtime-generated 1024×1024 albedo, Sobel normal, roughness, AO, and metalness maps augmented with a custom GLSL `onBeforeCompile` shader that applies non-repeating world-space mineral variation, rainwater runoff streaks, basal dampness/moss, and upward-facing stone lichen. On startup the scene asynchronously upgrades limestone, ground and road materials to 2K scanned Poly Haven CC0 PBR sets (with per-block UV rotation and automatic fallback to the procedural maps offline); see `public/textures/CREDITS.md`.
+- **Procedural PBR + Scanned CC0 Materials & World-Space Weathering:** Runtime-generated 1024×1024 albedo, Sobel normal, roughness, AO, and metalness maps upgraded asynchronously on startup to 2K scanned Poly Haven CC0 PBR sets (`limestone`, `ground`, `road`, `wood`, `iron`; see `public/textures/CREDITS.md`). A custom GLSL `onBeforeCompile` weathering pipeline (`realismShaders.ts`) adds world-space anti-tiling macro-noise, rising basal dampness & moss, vertical rain-runoff streaks, wet road-rut sheen, and valley height-fog pooling below the mound.
+- **Outdoor Sky-Driven IBL, 4096² Shadows & Post-Processing:** Dynamic sky-dome PMREM environment maps (`skyEnvironment.ts`) rebuilt per atmosphere preset, high-resolution `4096×4096` directional shadow maps (~1 cm/texel across the monument), and a hardware-accelerated `EffectComposer` pipeline (`postProcessing.ts`) with Ground-Truth Ambient Occlusion (`GTAOPass`), restrained `UnrealBloomPass`, subtle cinematic vignette & micro film grain, and `OutputPass` (`ACESFilmicToneMapping`), with automatic fallback on software WebGL.
 - **Interactive Cutaway Cross-Section:** Smoothly dissolves the western masonry wall to reveal the pointed Gothic barrel-vaulted underground charnel house, wrought-iron barred opening, and central floor trapdoor (`C` on Viollet-le-Duc's plan).
 - **Parisian Landscape & Landmarks:**
-  - Raised *Butte de Montfaucon* mound, winding dirt track from the Paris–Meaux road, stepped Gothic wayside cross, and medieval travelers.
+  - Raised *Butte de Montfaucon* mound, winding dirt track from the Paris–Meaux road, stepped Gothic wayside cross, sculpted medieval travelers & hooded monk, scattered limestone rubble, leaning roadside oak stakes, and an abandoned spoked cart wheel with broken planks.
   - Authentic Île-de-France tree silhouettes (English oaks, elms, Lombardy poplars, and windswept ridge hawthorns) with multi-order curved branches and crossed alpha-cutout botanical leaf-sprig canopies.
   - Distant fortified **Wall of Charles V**, suburban villages (*La Villette / Belleville*), **Hôpital Saint-Louis** pavilion and walled gardens, and a detailed Gothic **Notre-Dame de Paris** (twin flat-topped West Towers with corner buttresses and paired belfry lancets, Great West Rose Window, Gallery of Kings, triple portals, projecting transepts, exterior flying buttresses, rounded apse, and slender crossing *flèche*).
 
@@ -66,7 +67,7 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript 5, Tailwind CSS 4, Lucide Icons
-- **3D Graphics:** Three.js (`OrbitControls`, `RoomEnvironment` PMREM IBL, `InstancedMesh`, custom GLSL sky dome and PBR weathering shader hooks)
+- **3D Graphics:** Three.js (`OrbitControls`, sky-driven PMREM IBL, `EffectComposer` with `GTAOPass` / `UnrealBloomPass` / `OutputPass`, `InstancedMesh`, 4096² shadows, custom GLSL sky dome, valley height-fog, and PBR weathering shader hooks)
 - **Audio:** Native Web Audio API procedural synthesis
 - **Build Tooling:** Vite 8
 
@@ -87,11 +88,15 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 │   │   ├── montfauconData.ts     # Camera presets, lighting/atmosphere configs & hotspot coords
 │   │   └── i18n.ts               # Full RU / EN / FR translations & Wikipedia historical data
 │   └── scene/
-│       ├── MontfauconScene.ts    # Three.js controller, lighting, resize & GPU-safe loop
+│       ├── MontfauconScene.ts    # Three.js controller, 4096² lighting, resize & GPU-safe loop
 │       ├── monument.ts           # Instanced 3D ashlar stone podium, 16 pillars, beams, chains & figures
 │       ├── terrain.ts            # Butte de Montfaucon terrain, roads, boulders & Parisian trees
-│       ├── surroundings.ts       # Sky dome, Notre-Dame, Wall of Charles V, Hôpital Saint-Louis & ravens
-│       ├── textures.ts           # Procedural 1024×1024 PBR maps & world-space weathering GLSL
+│       ├── surroundings.ts       # Sky dome, Notre-Dame, Wall of Charles V, Hôpital Saint-Louis, travelers, micro-props & ravens
+│       ├── textures.ts           # Procedural 1024×1024 PBR maps & material library
+│       ├── pbrTextures.ts        # Async loader for 2K CC0 Poly Haven PBR texture sets
+│       ├── skyEnvironment.ts     # Dynamic outdoor sky-driven PMREM IBL generator
+│       ├── realismShaders.ts     # World-space weathering, anti-tiling macro-noise & valley height-fog
+│       ├── postProcessing.ts     # EffectComposer pipeline (GTAO, Bloom, film grade, OutputPass)
 │       └── ambientAudio.ts       # Procedural Web Audio wind, chains & raven soundscape
 └── vite.config.ts                # Vite configuration
 ```

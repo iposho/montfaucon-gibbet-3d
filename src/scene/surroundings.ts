@@ -151,67 +151,328 @@ function buildMedievalTraveler(
   });
   ownedMats.push(cloakMat);
 
-  // Lower cloak / tunic
-  const skirt = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.18, 0.34, 1.15, 8)),
-    cloakMat,
-  );
-  skirt.position.y = 0.58;
+  // Pleated lower cloak / tunic (organic vertical fabric folds)
+  const skirtGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.37, 1.24, 22, 6));
+  const sPos = skirtGeo.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    const x = sPos.getX(i);
+    const y = sPos.getY(i);
+    const z = sPos.getZ(i);
+    const ang = Math.atan2(z, x);
+    const heightFactor = 1.0 - (y + 0.62) / 1.24; // deeper folds near hem
+    const pleat =
+      (Math.sin(ang * 7.0 + y * 0.9) * 0.022 + Math.cos(ang * 11.0 - y * 0.6) * 0.011) *
+      (0.35 + heightFactor * 0.85);
+    const r = Math.hypot(x, z);
+    if (r > 0.01) {
+      const scale = (r + pleat) / r;
+      sPos.setX(i, x * scale);
+      sPos.setZ(i, z * scale);
+    }
+  }
+  skirtGeo.computeVertexNormals();
+  const skirt = new THREE.Mesh(skirtGeo, cloakMat);
+  skirt.position.y = 0.62;
   skirt.castShadow = true;
+  skirt.receiveShadow = true;
   person.add(skirt);
 
-  // Shoulder mantle / cape
-  const mantle = new THREE.Mesh(
-    trackGeo(new THREE.ConeGeometry(0.32, 0.52, 8)),
-    cloakMat,
-  );
+  // Draped shoulder mantle / cape with broader shoulders
+  const mantleGeo = trackGeo(new THREE.CylinderGeometry(0.145, 0.33, 0.44, 18, 4));
+  const mPos = mantleGeo.attributes.position;
+  for (let i = 0; i < mPos.count; i++) {
+    const x = mPos.getX(i);
+    const y = mPos.getY(i);
+    const z = mPos.getZ(i);
+    const ang = Math.atan2(z, x);
+    const fold = Math.sin(ang * 6.0) * 0.014;
+    mPos.setX(i, x * 1.12 + Math.cos(ang) * fold);
+    mPos.setZ(i, z * 0.92 + Math.sin(ang) * fold);
+    mPos.setY(i, y);
+  }
+  mantleGeo.computeVertexNormals();
+  const mantle = new THREE.Mesh(mantleGeo, cloakMat);
   mantle.position.y = 1.24;
   mantle.castShadow = true;
+  mantle.receiveShadow = true;
   person.add(mantle);
 
-  // Hooded head
-  const hood = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.15, 10, 8)), cloakMat);
-  hood.position.set(0, 1.54, 0.02);
-  hood.scale.set(0.95, 1.12, 1.05);
+  // Sleek sculpted medieval hood (tapered gently toward the back-top, no puffy torus rings)
+  const hoodGeo = trackGeo(new THREE.SphereGeometry(0.15, 18, 14));
+  const hPos = hoodGeo.attributes.position;
+  for (let i = 0; i < hPos.count; i++) {
+    let x = hPos.getX(i);
+    let y = hPos.getY(i);
+    let z = hPos.getZ(i);
+    // Slightly narrow the sides and pull the upper back into a subtle medieval hood point
+    x *= 0.92;
+    y *= 1.08;
+    if (z < 0) {
+      z *= 1.18;
+      if (y > 0) z -= y * 0.25;
+    } else {
+      // Gently flatten the front face plane so the portrait sits flush without clipping
+      z *= 0.84;
+    }
+    hPos.setXYZ(i, x, y, z);
+  }
+  hoodGeo.computeVertexNormals();
+  const hood = new THREE.Mesh(hoodGeo, cloakMat);
+  hood.position.set(0, 1.54, 0.01);
   hood.castShadow = true;
   person.add(hood);
 
+  // Subtle drooping hood tail (liripipe) down the back
+  const hoodTail = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.065, 0.22, 8)), cloakMat);
+  hoodTail.position.set(0, 1.48, -0.15);
+  hoodTail.rotation.x = -2.25;
+  hoodTail.castShadow = true;
+  person.add(hoodTail);
+
+  // Right forearm/sleeve emerging cleanly from beneath the shoulder mantle to hold the staff
+  const rightSleeve = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.044, 0.058, 0.28, 10)),
+    cloakMat,
+  );
+  rightSleeve.position.set(0.26, 1.06, 0.08);
+  rightSleeve.rotation.set(0.52, 0, -0.28);
+  rightSleeve.castShadow = true;
+  person.add(rightSleeve);
+
+  // Left sleeve tucked neatly beneath the mantle hem
+  const leftSleeve = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.044, 0.056, 0.24, 10)),
+    cloakMat,
+  );
+  leftSleeve.position.set(-0.23, 1.02, 0.04);
+  leftSleeve.rotation.set(0.16, 0, 0.14);
+  leftSleeve.castShadow = true;
+  person.add(leftSleeve);
+
+  // Hand gripping the walking staff
+  const handMat = new THREE.MeshStandardMaterial({
+    color: 0xb8967c,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  ownedMats.push(handMat);
+  const hand = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.038, 8, 6)), handMat);
+  hand.position.set(0.29, 1.01, 0.12);
+  person.add(hand);
+
   if (faceTexturePath) {
-    // Franciscan rope belt around the waist
+    // Franciscan rope cincture around the waist + hanging knotted cord
     const belt = new THREE.Mesh(
-      trackGeo(new THREE.TorusGeometry(0.21, 0.018, 6, 16)),
+      trackGeo(new THREE.TorusGeometry(0.215, 0.018, 6, 18)),
       materials.hempRope,
     );
     belt.rotation.x = Math.PI / 2;
     belt.position.y = 0.96;
     person.add(belt);
 
-    // Front-facing portrait inset inside the monk's cowl (Easter egg visible up close)
+    const cordHang = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.012, 0.014, 0.46, 6)),
+      materials.hempRope,
+    );
+    cordHang.position.set(-0.12, 0.74, 0.205);
+    cordHang.rotation.z = 0.08;
+    person.add(cordHang);
+
+    // Front-facing portrait recessed cleanly inside the 3D cowl rim (clear of hoodBack apex at z=0.128)
     const tex = new THREE.TextureLoader().load(faceTexturePath);
     tex.colorSpace = THREE.SRGBColorSpace;
     ownedTex?.push(tex);
     const faceMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.92,
+      roughness: 0.9,
       metalness: 0.0,
     });
     ownedMats.push(faceMat);
-    const faceDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.115, 20)), faceMat);
-    faceDisc.position.set(0, 1.54, 0.168);
+    const faceDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.122, 24)), faceMat);
+    faceDisc.position.set(0, 1.54, 0.141);
     person.add(faceDisc);
+  } else {
+    // Deep shadowed interior inside regular travelers' hoods
+    const shadowMat = new THREE.MeshStandardMaterial({
+      color: 0x16120e,
+      roughness: 1.0,
+      metalness: 0.0,
+    });
+    ownedMats.push(shadowMat);
+    const darkFace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.112, 16)), shadowMat);
+    darkFace.position.set(0, 1.54, 0.14);
+    person.add(darkFace);
   }
 
-  // Wooden walking staff
+  // Wooden walking staff held in the right hand
   const staff = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.022, 0.025, 1.68, 5)),
+    trackGeo(new THREE.CylinderGeometry(0.02, 0.025, 1.72, 6)),
     materials.agedOak,
   );
-  staff.position.set(0.28, 0.84, 0.08);
-  staff.rotation.z = -0.06;
+  staff.position.set(0.3, 0.85, 0.12);
+  staff.rotation.z = -0.05;
   staff.castShadow = true;
   person.add(staff);
 
   return person;
+}
+
+/**
+ * Builds lived-in micro-details around the base of Montfaucon & the Paris-Meaux road:
+ * - Scattered limestone rubble & chiseled stone chips along podium walls, stairs & cross
+ * - Leaning weathered wooden roadside stakes/posts
+ * - Abandoned spoked wooden cart wheel & broken rough-hewn planks on the slope
+ */
+function buildMicroDetails(
+  materials: MaterialLibrary,
+  trackGeo: <T extends THREE.BufferGeometry>(g: T) => T,
+): THREE.Group {
+  const details = new THREE.Group();
+  const rand = mulberry32(4921);
+
+  // 1. Instanced limestone rubble & stone chips along podium perimeter, stairs & cross
+  const rubbleCount = 96;
+  const rubbleGeo = trackGeo(new THREE.DodecahedronGeometry(0.16, 0));
+  const rubbleMesh = new THREE.InstancedMesh(rubbleGeo, materials.rockStone, rubbleCount);
+  rubbleMesh.castShadow = true;
+  rubbleMesh.receiveShadow = true;
+  const dummy = new THREE.Object3D();
+  const cTmp = new THREE.Color();
+
+  for (let i = 0; i < rubbleCount; i++) {
+    let rx = 0;
+    let rz = 0;
+    if (i < 58) {
+      // Around the podium base (approx 14x12m footprint)
+      const side = i % 4;
+      if (side === 0) {
+        rx = -7.6 + rand() * 15.2;
+        rz = 6.3 + rand() * 2.4;
+      } else if (side === 1) {
+        rx = -7.6 + rand() * 15.2;
+        rz = -6.3 - rand() * 2.4;
+      } else if (side === 2) {
+        rx = 7.4 + rand() * 2.3;
+        rz = -6.4 + rand() * 12.8;
+      } else {
+        rx = -7.4 - rand() * 2.3;
+        rz = -6.4 + rand() * 12.8;
+      }
+    } else if (i < 78) {
+      // Flanking the entrance staircase footings
+      const sgn = i % 2 === 0 ? 1 : -1;
+      rx = sgn * (2.2 + rand() * 2.0);
+      rz = 6.8 + rand() * 5.8;
+    } else {
+      // Near the wayside stone cross (-11.5, -9.5)
+      const a = rand() * Math.PI * 2;
+      const d = 1.4 + rand() * 2.6;
+      rx = -11.5 + Math.cos(a) * d;
+      rz = -9.5 + Math.sin(a) * d;
+    }
+
+    const ry = groundHeightAt(rx, rz);
+    const sx = 0.55 + rand() * 1.35;
+    const sy = 0.35 + rand() * 0.75;
+    const sz = 0.55 + rand() * 1.35;
+    dummy.position.set(rx, ry + sy * 0.04, rz);
+    dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+    dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix();
+    rubbleMesh.setMatrixAt(i, dummy.matrix);
+
+    const shade = 0.74 + rand() * 0.24;
+    cTmp.setRGB(shade, shade * 0.98, shade * 0.93);
+    rubbleMesh.setColorAt(i, cTmp);
+  }
+  rubbleMesh.instanceMatrix.needsUpdate = true;
+  if (rubbleMesh.instanceColor) rubbleMesh.instanceColor.needsUpdate = true;
+  details.add(rubbleMesh);
+
+  // 2. Weathered leaning wooden roadside stakes along the Paris-Meaux track
+  const stakeGeo = trackGeo(new THREE.CylinderGeometry(0.048, 0.068, 1.25, 6));
+  const stakeCoords: [number, number][] = [
+    [-16.2, -9.2],
+    [-14.5, -14.0],
+    [-9.4, -17.2],
+    [-3.2, -18.5],
+    [4.5, -18.2],
+    [11.4, -15.6],
+    [16.8, -10.4],
+    [18.2, -3.5],
+    [16.5, 4.8],
+    [11.2, 13.8],
+    [-12.5, 12.6],
+  ];
+  for (const [sx, sz] of stakeCoords) {
+    const stake = new THREE.Mesh(stakeGeo, materials.agedOak);
+    const hScale = 0.78 + rand() * 0.42;
+    stake.scale.set(1, hScale, 1);
+    stake.position.set(sx, groundHeightAt(sx, sz) + 0.46 * hScale, sz);
+    stake.rotation.set((rand() - 0.5) * 0.28, rand() * Math.PI, (rand() - 0.5) * 0.28);
+    stake.castShadow = true;
+    stake.receiveShadow = true;
+    details.add(stake);
+  }
+
+  // 3. Abandoned spoked medieval wooden cart wheel resting on the hillside slope
+  const wheel = new THREE.Group();
+  const rim = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.56, 0.052, 8, 20)),
+    materials.agedOak,
+  );
+  rim.castShadow = true;
+  rim.receiveShadow = true;
+  wheel.add(rim);
+
+  const ironTire = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.605, 0.018, 6, 20)),
+    materials.wroughtIron,
+  );
+  wheel.add(ironTire);
+
+  const hub = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.11, 0.12, 0.26, 10)),
+    materials.agedOak,
+  );
+  hub.rotation.x = Math.PI / 2;
+  hub.castShadow = true;
+  wheel.add(hub);
+
+  const spokeGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.024, 1.06, 6));
+  for (let s = 0; s < 4; s++) {
+    const spoke = new THREE.Mesh(spokeGeo, materials.agedOak);
+    spoke.rotation.z = (s * Math.PI) / 4;
+    spoke.castShadow = true;
+    wheel.add(spoke);
+  }
+  const wx = -12.6;
+  const wz = -6.4;
+  wheel.position.set(wx, groundHeightAt(wx, wz) + 0.26, wz);
+  wheel.rotation.set(1.18, 0.42, -0.3);
+  details.add(wheel);
+
+  // 4. Scattered broken weathered oak planks near the cart wheel & eastern slope
+  const plankSpecs: [number, number, number, number, number, number][] = [
+    [-11.8, -5.7, 1.45, 0.16, 0.05, 0.4],
+    [-12.2, -5.2, 1.05, 0.14, 0.045, 1.15],
+    [9.8, 8.6, 1.65, 0.18, 0.055, -0.55],
+    [10.4, 9.2, 1.15, 0.15, 0.05, 0.72],
+    [9.4, 9.5, 0.9, 0.14, 0.045, 1.9],
+  ];
+  for (const [px, pz, len, w, thick, rotY] of plankSpecs) {
+    const plank = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(len, thick, w)),
+      materials.agedOak,
+    );
+    plank.position.set(px, groundHeightAt(px, pz) + thick * 0.45, pz);
+    plank.rotation.set((rand() - 0.5) * 0.14, rotY, (rand() - 0.5) * 0.14);
+    plank.castShadow = true;
+    plank.receiveShadow = true;
+    details.add(plank);
+  }
+
+  return details;
 }
 
 /**
@@ -1051,19 +1312,23 @@ export function buildSurroundings(
   cross.rotation.y = 0.48;
   group.add(cross);
 
-  // 3. Subtle medieval travelers walking along the road past the cross toward Paris
-  // First figure beside the wayside cross is the Easter egg monk facing the cross camera
-  const travelerSpecs: [number, number, number, number, string?][] = [
-    [-9.8, -11.6, -2.26, 0x3b3025, '/assets/easter-egg-monk.jpg'],
+  // 3. Subtle medieval travelers walking along the road past the cross toward Paris,
+  // plus a 4th standalone Easter-egg monk up on the stone courtyard beside the entrance stairs
+  const travelerSpecs: [number, number, number, number, string?, number?][] = [
+    [-9.8, -11.6, -2.26, 0x3b3025],
     [-13.8, -12.5, 0.58, 0x453b2f],
     [-6.4, -10.6, 0.35, 0x35312c],
+    [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
   ];
-  for (const [tx, tz, rotY, color, faceTex] of travelerSpecs) {
+  for (const [tx, tz, rotY, color, faceTex, fixedY] of travelerSpecs) {
     const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats, faceTex);
-    traveler.position.set(tx, groundHeightAt(tx, tz), tz);
+    traveler.position.set(tx, fixedY ?? groundHeightAt(tx, tz), tz);
     traveler.rotation.y = rotY;
     group.add(traveler);
   }
+
+  // 3b. Lived-in micro-details: limestone rubble, roadside stakes, cart wheel & broken planks
+  group.add(buildMicroDetails(materials, trackGeo));
 
   // 4. Medieval Paris Panorama on the valley horizon
   const paris = buildMedievalParisPanorama(materials, trackGeo, ownedMats);
