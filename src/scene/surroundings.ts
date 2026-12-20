@@ -278,18 +278,48 @@ function buildMedievalTraveler(
     cordHang.rotation.z = 0.08;
     person.add(cordHang);
 
-    // Front-facing portrait recessed cleanly inside the 3D cowl rim (clear of hoodBack apex at z=0.128)
+    // Front-facing portrait fitted cleanly inside the 3D cowl with curved oval geometry
+    // and a soft radial alphaMap so the portrait edges blend seamlessly into the dark hood
     const tex = new THREE.TextureLoader().load(faceTexturePath);
     tex.colorSpace = THREE.SRGBColorSpace;
     ownedTex?.push(tex);
+
+    const alphaCanvas = document.createElement('canvas');
+    alphaCanvas.width = 128;
+    alphaCanvas.height = 128;
+    const actx = alphaCanvas.getContext('2d')!;
+    const agrad = actx.createRadialGradient(64, 64, 34, 64, 64, 62);
+    agrad.addColorStop(0, '#ffffff');
+    agrad.addColorStop(0.72, '#ffffff');
+    agrad.addColorStop(1, '#000000');
+    actx.fillStyle = agrad;
+    actx.fillRect(0, 0, 128, 128);
+    const faceAlpha = new THREE.CanvasTexture(alphaCanvas);
+    ownedTex?.push(faceAlpha);
+
     const faceMat = new THREE.MeshStandardMaterial({
       map: tex,
-      roughness: 0.9,
+      alphaMap: faceAlpha,
+      transparent: true,
+      roughness: 0.92,
       metalness: 0.0,
+      depthWrite: false,
     });
     ownedMats.push(faceMat);
-    const faceDisc = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.122, 24)), faceMat);
-    faceDisc.position.set(0, 1.54, 0.141);
+
+    // Subtle curved oval cap sitting flush inside the front of the hood
+    const faceCapGeo = trackGeo(new THREE.CircleGeometry(0.118, 28));
+    const fPos = faceCapGeo.attributes.position;
+    for (let i = 0; i < fPos.count; i++) {
+      const fx = fPos.getX(i);
+      const fy = fPos.getY(i);
+      const r2 = (fx * fx + fy * fy) / (0.118 * 0.118);
+      // Gentle convex facial curvature + subtle oval narrowing
+      fPos.setXYZ(i, fx * 0.88, fy * 1.04, (1.0 - Math.min(1, r2)) * 0.022);
+    }
+    faceCapGeo.computeVertexNormals();
+    const faceDisc = new THREE.Mesh(faceCapGeo, faceMat);
+    faceDisc.position.set(0, 1.54, 0.128);
     person.add(faceDisc);
   } else {
     // Deep shadowed interior inside regular travelers' hoods
@@ -1313,18 +1343,17 @@ export function buildSurroundings(
   group.add(cross);
 
   // 3. Subtle medieval travelers walking along the road past the cross toward Paris,
-  // plus a 4th standalone Easter-egg monk standing right beside the front arched entrance portal (+Z)
+  // plus a 4th standalone Easter-egg monk up on the stone courtyard beside the entrance stairs
   const travelerSpecs: [number, number, number, number, string?, number?][] = [
     [-9.8, -11.6, -2.26, 0x3b3025],
     [-13.8, -12.5, 0.58, 0x453b2f],
     [-6.4, -10.6, 0.35, 0x35312c],
-    [2.75, 10.75, 0.22, 0x3b3025, '/assets/easter-egg-monk.jpg'],
+    [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
   ];
   for (const [tx, tz, rotY, color, faceTex, fixedY] of travelerSpecs) {
     const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats, faceTex);
     traveler.position.set(tx, fixedY ?? groundHeightAt(tx, tz), tz);
     traveler.rotation.y = rotY;
-    if (faceTex) traveler.scale.setScalar(1.12);
     group.add(traveler);
   }
 
