@@ -280,7 +280,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
 
         {/* Main Consolidated Compact 2-Row Dock */}
         <div
-          className={`pointer-events-auto w-fit max-w-[calc(100vw-1rem)] sm:max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
+          className={`pointer-events-auto w-full sm:w-fit max-w-[calc(100vw-1rem)] sm:max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
             dockCollapsed
               ? 'max-h-0 translate-y-6 opacity-0 pointer-events-none border-transparent'
               : 'max-h-[260px] translate-y-0 opacity-100'
@@ -288,10 +288,10 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
           style={{ backgroundColor: 'rgba(14, 15, 18, 0.86)' }}
         >
           <div className="flex flex-col divide-y divide-white/[0.08]">
-            {/* Row 1: Camera Panorama Presets (horizontally swipeable on narrow screens) */}
-            <div className="flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto px-2 py-1.5 sm:px-2.5 sm:py-2">
+            {/* Row 1: Camera Panorama Presets (horizontally scrollable chips on narrow screens) */}
+            <div className="no-scrollbar flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto overscroll-x-contain px-2 py-1.5 sm:px-2.5 sm:py-2">
               <Compass className="w-3.5 h-3.5 text-[#9a9387] shrink-0 hidden sm:block" />
-              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5 shrink-0">
                 {CAMERA_PRESETS.map((preset) => {
                   const isActive = activeCamera === preset.id;
                   const camText = t.cameras[preset.id];
@@ -314,10 +314,10 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Atmosphere + Scene Toggles + Wind + Audio */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 px-2.5 py-2">
+            {/* Row 2: Atmosphere + Scene Toggles + Wind + Audio (single-row horizontal scroll on mobile) */}
+            <div className="no-scrollbar flex flex-nowrap sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 overflow-x-auto overscroll-x-contain px-2 py-1.5 sm:px-2.5 sm:py-2">
               {/* Atmosphere Switcher (compact icons with tooltips) */}
-              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5">
+              <div className="flex items-center gap-0.5 rounded-lg bg-white/[0.04] p-0.5 shrink-0">
                 {ATMOSPHERE_IDS.map((id) => {
                   const isActive = atmosphere === id;
                   const atmoText = t.atmospheres[id];
@@ -340,10 +340,10 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                 })}
               </div>
 
-              <div className="hidden h-5 w-px bg-white/10 sm:block shrink-0" />
+              <div className="h-5 w-px bg-white/10 shrink-0" />
 
               {/* Scene Element Toggles */}
-              <div className="flex flex-wrap items-center justify-center gap-1">
+              <div className="flex flex-nowrap items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={onToggleCutaway}

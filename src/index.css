@@ -55,3 +55,12 @@ input[type='range'].studio-slider::-webkit-slider-thumb {
 input[type='range'].studio-slider::-webkit-slider-thumb:hover {
   transform: scale(1.15);
 }
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
