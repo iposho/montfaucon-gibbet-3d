@@ -1250,15 +1250,15 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       beam.receiveShadow = true;
       beamsGroup.add(beam);
 
-      // Sturdy angled oak knee braces framed into the stone pillar sides
-      const braceLen = 0.84;
+      // Sturdy angled oak knee braces framed from the stone pillar sides up into the crossbeam
+      const braceLen = 0.72;
       for (const endSign of [-1, 1]) {
         const brace = new THREE.Mesh(
           trackGeo(
             createMetricBox(
-              alongX ? braceLen : 0.22,
-              0.22,
-              alongX ? 0.22 : braceLen,
+              alongX ? braceLen : 0.2,
+              0.2,
+              alongX ? 0.2 : braceLen,
               OAK_TILE_U,
               OAK_TILE_V,
               endSign * 0.3,
@@ -1267,24 +1267,24 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
           ),
           materials.agedOak,
         );
-        const offsetFromCenter = endSign * (clearSpan / 2 - 0.24);
+        const offsetFromCenter = endSign * (clearSpan / 2 - 0.2);
         brace.position.set(
           midX + (alongX ? offsetFromCenter : 0),
-          by - 0.4,
+          by - 0.34,
           midZ + (alongX ? 0 : offsetFromCenter),
         );
         if (alongX) {
-          brace.rotation.z = endSign * (Math.PI / 4);
+          brace.rotation.z = -endSign * (Math.PI / 4);
         } else {
-          brace.rotation.x = -endSign * (Math.PI / 4);
+          brace.rotation.x = endSign * (Math.PI / 4);
         }
         brace.castShadow = true;
         beamsGroup.add(brace);
       }
 
-      const rigCount = rand() > 0.28 ? (rand() > 0.52 ? 2 : 1) : 0;
+      const rigCount = rand() > 0.32 ? (rand() > 0.72 ? 2 : 1) : 0;
       for (let r = 0; r < rigCount; r++) {
-        const frac = rigCount === 1 ? (rand() - 0.5) * 0.26 : r === 0 ? -0.24 : 0.24;
+        const frac = rigCount === 1 ? (rand() - 0.5) * 0.22 : r === 0 ? -0.29 : 0.29;
         const rx = midX + (alongX ? frac * clearSpan : 0);
         const rz = midZ + (alongX ? 0 : frac * clearSpan);
         const isChain = (bayIndex + t + r) % 2 === 0;
