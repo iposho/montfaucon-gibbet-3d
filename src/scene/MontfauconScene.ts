@@ -429,6 +429,7 @@ export class MontfauconSceneController {
     applyRealismShaderPatch(this.materials.wroughtIron, {
       macroScale: 0.45,
       macroStrength: 0.08,
+      layeredRust: 0.85,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.rockStone, {
@@ -701,6 +702,14 @@ export class MontfauconSceneController {
     this.realismUniforms.uHeightFogDensity.value = THREE.MathUtils.lerp(
       this.realismUniforms.uHeightFogDensity.value,
       targetValleyFog,
+      alpha,
+    );
+    this.realismUniforms.uSunDir.value.copy(this.sunLight.position).normalize();
+    const targetWetness =
+      atmo.id === 'fog' ? 0.88 : atmo.id === 'overcast' ? 0.65 : atmo.id === 'dusk' ? 0.32 : 0.25;
+    this.realismUniforms.uWetness.value = THREE.MathUtils.lerp(
+      this.realismUniforms.uWetness.value,
+      targetWetness,
       alpha,
     );
 

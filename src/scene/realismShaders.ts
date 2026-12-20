@@ -4,6 +4,8 @@ export interface SharedRealismUniforms {
   uHeightFogDensity: { value: number };
   uHeightFogBase: { value: number };
   uHeightFogFalloff: { value: number };
+  uSunDir: { value: THREE.Vector3 };
+  uWetness: { value: number };
 }
 
 export function createSharedRealismUniforms(): SharedRealismUniforms {
@@ -11,6 +13,8 @@ export function createSharedRealismUniforms(): SharedRealismUniforms {
     uHeightFogDensity: { value: 0.022 },
     uHeightFogBase: { value: -0.5 },
     uHeightFogFalloff: { value: 0.16 },
+    uSunDir: { value: new THREE.Vector3(0.55, 0.72, -0.42).normalize() },
+    uWetness: { value: 0.65 },
   };
 }
 
@@ -63,9 +67,11 @@ export interface WeatheringOptions {
   weatheredWood?: number;
   /** Subtle distance-culled Parallax Occlusion Mapping using the AO map R channel as height proxy. */
   parallaxDepth?: number;
+  /** Layered wrought-iron rust/scale weathering (matte oxide vs metallic edge highlights). */
+  layeredRust?: number;
   /** Wet rut sheen for dirt road. */
   wetRuts?: number;
-  /** Shared valley height-fog uniforms. */
+  /** Shared valley height-fog & atmosphere uniforms. */
   heightFog?: SharedRealismUniforms;
 }
 
@@ -89,6 +95,7 @@ export function applyRealismShaderPatch(
   const architecturalGrime = opts.architecturalGrime ?? 0.0;
   const weatheredWood = opts.weatheredWood ?? 0.0;
   const parallaxDepth = opts.parallaxDepth ?? 0.0;
+  const layeredRust = opts.layeredRust ?? 0.0;
   const wetRuts = opts.wetRuts ?? 0.0;
   const heightFog = opts.heightFog;
 
@@ -106,25 +113,30 @@ export function applyRealismShaderPatch(
     shader.uniforms.uMfArchGrime = { value: architecturalGrime };
     shader.uniforms.uMfWeatheredWood = { value: weatheredWood };
     shader.uniforms.uMfParallaxDepth = { value: parallaxDepth };
+    shader.uniforms.uMfLayeredRust = { value: layeredRust };
     shader.uniforms.uMfWetRuts = { value: wetRuts };
 
     if (heightFog) {
       shader.uniforms.uHeightFogDensity = heightFog.uHeightFogDensity;
       shader.uniforms.uHeightFogBase = heightFog.uHeightFogBase;
       shader.uniforms.uHeightFogFalloff = heightFog.uHeightFogFalloff;
+      shader.uniforms.uMfSunDir = heightFog.uSunDir;
+      shader.uniforms.uMfWetness = heightFog.uWetness;
     }
 
-    // Vertex: export world position & world normal
+    // Vertex: export world position, world normal & local position (for edge-wear arris abrasion)
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>
         varying vec3 vMfWorldPos;
-        varying vec3 vMfWorldNormal;`,
+        varying vec3 vMfWorldNormal;
+        varying vec3 vMfLocalPos;`,
       )
       .replace(
         '#include <worldpos_vertex>',
         `#include <worldpos_vertex>
+        vMfLocalPos = transformed;
         vec4 mfWp = vec4( transformed, 1.0 );
         #ifdef USE_INSTANCING
           mfWp = instanceMatrix * mfWp;
@@ -144,6 +156,7 @@ export function applyRealismShaderPatch(
       `#include <common>
       varying vec3 vMfWorldPos;
       varying vec3 vMfWorldNormal;
+      varying vec3 vMfLocalPos;
       uniform float uMfMacroScale;
       uniform float uMfMacroStrength;
       uniform float uMfGroundDamp;
@@ -153,12 +166,15 @@ export function applyRealismShaderPatch(
       uniform float uMfArchGrime;
       uniform float uMfWeatheredWood;
       uniform float uMfParallaxDepth;
+      uniform float uMfLayeredRust;
       uniform float uMfWetRuts;
       ${
         heightFog
           ? `uniform float uHeightFogDensity;
              uniform float uHeightFogBase;
-             uniform float uHeightFogFalloff;`
+             uniform float uHeightFogFalloff;
+             uniform vec3 uMfSunDir;
+             uniform float uMfWetness;`
           : ''
       }
       ${WORLD_NOISE_GLSL}`,
@@ -229,6 +245,15 @@ export function applyRealismShaderPatch(
         float topWeather = smoothstep(0.35, 0.9, vMfWorldNormal.y) * uMfEdgeWear;
         diffuseColor.rgb *= (1.0 + pore * 0.09 * uMfEdgeWear + topWeather * 0.08);
 
+        // Local-space arris abrasion (pale worn edges on instanced unit 1x1x1 blocks, zero extra geometry)
+        vec3 mfAbsL = abs(vMfLocalPos);
+        float mfEdge = smoothstep(0.41, 0.495, max(min(mfAbsL.x, mfAbsL.y), max(min(mfAbsL.y, mfAbsL.z), min(mfAbsL.x, mfAbsL.z))));
+        diffuseColor.rgb *= (1.0 + mfEdge * 0.09 * uMfEdgeWear);
+
+        // Richer Lutetian limestone ochre vs cool grey variation
+        float mfOchre = smoothstep(0.45, 0.8, mfNoise3(vMfWorldPos * 0.42 + vec3(2.1, 0.5, 7.3)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.0, 0.9), mfOchre * 0.32 * uMfEdgeWear);
+
         // Ochre-grey European limestone lichen (Caloplaca) on sun/rain-exposed top faces & cornice
         float lichenPatch = smoothstep(0.62, 0.84, mfNoise3(vMfWorldPos * 2.4 + vec3(4.2, 0.0, 1.7)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.62, 0.44), lichenPatch * topWeather * 0.38);
@@ -237,6 +262,18 @@ export function applyRealismShaderPatch(
         float capZone = smoothstep(13.3, 14.25, vMfWorldPos.y) * (1.0 - smoothstep(0.3, 0.75, abs(vMfWorldNormal.y)));
         float capStreak = smoothstep(0.55, 0.85, mfNoise3(vec3(vMfWorldPos.x * 3.2, vMfWorldPos.y * 0.45, vMfWorldPos.z * 3.2)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.77, 0.72), capZone * capStreak * 0.28 * uMfEdgeWear);
+      }
+
+      ${
+        heightFog
+          ? `// Aspect-dependent weathering: sunlit/south side drier & warmer, north/shaded side darker & damper
+            float mfSunAspect = dot(vMfWorldNormal, normalize(uMfSunDir));
+            float mfNorthMask = smoothstep(0.25, -0.55, mfSunAspect);
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.87, 0.80), mfNorthMask * 0.32 * uMfGroundDamp);
+            // Global rain-wetness darkening (stronger in Overcast / Fog)
+            float mfRainDark = uMfWetness * smoothstep(0.15, 0.85, mfNoise3(vMfWorldPos * 0.28));
+            diffuseColor.rgb *= (1.0 - mfRainDark * 0.14 * uMfGroundDamp);`
+          : ''
       }
 
       if (uMfArchGrime > 0.001) {
@@ -249,6 +286,16 @@ export function applyRealismShaderPatch(
         float grime = clamp(underCornice * 0.55 + pillarFoot * 0.48, 0.0, 0.65) * grimeNoise * uMfArchGrime;
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.58, 0.50), grime);
 
+        // Characteristic black soot plumes rising above the two entrance portal torch sconces (+Z)
+        if (vMfWorldPos.z > 8.6 && vMfWorldPos.y > 2.1 && vMfWorldPos.y < 4.1) {
+          float dLeft = abs(vMfWorldPos.x + 1.85);
+          float dRight = abs(vMfWorldPos.x - 1.85);
+          float sootDist = min(dLeft, dRight);
+          float sootH = smoothstep(2.15, 2.55, vMfWorldPos.y) * smoothstep(4.05, 2.8, vMfWorldPos.y);
+          float sootPlume = smoothstep(0.55, 0.04, sootDist) * sootH * verticalFace * uMfArchGrime;
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.34, sootPlume * 0.78);
+        }
+
         // Worn bright center traffic path & mossy dark corners on the entrance staircase (+Z)
         if (vMfWorldPos.z > 5.2 && vMfWorldPos.z < 12.2 && abs(vMfWorldPos.x) < 1.75 && vMfWorldPos.y < 4.75) {
           float treadFace = smoothstep(0.55, 0.9, vMfWorldNormal.y);
@@ -257,6 +304,12 @@ export function applyRealismShaderPatch(
           diffuseColor.rgb *= (1.0 + centerWear * 0.14 * uMfArchGrime);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.58, 0.62, 0.52), cornerDirt * 0.45 * uMfArchGrime);
         }
+      }
+
+      if (uMfLayeredRust > 0.001) {
+        // Layered wrought-iron rust patina: warm matte oxide in pits vs dark forged iron
+        float rustN = smoothstep(0.38, 0.78, mfNoise3(vMfWorldPos * 3.8 + vec3(1.4, 2.7, 0.3)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.17, 0.09), rustN * 0.55 * uMfLayeredRust);
       }
 
       if (uMfWeatheredWood > 0.001) {
@@ -282,7 +335,17 @@ export function applyRealismShaderPatch(
       #endif
       if (uMfGroundDamp > 0.001) {
         float dampR = (1.0 - smoothstep(-0.2, 1.8, vMfWorldPos.y)) * uMfGroundDamp;
-        roughnessFactor = clamp(roughnessFactor - dampR * 0.18, 0.22, 1.0);
+        roughnessFactor = clamp(roughnessFactor - dampR * 0.22, 0.18, 1.0);
+        ${
+          heightFog
+            ? `float mfWetR = uMfWetness * smoothstep(0.15, 0.85, mfNoise3(vMfWorldPos * 0.28));
+              roughnessFactor = clamp(roughnessFactor - mfWetR * 0.26 * uMfGroundDamp, 0.18, 1.0);`
+            : ''
+        }
+      }
+      if (uMfLayeredRust > 0.001) {
+        float rustR = smoothstep(0.38, 0.78, mfNoise3(vMfWorldPos * 3.8 + vec3(1.4, 2.7, 0.3)));
+        roughnessFactor = clamp(roughnessFactor + rustR * 0.34 * uMfLayeredRust, 0.28, 1.0);
       }
       if (uMfWetRuts > 0.001) {
         float puddle = smoothstep(0.56, 0.82, mfNoise3(vMfWorldPos * 0.32));
@@ -328,7 +391,7 @@ export function applyRealismShaderPatch(
   };
 
   material.customProgramCacheKey = () =>
-    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${parallaxDepth}-${wetRuts}-${heightFog ? 1 : 0}`;
+    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${parallaxDepth}-${layeredRust}-${wetRuts}-${heightFog ? 1 : 0}`;
   material.userData.mfHeightFogPatched = true;
   material.needsUpdate = true;
 }
