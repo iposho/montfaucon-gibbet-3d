@@ -79,6 +79,37 @@ function createMetricBox(
 }
 
 /**
+ * Creates a subtly weathered, gravity-sagged oak crossbeam geometry with hand-hewn variation
+ * so long medieval gallows beams feel aged rather than ruler-straight.
+ */
+function createWeatheredBeamGeo(
+  w: number,
+  h: number,
+  d: number,
+  alongX: boolean,
+): THREE.BoxGeometry {
+  const segX = alongX ? 8 : 1;
+  const segZ = alongX ? 1 : 8;
+  const geo = new THREE.BoxGeometry(w, h, d, segX, 1, segZ);
+  const pos = geo.attributes.position;
+  const halfSpan = (alongX ? w : d) * 0.5;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    let y = pos.getY(i);
+    const z = pos.getZ(i);
+    const along = alongX ? x : z;
+    const t = Math.min(1, Math.abs(along) / Math.max(0.01, halfSpan));
+    const sag = (1 - t * t) * 0.032;
+    const hewn = Math.sin(along * 4.3 + y * 9.0) * 0.005;
+    y -= sag + hewn;
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('uv1', geo.attributes.uv);
+  return geo;
+}
+
+/**
  * Creates an organically chamfered, hand-hewn medieval limestone ashlar block geometry (unit 1×1×1).
  * Subdivided edges are slightly tapered inward & micro-chiseled so every single block catches
  * realistic grazing overcast light and gives the pillars and podium a genuine photographic silhouette.
@@ -1230,19 +1261,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     for (let t = 0; t < tierHeights.length; t++) {
       const by = H_PODIUM + tierHeights[t];
 
-      // Heavy medieval rough-hewn oak crossbeam
+      // Heavy medieval rough-hewn oak crossbeam with subtle gravity sag
+      const beamW = alongX ? spanLen : 0.38;
+      const beamH = 0.38;
+      const beamD = alongX ? 0.38 : spanLen;
       const beam = new THREE.Mesh(
-        trackGeo(
-          createMetricBox(
-            alongX ? spanLen : 0.38,
-            0.38,
-            alongX ? 0.38 : spanLen,
-            OAK_TILE_U,
-            OAK_TILE_V,
-            (bayIndex + t) * 0.21,
-            t * 0.33,
-          ),
-        ),
+        trackGeo(createWeatheredBeamGeo(beamW, beamH, beamD, alongX)),
         materials.agedOak,
       );
       beam.position.set(midX, by, midZ);
@@ -1250,11 +1274,31 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       beam.receiveShadow = true;
       beamsGroup.add(beam);
 
+      // Forged wrought-iron mortise collars where each oak beam meets the stone pillars
+      const collarW = alongX ? 0.09 : beamD + 0.045;
+      const collarH = beamH + 0.045;
+      const collarD = alongX ? beamD + 0.045 : 0.09;
+      const collarGeo = trackGeo(new THREE.BoxGeometry(collarW, collarH, collarD));
+      for (const endSign of [-1, 1]) {
+        const collar = new THREE.Mesh(collarGeo, materials.wroughtIron);
+        const cOff = endSign * (clearSpan / 2 - 0.06);
+        collar.position.set(
+          midX + (alongX ? cOff : 0),
+          by,
+          midZ + (alongX ? 0 : cOff),
+        );
+        collar.castShadow = true;
+        beamsGroup.add(collar);
+      }
+
       // Historically accurate per Viollet-le-Duc: horizontal oak crossbeams mortised
-      // directly into the stone pillars (no diagonal braces), max 1 chain/figure per bay.
+      // directly into the stone pillars, with 1 centered chain/rope suspended from an iron band.
       const rigCount = rand() > 0.34 ? 1 : 0;
       for (let r = 0; r < rigCount; r++) {
-        const frac = (rand() - 0.5) * 0.16;
+        const frac = 0;
+        const centerBand = new THREE.Mesh(collarGeo, materials.wroughtIron);
+        centerBand.position.set(midX, by - 0.03, midZ);
+        beamsGroup.add(centerBand);
         const rx = midX + (alongX ? frac * clearSpan : 0);
         const rz = midZ + (alongX ? 0 : frac * clearSpan);
         const isChain = (bayIndex + t + r) % 2 === 0;

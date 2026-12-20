@@ -53,6 +53,10 @@ export interface WeatheringOptions {
   groundDampness?: number;
   /** Subtle vertical rain streaks on stone walls. */
   rainStreaks?: number;
+  /** High-frequency limestone micro-grain normal perturbation up close. */
+  detailGrain?: number;
+  /** Subtle worn-edge brightening & cavity contrast on dressed masonry. */
+  edgeWear?: number;
   /** Wet rut sheen for dirt road. */
   wetRuts?: number;
   /** Shared valley height-fog uniforms. */
@@ -74,6 +78,8 @@ export function applyRealismShaderPatch(
   const macroStrength = opts.macroStrength ?? 0.11;
   const groundDampness = opts.groundDampness ?? 0.0;
   const rainStreaks = opts.rainStreaks ?? 0.0;
+  const detailGrain = opts.detailGrain ?? 0.0;
+  const edgeWear = opts.edgeWear ?? 0.0;
   const wetRuts = opts.wetRuts ?? 0.0;
   const heightFog = opts.heightFog;
 
@@ -86,6 +92,8 @@ export function applyRealismShaderPatch(
     shader.uniforms.uMfMacroStrength = { value: macroStrength };
     shader.uniforms.uMfGroundDamp = { value: groundDampness };
     shader.uniforms.uMfRainStreaks = { value: rainStreaks };
+    shader.uniforms.uMfDetailGrain = { value: detailGrain };
+    shader.uniforms.uMfEdgeWear = { value: edgeWear };
     shader.uniforms.uMfWetRuts = { value: wetRuts };
 
     if (heightFog) {
@@ -128,6 +136,8 @@ export function applyRealismShaderPatch(
       uniform float uMfMacroStrength;
       uniform float uMfGroundDamp;
       uniform float uMfRainStreaks;
+      uniform float uMfDetailGrain;
+      uniform float uMfEdgeWear;
       uniform float uMfWetRuts;
       ${
         heightFog
@@ -161,6 +171,21 @@ export function applyRealismShaderPatch(
         float streak = mfNoise3(vec3(vMfWorldPos.x * 1.45, vMfWorldPos.y * 0.18, vMfWorldPos.z * 1.45));
         float streakMask = smoothstep(0.54, 0.85, streak) * verticalFace * uMfRainStreaks;
         diffuseColor.rgb *= (1.0 - streakMask * 0.24);
+
+        // Rust & damp timber runoff streaks directly beneath the 3 beam tiers (y ~ 7.6, 10.7, 13.8)
+        float tier1 = smoothstep(7.6, 7.2, vMfWorldPos.y) * smoothstep(5.6, 7.3, vMfWorldPos.y);
+        float tier2 = smoothstep(10.7, 10.3, vMfWorldPos.y) * smoothstep(8.8, 10.4, vMfWorldPos.y);
+        float tier3 = smoothstep(13.8, 13.4, vMfWorldPos.y) * smoothstep(11.9, 13.5, vMfWorldPos.y);
+        float tierMask = clamp(tier1 + tier2 + tier3, 0.0, 1.0) * verticalFace * uMfRainStreaks;
+        float rustNoise = smoothstep(0.42, 0.82, mfNoise3(vec3(vMfWorldPos.x * 2.6, vMfWorldPos.y * 0.35, vMfWorldPos.z * 2.6)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.64, 0.52), tierMask * rustNoise * 0.45);
+      }
+
+      if (uMfEdgeWear > 0.001) {
+        // Subtle weathered pale limestone edge highlight & porous micro-pitting contrast
+        float pore = mfNoise3(vMfWorldPos * 14.0) - 0.5;
+        float topWeather = smoothstep(0.35, 0.9, vMfWorldNormal.y) * uMfEdgeWear;
+        diffuseColor.rgb *= (1.0 + pore * 0.09 * uMfEdgeWear + topWeather * 0.08);
       }`,
     );
 
@@ -179,6 +204,21 @@ export function applyRealismShaderPatch(
         roughnessFactor = clamp(roughnessFactor - puddle * uMfWetRuts * 0.42, 0.16, 1.0);
       }`,
     );
+
+    // Fragment: high-frequency limestone micro-grain normal perturbation up close
+    if (detailGrain > 0.001) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        {
+          float g0 = mfNoise3(vMfWorldPos * 22.0);
+          float gx = mfNoise3(vMfWorldPos * 22.0 + vec3(0.08, 0.0, 0.0)) - g0;
+          float gy = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.08, 0.0)) - g0;
+          float gz = mfNoise3(vMfWorldPos * 22.0 + vec3(0.0, 0.0, 0.08)) - g0;
+          normal = normalize(normal + vec3(gx, gy, gz) * uMfDetailGrain);
+        }`,
+      );
+    }
 
     // Fragment: valley height-fog pooling below the Butte de Montfaucon
     if (heightFog) {
@@ -199,7 +239,7 @@ export function applyRealismShaderPatch(
   };
 
   material.customProgramCacheKey = () =>
-    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${wetRuts}-${heightFog ? 1 : 0}`;
+    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${wetRuts}-${heightFog ? 1 : 0}`;
   material.userData.mfHeightFogPatched = true;
   material.needsUpdate = true;
 }

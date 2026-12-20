@@ -367,6 +367,8 @@ export class MontfauconSceneController {
       macroStrength: 0.11,
       groundDampness: 0.85,
       rainStreaks: 0.72,
+      detailGrain: 0.22,
+      edgeWear: 0.65,
       heightFog: fog,
     };
 
