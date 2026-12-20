@@ -829,6 +829,23 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   innerDoor.position.set(3.32, 1.24, -0.4);
   vaultGroup.add(innerDoor);
 
+  // Forged iron ring handle & bolt on the interior ossuary door
+  const innerBolt = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 6)),
+    materials.wroughtIron,
+  );
+  innerBolt.rotation.x = Math.PI / 2;
+  innerBolt.position.set(3.21, 1.22, -0.18);
+  vaultGroup.add(innerBolt);
+
+  const innerRing = new THREE.Mesh(
+    trackGeo(new THREE.TorusGeometry(0.075, 0.016, 6, 12)),
+    materials.wroughtIron,
+  );
+  innerRing.rotation.y = Math.PI / 2;
+  innerRing.position.set(3.2, 1.05, -0.12);
+  vaultGroup.add(innerRing);
+
   const vaultFillLight = new THREE.PointLight(0xd9b382, 1.4, 13, 1.8);
   vaultFillLight.position.set(-0.5, 2.6, -0.4);
   vaultGroup.add(vaultFillLight);
@@ -965,6 +982,49 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   hatchRing.rotation.x = Math.PI / 2;
   hatchRing.position.set(0, H_PODIUM + 0.18, -0.4);
   podiumGroup.add(hatchRing);
+
+  // Coiled rusty iron chain & coiled hemp rope resting on the flagstones beside hatch C
+  const coilChainGeo = trackGeo(new THREE.TorusGeometry(0.26, 0.032, 6, 16));
+  for (let c = 0; c < 3; c++) {
+    const loop = new THREE.Mesh(coilChainGeo, materials.wroughtIron);
+    loop.rotation.x = Math.PI / 2 + (c - 1) * 0.04;
+    loop.position.set(1.32 + c * 0.03, H_PODIUM + 0.07 + c * 0.045, -0.82 - c * 0.02);
+    loop.scale.setScalar(1 - c * 0.12);
+    podiumGroup.add(loop);
+  }
+  const coilRopeGeo = trackGeo(new THREE.TorusGeometry(0.24, 0.035, 6, 16));
+  for (let c = 0; c < 3; c++) {
+    const rLoop = new THREE.Mesh(coilRopeGeo, materials.hempRope);
+    rLoop.rotation.x = Math.PI / 2 + (c - 1) * 0.03;
+    rLoop.position.set(-1.35 + c * 0.02, H_PODIUM + 0.07 + c * 0.048, 0.58 + c * 0.02);
+    rLoop.scale.setScalar(1 - c * 0.14);
+    podiumGroup.add(rLoop);
+  }
+
+  // Subtle weathered stone crack decals on podium walls & cornice edge notches
+  const crackMat = new THREE.MeshBasicMaterial({
+    color: 0x1a1815,
+    transparent: true,
+    opacity: 0.48,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    depthWrite: false,
+  });
+  ownedMats.push(crackMat);
+  const crackGeo = trackGeo(new THREE.PlaneGeometry(0.055, 1.35));
+  const crackSpecs: [number, number, number, number, number][] = [
+    [-W / 2 - 0.19, 2.9, 2.2, -Math.PI / 2, 0.14],
+    [-W / 2 - 0.19, 2.2, -3.4, -Math.PI / 2, -0.18],
+    [W / 2 + 0.19, 3.1, 1.4, Math.PI / 2, 0.12],
+    [3.8, 2.6, -D / 2 - 0.19, Math.PI, -0.15],
+    [-4.1, 3.2, D / 2 + 0.19, 0, 0.11],
+  ];
+  for (const [cx, cy, cz, ry, rz] of crackSpecs) {
+    const crack = new THREE.Mesh(crackGeo, crackMat);
+    crack.position.set(cx, cy, cz);
+    crack.rotation.set(0, ry, rz);
+    podiumGroup.add(crack);
+  }
 
   // =========================================================================
   // 3. FRONT ARCHED ENTRANCE PORTAL & STONE STAIRCASE (+Z face)

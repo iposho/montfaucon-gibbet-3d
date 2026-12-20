@@ -46,9 +46,15 @@ export function buildSkyEnvironmentMap(
         vec3 d = normalize(vDir);
         float y = d.y;
 
-        // Upper hemisphere: smooth horizon-to-zenith sky gradient
+        // Upper hemisphere: smooth horizon-to-zenith sky gradient with realistic overcast cloud breaks
         float skyT = pow(clamp(y, 0.0, 1.0), 0.55);
         vec3 skyCol = mix(uHorizon, uZenith, skyT);
+        if (y > 0.02) {
+          vec2 cuv = d.xz / (y + 0.25);
+          float cloudBand = sin(cuv.x * 2.4 + cuv.y * 1.7) * cos(cuv.x * 1.3 - cuv.y * 2.8);
+          float brightBreak = smoothstep(0.15, 0.85, cloudBand * 0.5 + 0.5);
+          skyCol = mix(skyCol * 0.82, skyCol * 1.24, brightBreak);
+        }
 
         // Lower hemisphere: muted earth/stone bounce
         float groundT = pow(clamp(-y, 0.0, 1.0), 0.6);
