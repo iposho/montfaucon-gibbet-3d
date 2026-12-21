@@ -259,6 +259,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   // charnel doorway on the west (-X) face.
   const W = 14.4;
   const D = 12.4;
+  // Viollet-le-Duc's plan: caveau B and its orifice C sit ~1.1 m north (-Z) of the podium centre line,
+  // C exactly at the centre of B; the drain door D opens ~1.1 m further north (-Z).
+  const CZ = -1.1;
   const H_PODIUM = 4.6;
 
   const PODIUM_TILE_U = 5.4;
@@ -356,7 +359,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   podiumGroup.add(rightWall);
 
   // Small horizontal stone-framed ventilation window on the right (+X) podium wall into the ossuary
-  const winZ = -0.4;
+  const winZ = CZ;
   const winY = 2.45;
   const winW = 0.88;
   const winH = 0.42;
@@ -521,16 +524,24 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     }
   }
 
-  const archCenterZ = -0.4;
-  const archR = 0.72;
-  const archSpringY = 1.55;
-  const archApexY = 2.38;
+  // Drain door D: ~2.2 m north of the centre line (plan). The big relieving arch is centred ~0.8 m south of it,
+  // so the door sits off-centre (towards the north) inside the arch, as drawn in the section.
+  const doorZ = CZ - 1.1;
+  const archCenterZ = doorZ + 0.8;
+  // Large pointed relieving arch of the west face (~3.8 m wide, ~4 m tall, plate 1) filled with flush ashlar
+  const archR = 1.9;
+  const archSpringY = 1.6;
+  const archApexY = 3.95;
+  // Small drain door D set inside that arch (~1 x 2 m)
+  const doorR = 0.56;
+  const doorSpringY = 1.72;
+  const doorApexY = 2.08;
 
   const pointedArchHalfSpanAtY = (y: number): number => {
-    if (y <= archSpringY) return archR;
-    if (y >= archApexY) return 0;
-    const t = Math.min(1, Math.max(0, (y - archSpringY) / (archApexY - archSpringY)));
-    return archR * Math.pow(1 - t, 0.72);
+    if (y <= doorSpringY) return doorR;
+    if (y >= doorApexY) return 0;
+    const t = Math.min(1, Math.max(0, (y - doorSpringY) / (doorApexY - doorSpringY)));
+    return doorR * Math.pow(1 - t, 0.72);
   };
 
   // Common plinth/high-wall course bookkeeping per facade
@@ -710,18 +721,18 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // rotateY(+PI/2) maps shape +X to world -Z, so negate archCenterZ in shape coordinates
   const shapeArchX = -archCenterZ;
-  const tracePointedArch = (halfSpan: number, springY: number, apexY: number): THREE.Path => {
+  const tracePointedArch = (halfSpan: number, springY: number, apexY: number, cx: number = shapeArchX): THREE.Path => {
     const p = new THREE.Path();
     const rise = apexY - springY;
-    p.moveTo(shapeArchX - halfSpan, 0);
-    p.lineTo(shapeArchX - halfSpan, springY);
-    p.quadraticCurveTo(shapeArchX - halfSpan * 0.86, springY + rise * 0.78, shapeArchX, apexY);
-    p.quadraticCurveTo(shapeArchX + halfSpan * 0.86, springY + rise * 0.78, shapeArchX + halfSpan, springY);
-    p.lineTo(shapeArchX + halfSpan, 0);
+    p.moveTo(cx - halfSpan, 0);
+    p.lineTo(cx - halfSpan, springY);
+    p.quadraticCurveTo(cx - halfSpan * 0.86, springY + rise * 0.78, cx, apexY);
+    p.quadraticCurveTo(cx + halfSpan * 0.86, springY + rise * 0.78, cx + halfSpan, springY);
+    p.lineTo(cx + halfSpan, 0);
     p.closePath();
     return p;
   };
-  leftWallShape.holes.push(tracePointedArch(archR, archSpringY, archApexY));
+  leftWallShape.holes.push(tracePointedArch(doorR, doorSpringY, doorApexY, -doorZ));
 
   const leftWallGeo = trackGeo(
     new THREE.ExtrudeGeometry(leftWallShape, {
@@ -744,10 +755,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // Physical 3D ashlar blocks wrapping the Left (-X) wall, neatly trimmed around the pointed portal
   const avoidLeftOpening = (y: number): [number, number] | null => {
-    if (y > archApexY) return null;
+    if (y > doorApexY) return null;
     const halfSpan = pointedArchHalfSpanAtY(y);
     if (halfSpan < 0.01) return null;
-    return [archCenterZ - halfSpan - 0.02, archCenterZ + halfSpan + 0.02];
+    return [doorZ - halfSpan - 0.02, doorZ + halfSpan + 0.02];
   };
   addWallAshlarCourses(cutawayBlocks, {
     axis: 'z',
@@ -834,10 +845,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const cellarDoorGroup = new THREE.Group();
   cutawayWallGroup.add(cellarDoorGroup);
 
-  const cellarDoorW = 1.38;
+  const cellarDoorW = 1.0;
   const cellarDoorR = cellarDoorW / 2;
-  const cellarDoorStraightH = 1.55;
-  const cellarDoorApexY = 2.32;
+  const cellarDoorStraightH = 1.7;
+  const cellarDoorApexY = 2.04;
   const cellarDoorShape = new THREE.Shape();
   cellarDoorShape.moveTo(-cellarDoorR, 0);
   cellarDoorShape.lineTo(cellarDoorR, 0);
@@ -858,7 +869,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   syncAoUv1(cellarDoorGeo);
   const cellarDoorMesh = new THREE.Mesh(cellarDoorGeo, materials.gateOak);
   cellarDoorMesh.rotation.y = Math.PI / 2;
-  cellarDoorMesh.position.set(-W / 2 + 0.55, 0.06, archCenterZ);
+  cellarDoorMesh.position.set(-W / 2 + 0.55, 0.06, doorZ);
   cellarDoorMesh.castShadow = true;
   cellarDoorMesh.receiveShadow = true;
   cellarDoorGroup.add(cellarDoorMesh);
@@ -871,7 +882,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     batt.position.set(
       -W / 2 + 0.485,
       0.06 + (cellarDoorStraightH - 0.08) / 2 + 0.03,
-      archCenterZ - cellarDoorR + 0.11 + b * ((cellarDoorW - 0.22) / (battenCount - 1)),
+      doorZ - cellarDoorR + 0.11 + b * ((cellarDoorW - 0.22) / (battenCount - 1)),
     );
     cellarDoorGroup.add(batt);
   }
@@ -880,21 +891,21 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   syncAoUv1(doorStrapGeo);
   for (const sy of [0.55, 1.32]) {
     const strap = new THREE.Mesh(doorStrapGeo, materials.wroughtIron);
-    strap.position.set(-W / 2 + 0.45, sy, archCenterZ);
+    strap.position.set(-W / 2 + 0.45, sy, doorZ);
     cellarDoorGroup.add(strap);
   }
   const diagLen = Math.hypot(1.25, 1.0);
   const doorDiagGeo = trackGeo(new THREE.BoxGeometry(0.035, 0.075, diagLen));
   syncAoUv1(doorDiagGeo);
   const doorDiag = new THREE.Mesh(doorDiagGeo, materials.wroughtIron);
-  doorDiag.position.set(-W / 2 + 0.45, 0.98, archCenterZ);
+  doorDiag.position.set(-W / 2 + 0.45, 0.98, doorZ);
   doorDiag.rotation.x = -Math.atan2(1.25, 1.0);
   cellarDoorGroup.add(doorDiag);
   const doorRingGeo = trackGeo(new THREE.TorusGeometry(0.075, 0.016, 6, 14));
   syncAoUv1(doorRingGeo);
   const doorRing = new THREE.Mesh(doorRingGeo, materials.wroughtIron);
   doorRing.rotation.y = Math.PI / 2;
-  doorRing.position.set(-W / 2 + 0.425, 0.92, archCenterZ + 0.38);
+  doorRing.position.set(-W / 2 + 0.425, 0.92, doorZ + 0.38);
   cellarDoorGroup.add(doorRing);
 
   // Upper flagged stone courtyard deck with the stair slot (a) and central hatch C cut through
@@ -903,9 +914,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const deckHalfW = deckW / 2;
   const deckHalfD = deckD / 2;
 
-  // Cut a real square opening for central charnel hatch C (x=0, z=-0.4) so it is visible from inside the crypt
+  // Cut a real square opening for central charnel hatch C (x=0, z=CZ) so it is visible from inside the crypt
   const hatchOpenHalf = 0.68;
-  const hatchZ = -0.4;
+  const hatchZ = CZ;
   const deckShape = new THREE.Shape();
   deckShape.moveTo(-deckHalfW, -deckHalfD);
   deckShape.lineTo(deckHalfW, -deckHalfD);
@@ -966,8 +977,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const flagCoords: [number, number][] = [];
   for (let fx = -4.6; fx <= 4.6; fx += 1.42) {
     for (let fz = -4.0; fz <= 4.0; fz += 1.28) {
-      // Leave clear around central hatch C (0, -0.4) and entrance stair opening (+Z)
-      if (Math.abs(fx) < 1.15 && Math.abs(fz + 0.4) < 1.15) continue;
+      // Leave clear around central hatch C (0, CZ) and entrance stair opening (+Z)
+      if (Math.abs(fx) < 1.15 && Math.abs(fz - CZ) < 1.15) continue;
       if (fz > 2.05 && Math.abs(fx) < 1.85) continue;
       flagCoords.push([fx, fz]);
     }
@@ -1068,10 +1079,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   vaultOuter.closePath();
 
   // Split the vault barrel around the central hatch C (x = -0.68..+0.68) so the hatch opening is clear from below
-  const vaultLeftLen = 4.32;
-  const vaultRightLen = 3.12;
+  const vaultLeftLen = 3.72;
+  const vaultRightLen = 3.72;
   for (const [segLen, segX] of [
-    [vaultLeftLen, -5.0],
+    [vaultLeftLen, -4.4],
     [vaultRightLen, 0.68],
   ] as const) {
     const segGeo = trackGeo(
@@ -1088,13 +1099,13 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     }
     syncAoUv1(segGeo);
     const segMesh = new THREE.Mesh(segGeo, materials.vaultInteriorStone);
-    segMesh.position.set(segX, 0.15, -0.4);
+    segMesh.position.set(segX, 0.15, CZ);
     segMesh.castShadow = true;
     segMesh.receiveShadow = true;
     vaultGroup.add(segMesh);
   }
 
-  for (let rx = -3.8; rx <= 2.8; rx += 2.2) {
+  for (const rx of [-3.6, -2.0, 1.64, 3.24]) {
     const ribGeo = trackGeo(
       new THREE.ExtrudeGeometry(vaultOuter, {
         depth: 0.36,
@@ -1109,7 +1120,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     }
     syncAoUv1(ribGeo);
     const rib = new THREE.Mesh(ribGeo, materials.ashlarStone);
-    rib.position.set(rx, 0.12, -0.4);
+    rib.position.set(rx, 0.12, CZ);
     rib.scale.set(1, 0.985, 0.985);
     vaultGroup.add(rib);
   }
@@ -1117,7 +1128,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   // Interior ossuary vault fill light (no floating door on the far wall — access is via arch D and hatch C)
 
   const vaultFillLight = new THREE.PointLight(0xd9b382, 1.4, 13, 1.8);
-  vaultFillLight.position.set(-0.5, 2.6, -0.4);
+  vaultFillLight.position.set(0, 2.6, CZ);
   vaultGroup.add(vaultFillLight);
 
   // Museum-grade ossuary (charnier) remains beneath central hatch C (matching Viollet-le-Duc's section)
@@ -1141,21 +1152,21 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     trackGeo(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)),
     materials.vaultInteriorStone,
   );
-  heapMound.scale.set(0.34, 0.22, 1.02);
+  heapMound.scale.set(0.2, 0.11, 1.28);
   heapMound.position.set(-W / 2 - 0.1, 0.02, archCenterZ);
   heapMound.receiveShadow = true;
   heapGroup.add(heapMound);
   const heapDummy = new THREE.Object3D();
   const heapBoneGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.024, 0.34, 6));
-  const heapBones = new THREE.InstancedMesh(heapBoneGeo, boneMat, 34);
+  const heapBones = new THREE.InstancedMesh(heapBoneGeo, boneMat, 26);
   heapBones.receiveShadow = true;
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 26; i++) {
     const a = rand() * Math.PI * 2;
     const rr = Math.sqrt(rand());
     heapDummy.position.set(
-      -W / 2 - 0.06 - rr * 0.42,
-      0.08 + (1 - rr * rr) * 0.26,
-      archCenterZ + Math.sin(a) * rr * 1.32,
+      -W / 2 - 0.06 - rr * 0.3,
+      0.07 + (1 - rr * rr) * 0.12,
+      archCenterZ + Math.sin(a) * rr * 1.75,
     );
     heapDummy.rotation.set(Math.PI / 2 + (rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.4);
     heapDummy.scale.setScalar(0.7 + rand() * 0.5);
@@ -1165,15 +1176,15 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   heapBones.instanceMatrix.needsUpdate = true;
   heapGroup.add(heapBones);
   const heapSkullGeo = trackGeo(new THREE.DodecahedronGeometry(0.075, 1));
-  const heapSkulls = new THREE.InstancedMesh(heapSkullGeo, boneMat, 12);
+  const heapSkulls = new THREE.InstancedMesh(heapSkullGeo, boneMat, 8);
   heapSkulls.receiveShadow = true;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = rand() * Math.PI * 2;
     const rr = Math.sqrt(rand());
     heapDummy.position.set(
-      -W / 2 - 0.09 - rr * 0.36,
-      0.12 + (1 - rr * rr) * 0.24,
-      archCenterZ + Math.sin(a) * rr * 1.22,
+      -W / 2 - 0.09 - rr * 0.26,
+      0.1 + (1 - rr * rr) * 0.1,
+      archCenterZ + Math.sin(a) * rr * 1.6,
     );
     heapDummy.rotation.set((rand() - 0.5) * 0.6, rand() * Math.PI * 2, (rand() - 0.5) * 0.6);
     heapDummy.scale.set(0.95, 1.05, 1.1);
@@ -1183,11 +1194,11 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   heapSkulls.instanceMatrix.needsUpdate = true;
   heapGroup.add(heapSkulls);
 
-  // Conical bone/debris mound directly beneath the central charnel hatch C (x=0, z=-0.4)
+  // Conical bone/debris mound directly beneath the central charnel hatch C (x=0, z=CZ)
   const moundGeo = trackGeo(new THREE.ConeGeometry(1.95, 0.9, 18));
   const mound = new THREE.Mesh(moundGeo, materials.vaultInteriorStone);
   mound.scale.set(1.15, 1.0, 0.95);
-  mound.position.set(-0.1, 0.62, -0.4);
+  mound.position.set(-0.1, 0.62, CZ);
   mound.receiveShadow = true;
   ossuaryGroup.add(mound);
 
@@ -1201,7 +1212,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const a = rand() * Math.PI * 2;
     const rad = Math.sqrt(rand()) * 2.1;
     const bx = -0.1 + Math.cos(a) * rad * 1.15;
-    const bz = -0.4 + Math.sin(a) * rad * 0.85;
+    const bz = CZ + Math.sin(a) * rad * 0.85;
     const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.36;
     oDummy.position.set(bx, 0.26 + moundH, bz);
     oDummy.rotation.set(
@@ -1225,7 +1236,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const a = rand() * Math.PI * 2;
     const rad = 0.25 + rand() * 1.65;
     const sx = -0.1 + Math.cos(a) * rad * 1.1;
-    const sz = -0.4 + Math.sin(a) * rad * 0.8;
+    const sz = CZ + Math.sin(a) * rad * 0.8;
     const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.38;
     oDummy.position.set(sx, 0.31 + moundH, sz);
     oDummy.rotation.set((rand() - 0.5) * 0.5, rand() * Math.PI * 2, (rand() - 0.5) * 0.5);
@@ -1266,7 +1277,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const head = new THREE.Mesh(bodyHeadGeo, shroudVaultMat);
     head.position.set(0.62, 0.14, 0);
     fig.add(head);
-    fig.position.set(vx, vy, vz);
+    fig.position.set(vx, vy, vz + CZ + 0.4);
     fig.rotation.set(0, vrot, tiltZ);
     ossuaryGroup.add(fig);
   }
@@ -1308,7 +1319,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const a = gRand() * Math.PI * 2;
         const rad = 0.28 + gRand() * 1.55;
         const sx = -0.1 + Math.cos(a) * rad * 1.1;
-        const sz = -0.4 + Math.sin(a) * rad * 0.8;
+        const sz = CZ + Math.sin(a) * rad * 0.8;
         const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.36;
         const item = normalizeForOssuary(gltf.scene, 0.14 + gRand() * 0.025);
         item.position.set(sx, 0.25 + moundH, sz);
@@ -1331,7 +1342,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const a = gRand() * Math.PI * 2;
         const rad = Math.sqrt(gRand()) * 2.05;
         const bx = -0.1 + Math.cos(a) * rad * 1.12;
-        const bz = -0.4 + Math.sin(a) * rad * 0.82;
+        const bz = CZ + Math.sin(a) * rad * 0.82;
         const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.34;
         const item = normalizeForOssuary(gltf.scene, 0.26 + gRand() * 0.1);
         item.position.set(bx, 0.24 + moundH, bz);
@@ -1392,7 +1403,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const rayGeo = trackGeo(new THREE.PlaneGeometry(4.2, 1.35));
   for (const rzOff of [-0.45, 0.0, 0.45]) {
     const ray = new THREE.Mesh(rayGeo, rayMat);
-    ray.position.set(-4.3, 1.45, -0.4 + rzOff);
+    ray.position.set(-4.3, 1.45, archCenterZ + rzOff);
     ray.rotation.set(0.18, 0.0, -0.46);
     vaultGroup.add(ray);
   }
@@ -1402,7 +1413,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     trackGeo(createMetricBox(1.75, 0.14, 1.75, CORNICE_TILE, CORNICE_TILE)),
     materials.ashlarStone,
   );
-  hatchFrame.position.set(0, H_PODIUM + 0.05, -0.4);
+  hatchFrame.position.set(0, H_PODIUM + 0.05, CZ);
   hatchFrame.receiveShadow = true;
   podiumGroup.add(hatchFrame);
 
@@ -1410,7 +1421,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     trackGeo(createMetricBox(1.38, 0.12, 1.38, PODIUM_TILE_U, PODIUM_TILE_V)),
     materials.podiumStone,
   );
-  hatchLid.position.set(0, H_PODIUM + 0.1, -0.4);
+  hatchLid.position.set(0, H_PODIUM + 0.1, CZ);
   hatchLid.receiveShadow = true;
   podiumGroup.add(hatchLid);
 
@@ -1418,7 +1429,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   syncAoUv1(hatchRingGeo);
   const hatchRing = new THREE.Mesh(hatchRingGeo, materials.wroughtIron);
   hatchRing.rotation.x = Math.PI / 2;
-  hatchRing.position.set(0, H_PODIUM + 0.18, -0.4);
+  hatchRing.position.set(0, H_PODIUM + 0.18, CZ);
   podiumGroup.add(hatchRing);
 
   // Coiled rusty iron chain & coiled hemp rope resting on the flagstones beside hatch C
@@ -1795,74 +1806,195 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   });
   ownedMats.push(figureLeatherMat);
 
+  const figureSkinMat = new THREE.MeshStandardMaterial({ color: 0x8c8374, roughness: 0.85, metalness: 0.0 });
+  const figureHairMat = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.95, metalness: 0.0 });
+  const figureBoneMat = new THREE.MeshStandardMaterial({ color: 0xcdc4ac, roughness: 0.72, metalness: 0.0 });
+  ownedMats.push(figureSkinMat, figureHairMat, figureBoneMat);
+
   const figHeadGeo = trackGeo(new THREE.SphereGeometry(0.115, 8, 7));
   const figHoodGeo = trackGeo(new THREE.ConeGeometry(0.135, 0.24, 7));
+  const figHairGeo = trackGeo(new THREE.SphereGeometry(0.122, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58));
+  const figNeckGeo = trackGeo(new THREE.CylinderGeometry(0.04, 0.05, 0.14, 6));
   const figShouldersGeo = trackGeo(new THREE.CylinderGeometry(0.18, 0.2, 0.26, 8));
   const figTunicGeo = trackGeo(new THREE.CylinderGeometry(0.165, 0.21, 0.72, 8));
   const figArmGeo = trackGeo(new THREE.CylinderGeometry(0.052, 0.042, 0.62, 6));
   const figLegGeo = trackGeo(new THREE.CylinderGeometry(0.068, 0.048, 0.66, 6));
   const figBootGeo = trackGeo(new THREE.BoxGeometry(0.09, 0.14, 0.17));
+  const figFootGeo = trackGeo(new THREE.BoxGeometry(0.075, 0.06, 0.17));
+  const figBeltGeo = trackGeo(new THREE.TorusGeometry(0.175, 0.018, 5, 12));
+  const figRagGeo = trackGeo(new THREE.ConeGeometry(0.07, 0.34, 4));
+  const figSkullGeo = trackGeo(new THREE.SphereGeometry(0.095, 8, 7));
+  const figJawGeo = trackGeo(new THREE.BoxGeometry(0.07, 0.04, 0.08));
+  const figBoneGeo = trackGeo(new THREE.CylinderGeometry(0.018, 0.014, 0.36, 5));
+  const figRibGeo = trackGeo(new THREE.TorusGeometry(0.105, 0.011, 4, 10));
+  const figPelvisGeo = trackGeo(new THREE.BoxGeometry(0.2, 0.09, 0.1));
 
   const hangedFigures: THREE.Group[] = [];
   let figuresVisible = false;
   let rigCounter = 0;
 
-  function buildHistoricalSilhouette(clothMat: THREE.Material, seedRand: () => number): THREE.Group {
+  type FigureVariant = 'hooded' | 'bareheaded' | 'bound' | 'shirt' | 'remains';
+
+  function pickFigureVariant(r: number): FigureVariant {
+    if (r < 0.24) return 'hooded';
+    if (r < 0.5) return 'bareheaded';
+    if (r < 0.66) return 'bound';
+    if (r < 0.86) return 'shirt';
+    return 'remains';
+  }
+
+  /**
+   * Builds one hanging victim. Five archetypes (hooded robe, bareheaded tunic, bound with hands
+   * behind, barefoot in shirt and breeches, weathered skeletal remains) with seeded variation in
+   * stature, head tilt, arm and leg pose so no two figures on the gibbet read the same.
+   * The group origin is the knot / hook; the body hangs along -Y.
+   */
+  function buildHistoricalSilhouette(
+    clothMat: THREE.Material,
+    seedRand: () => number,
+    isChain: boolean,
+  ): THREE.Group {
     const fig = new THREE.Group();
+    const variant = pickFigureVariant(seedRand());
+    const stature = 0.9 + seedRand() * 0.16;
+    const width = 0.86 + seedRand() * 0.26;
+    const tilt = (seedRand() - 0.5) * (variant === 'remains' ? 1.1 : 0.8);
+    const nod = 0.12 + seedRand() * 0.5;
 
-    // Slightly bowed shrouded/hooded head
-    const head = new THREE.Mesh(figHeadGeo, clothMat);
-    head.position.set(0, -0.09, 0.04);
-    head.scale.set(0.92, 1.05, 0.96);
-    head.castShadow = true;
-    fig.add(head);
+    const put = (
+      parent: THREE.Object3D,
+      geo: THREE.BufferGeometry,
+      mat: THREE.Material,
+      x: number,
+      y: number,
+      z: number,
+      shadow = true,
+    ): THREE.Mesh => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = shadow;
+      parent.add(m);
+      return m;
+    };
 
-    const hood = new THREE.Mesh(figHoodGeo, clothMat);
-    hood.position.set(0, -0.03, -0.01);
-    hood.rotation.x = 0.22;
-    fig.add(hood);
+    // --- Head & neck pivot: head slumps sideways and forward under the noose ---
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, -0.22, 0.02);
+    headPivot.rotation.set(nod, 0, tilt);
+    fig.add(headPivot);
 
-    // Draped shoulders & medieval tunic/robe torso
-    const shoulders = new THREE.Mesh(figShouldersGeo, clothMat);
-    shoulders.position.set(0, -0.32, 0);
-    shoulders.scale.set(1.18, 1.0, 0.72);
-    shoulders.castShadow = true;
-    fig.add(shoulders);
-
-    const tunic = new THREE.Mesh(figTunicGeo, clothMat);
-    tunic.position.set(0, -0.78, 0);
-    tunic.scale.set(1.06, 1.0, 0.74);
-    tunic.castShadow = true;
-    fig.add(tunic);
-
-    // Arms hanging naturally at the sides
-    for (const side of [-1, 1]) {
-      const arm = new THREE.Mesh(figArmGeo, clothMat);
-      arm.position.set(side * 0.21, -0.58, 0.02);
-      arm.rotation.z = side * (0.04 + seedRand() * 0.05);
-      arm.rotation.x = 0.05;
-      arm.castShadow = true;
-      fig.add(arm);
+    if (variant === 'remains') {
+      put(headPivot, figSkullGeo, figureBoneMat, 0, 0.1, 0.01);
+      const jaw = put(headPivot, figJawGeo, figureBoneMat, 0, 0.0, 0.035);
+      jaw.rotation.x = 0.3 + seedRand() * 0.35; // jaw hanging open
+    } else {
+      put(headPivot, figNeckGeo, figureSkinMat, 0, 0.03, 0, false);
+      const headMat = variant === 'hooded' ? clothMat : figureSkinMat;
+      const head = put(headPivot, figHeadGeo, headMat, 0, 0.13, 0.015);
+      head.scale.set(0.92, 1.05, 0.96);
+      if (variant === 'hooded') {
+        const hood = put(headPivot, figHoodGeo, clothMat, 0, 0.19, -0.02, false);
+        hood.rotation.x = 0.22;
+      } else {
+        const hair = put(headPivot, figHairGeo, figureHairMat, 0, 0.145, -0.005, false);
+        hair.rotation.x = -0.15;
+        hair.scale.setScalar(0.96 + seedRand() * 0.12);
+      }
     }
 
-    // Legs & dark medieval boots below the hem
-    for (const side of [-1, 1]) {
-      const leg = new THREE.Mesh(figLegGeo, figureLeatherMat);
-      leg.position.set(side * 0.085, -1.26, 0);
-      leg.rotation.z = side * (0.02 + seedRand() * 0.03);
-      leg.castShadow = true;
-      fig.add(leg);
-
-      const boot = new THREE.Mesh(figBootGeo, figureLeatherMat);
-      boot.position.set(side * 0.09, -1.6, 0.04);
-      boot.rotation.x = 0.24;
-      fig.add(boot);
+    // --- Torso ---
+    const tunicLen = variant === 'shirt' ? 0.78 : 0.82 + seedRand() * 0.3;
+    if (variant === 'remains') {
+      // Spine, rib cage and pelvis with a few rags still clinging to the shoulders
+      put(fig, figBoneGeo, figureBoneMat, 0, -0.55, 0).scale.set(1, 1.3, 1);
+      for (let r = 0; r < 5; r++) {
+        const rib = put(fig, figRibGeo, figureBoneMat, 0, -0.34 - r * 0.075, 0.0);
+        rib.rotation.x = Math.PI / 2;
+        rib.scale.set(1 - r * 0.08, 0.75, 1);
+      }
+      put(fig, figPelvisGeo, figureBoneMat, 0, -0.98, 0);
+      for (const side of [-1, 1]) {
+        const rag = put(fig, figRagGeo, clothMat, side * 0.1, -0.42, 0.02, false);
+        rag.rotation.set(0.1, 0, side * (0.2 + seedRand() * 0.3));
+        rag.scale.set(1, 0.6 + seedRand() * 0.9, 1);
+      }
+    } else {
+      const shoulders = put(fig, figShouldersGeo, clothMat, 0, -0.32, 0);
+      shoulders.scale.set(1.18 * width, 1.0, 0.72);
+      const tunic = put(fig, figTunicGeo, clothMat, 0, -0.42 - 0.36 * tunicLen, 0);
+      tunic.scale.set(1.06 * width, tunicLen, 0.74);
+      if (variant === 'bareheaded' || variant === 'bound') {
+        const belt = put(
+          fig,
+          figBeltGeo,
+          variant === 'bound' ? materials.hempRope : figureLeatherMat,
+          0,
+          -0.78 - seedRand() * 0.06,
+          0,
+          false,
+        );
+        belt.rotation.x = Math.PI / 2;
+        belt.scale.set(1.0 * width, 0.72, 1);
+      }
+      if (isChain) {
+        const band = put(fig, figBeltGeo, materials.wroughtIron, 0, -0.45, 0, false);
+        band.rotation.x = Math.PI / 2;
+        band.scale.set(1.04 * width, 0.8, 1.4);
+      }
     }
 
-    // Subtle scale & yaw variation across historical figures
-    const hScale = 0.88 + seedRand() * 0.14;
-    fig.scale.set(hScale, hScale, hScale);
-    fig.rotation.y = (seedRand() - 0.5) * 1.4;
+    // --- Arms ---
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.21 * width, -0.36, 0.0);
+      fig.add(pivot);
+      let spread = 0.05 + seedRand() * 0.15;
+      let fwd = (seedRand() - 0.4) * 0.45;
+      if (variant === 'bound') {
+        spread = 0.02;
+        fwd = 0.55; // wrists tied behind the back
+        pivot.position.z = -0.03;
+      } else if (variant === 'shirt' && seedRand() > 0.5) {
+        spread = 0.5 + seedRand() * 0.3; // one arm flung out by the drop
+      }
+      pivot.rotation.set(fwd, 0, side * spread);
+      if (variant === 'remains') {
+        const upper = put(pivot, figBoneGeo, figureBoneMat, 0, -0.17, 0);
+        upper.scale.set(1, 0.9, 1);
+        const lower = put(pivot, figBoneGeo, figureBoneMat, 0, -0.5, 0.04);
+        lower.rotation.x = 0.35 * (seedRand() - 0.2);
+      } else {
+        const sleeve = variant === 'shirt' ? figureSkinMat : clothMat;
+        put(pivot, figArmGeo, variant === 'shirt' ? clothMat : sleeve, 0, -0.31, 0);
+      }
+    }
+
+    // --- Legs & feet (toes point downwards, dead weight) ---
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.085 * width, -0.96 - (tunicLen - 1) * 0.2, 0);
+      pivot.rotation.set((seedRand() - 0.5) * 0.25, 0, side * (0.02 + seedRand() * 0.1));
+      fig.add(pivot);
+
+      if (variant === 'remains') {
+        put(pivot, figBoneGeo, figureBoneMat, 0, -0.18, 0).scale.set(1, 1.1, 1);
+        put(pivot, figBoneGeo, figureBoneMat, 0, -0.52, 0.01).scale.set(1, 0.95, 1);
+        continue;
+      }
+      const barefoot = variant === 'shirt' || variant === 'bound';
+      const legMat = variant === 'shirt' ? figureSkinMat : variant === 'bound' ? clothMat : figureLeatherMat;
+      put(pivot, figLegGeo, legMat, 0, -0.33, 0);
+      if (barefoot) {
+        const foot = put(pivot, figFootGeo, figureSkinMat, 0, -0.7, 0.04);
+        foot.rotation.x = 0.9 + seedRand() * 0.3;
+      } else {
+        const boot = put(pivot, figBootGeo, figureLeatherMat, 0.005, -0.7, 0.04);
+        boot.rotation.x = 0.3 + seedRand() * 0.35;
+      }
+    }
+
+    fig.scale.set(stature * (0.96 + seedRand() * 0.08), stature, stature);
+    fig.rotation.y = (seedRand() - 0.5) * 1.8;
     fig.visible = figuresVisible;
     return fig;
   }
@@ -1928,7 +2060,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
     if (carriesFigure) {
       const clothMat = figureClothMats[hangedFigures.length % figureClothMats.length];
-      const fig = buildHistoricalSilhouette(clothMat, rand);
+      const fig = buildHistoricalSilhouette(clothMat, rand, isChain);
       fig.position.y = bottomY;
       pivot.add(fig);
       hangedFigures.push(fig);
@@ -2087,7 +2219,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const torchCoords: [number, number, number][] = [
     [-3.05, 2.75, D / 2 + 0.18],
     [3.05, 2.75, D / 2 + 0.18],
-    [-W / 2 - 0.32, 2.45, archCenterZ - 1.9],
+    [-W / 2 - 0.32, 2.45, archCenterZ + 3.1],
   ];
 
   for (const [tx, ty, tz] of torchCoords) {

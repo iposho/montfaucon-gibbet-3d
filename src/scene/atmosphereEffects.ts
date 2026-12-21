@@ -145,7 +145,7 @@ export function buildAtmosphereEffects(
       void main() {
         // Soft root AO and sun-lit, slightly yellower tips; tinted by the scene's current light
         vec3 rootCol = vColor * 0.72;
-        vec3 tipCol = vColor * vec3(1.22, 1.2, 1.02);
+        vec3 tipCol = vColor * vec3(1.14, 1.12, 0.96);
         vec3 col = mix(rootCol, tipCol, smoothstep(0.0, 0.9, vTip));
         col *= uLight;
 
@@ -164,7 +164,7 @@ export function buildAtmosphereEffects(
 
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();
-  const palette = [0x6b7a3e, 0x7a8445, 0x8a8a4e, 0x5f6e38, 0x938c55, 0x72803f];
+  const palette = [0x56633a, 0x646e41, 0x737448, 0x4e5b33, 0x7b7549, 0x5d6839];
 
   let placed = 0;
   let attempts = 0;

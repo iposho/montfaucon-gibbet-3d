@@ -205,7 +205,8 @@ export class MontfauconSceneController {
       typeof window !== 'undefined' &&
       (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
 
-    void this.init().catch(() => {
+    void this.init().catch((err) => {
+      console.error('[Montfaucon] Scene initialisation failed', err);
       if (!this.disposed) {
         this.callbacks.onWebglUnavailable?.();
       }
