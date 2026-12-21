@@ -6,7 +6,7 @@
 - [x] Historical verification against Sauval, Viollet-le-Duc, and Wikipedia (`14.4 × 12.4 m`, total height `14.4 m`), horizontal beams without diagonal braces, 1 centered chain/figure per bay, and open stairwell leading cleanly onto the upper courtyard
 - [x] Entrance portal & ironwork: 3D ashlar cladding, overhanging cornice, prominent keystone, arched oak doors with forged hinges/rivets/rings/bolt, stone threshold, beam corbels, and portal bounce light
 - [x] Ossuary interior (`B`): dusty debris mound beneath hatch `C`, instanced bones/skulls, shrouded silhouettes, interior door hardware, and soft feathered daylight shafts from the western grate
-- [x] Hybrid PBR pipeline: procedural 1024×1024 maps + 2K scanned Poly Haven CC0 sets (`limestone`, `wood`, `iron`, `ground`, `road`)
+- [x] Hybrid PBR pipeline: procedural 1024×1024 maps + 2K scanned Poly Haven CC0 sets (`limestone`, `wood`, `iron`, `ground`, `road`, `paris_wall`, `paris_roof`)
 - [x] Outdoor sky-driven PMREM IBL with cloud breaks + 2-layer clouds with Mie silver-lining scattering
 - [x] Post-processing (`EffectComposer`): 4× MSAA HDR target, `GTAOPass` (0.65× resolution, 8 samples), screen-space volumetric sun/moon shafts (`SunShaftsShader`), restrained `UnrealBloomPass`, film grain/vignette, split-toning and radial chromatic aberration, and `OutputPass` (`NeutralToneMapping` (Khronos PBR Neutral; `?tm=aces|agx` for A/B))
 - [x] World-space weathering GLSL (`realismShaders.ts`): anti-tiling macro-noise, aspect-dependent sun/north weathering, dynamic wetness roughness, local arris edge wear, under-cornice & pillar-base grime, rust streaks, torch soot plumes, *Caloplaca* lichen, worn staircase treads, wet puddles, distance-culled POM (`< 18 m`), and valley height-fog

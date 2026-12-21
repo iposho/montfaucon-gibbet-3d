@@ -12,6 +12,8 @@ export interface ExternalTextureBundle {
   road: ExternalPbrSet;
   wood: ExternalPbrSet;
   iron: ExternalPbrSet;
+  parisWall: ExternalPbrSet;
+  parisRoof: ExternalPbrSet;
 }
 
 const TEXTURE_ROOT = '/textures';
@@ -83,7 +85,7 @@ export async function loadExternalPBRTextures(
   const lowRes = options.lowRes === true;
   const root = lowRes ? `${TEXTURE_ROOT}/1k` : TEXTURE_ROOT;
   const anisotropy = Math.min(lowRes ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  const total = 15;
+  const total = 21;
   let loaded = 0;
   const tick = () => {
     loaded += 1;
@@ -91,14 +93,17 @@ export async function loadExternalPBRTextures(
   };
 
   try {
-    const [limestone, ground, road, wood, iron] = await Promise.all([
+    // Distant Paris sets are native 1K (~0.8 MB each), so desktop and mobile share the same files
+    const [limestone, ground, road, wood, iron, parisWall, parisRoof] = await Promise.all([
       loadMapSet(loader, root, 'limestone', 'limestone', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'ground', 'ground', anisotropy, [56, 56], tick),
       loadMapSet(loader, root, 'road', 'road', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'wood', 'wood', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'iron', 'iron', anisotropy, undefined, tick),
+      loadMapSet(loader, TEXTURE_ROOT, 'paris_wall', 'paris_wall', Math.min(anisotropy, 4), [2, 2], tick),
+      loadMapSet(loader, TEXTURE_ROOT, 'paris_roof', 'paris_roof', Math.min(anisotropy, 4), [3, 3], tick),
     ]);
-    return { limestone, ground, road, wood, iron };
+    return { limestone, ground, road, wood, iron, parisWall, parisRoof };
   } catch (error) {
     console.warn(
       '[Montfaucon] External PBR textures failed to load — keeping procedural maps.',
@@ -110,7 +115,15 @@ export async function loadExternalPBRTextures(
 
 export function disposeExternalPBRTextures(bundle: ExternalTextureBundle | null): void {
   if (!bundle) return;
-  for (const set of [bundle.limestone, bundle.ground, bundle.road, bundle.wood, bundle.iron]) {
+  for (const set of [
+    bundle.limestone,
+    bundle.ground,
+    bundle.road,
+    bundle.wood,
+    bundle.iron,
+    bundle.parisWall,
+    bundle.parisRoof,
+  ]) {
     set.map.dispose();
     set.normalMap.dispose();
     set.armMap.dispose();

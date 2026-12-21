@@ -6,6 +6,12 @@ export interface SharedRealismUniforms {
   uHeightFogFalloff: { value: number };
   uSunDir: { value: THREE.Vector3 };
   uWetness: { value: number };
+  uTime: { value: number };
+  /** Colour of sun in-scattering added to distant fog (Mie-like forward lobe). */
+  uSunFogColor: { value: THREE.Color };
+  uSunFogStrength: { value: number };
+  /** 0..1 darkening of terrain under drifting cloud shadows. */
+  uCloudShadow: { value: number };
 }
 
 export function createSharedRealismUniforms(): SharedRealismUniforms {
@@ -15,6 +21,10 @@ export function createSharedRealismUniforms(): SharedRealismUniforms {
     uHeightFogFalloff: { value: 0.16 },
     uSunDir: { value: new THREE.Vector3(0.55, 0.72, -0.42).normalize() },
     uWetness: { value: 0.65 },
+    uTime: { value: 0 },
+    uSunFogColor: { value: new THREE.Color(0xffe2b0) },
+    uSunFogStrength: { value: 0.2 },
+    uCloudShadow: { value: 0 },
   };
 }
 
@@ -71,6 +81,8 @@ export interface WeatheringOptions {
   layeredRust?: number;
   /** Wet rut sheen for dirt road. */
   wetRuts?: number;
+  /** Drifting cloud shadows over the terrain (ground & road only). */
+  cloudShadows?: boolean;
   /** Shared valley height-fog & atmosphere uniforms. */
   heightFog?: SharedRealismUniforms;
 }
@@ -98,6 +110,7 @@ export function applyRealismShaderPatch(
   const layeredRust = opts.layeredRust ?? 0.0;
   const wetRuts = opts.wetRuts ?? 0.0;
   const heightFog = opts.heightFog;
+  const cloudShadows = opts.cloudShadows ?? false;
 
   const prevOnBeforeCompile = material.onBeforeCompile;
 
@@ -122,6 +135,10 @@ export function applyRealismShaderPatch(
       shader.uniforms.uHeightFogFalloff = heightFog.uHeightFogFalloff;
       shader.uniforms.uMfSunDir = heightFog.uSunDir;
       shader.uniforms.uMfWetness = heightFog.uWetness;
+      shader.uniforms.uMfSunFogColor = heightFog.uSunFogColor;
+      shader.uniforms.uMfSunFogStrength = heightFog.uSunFogStrength;
+      shader.uniforms.uMfTime = heightFog.uTime;
+      shader.uniforms.uMfCloudShadow = heightFog.uCloudShadow;
     }
 
     // Vertex: export world position, world normal & local position (for edge-wear arris abrasion)
@@ -174,7 +191,11 @@ export function applyRealismShaderPatch(
              uniform float uHeightFogBase;
              uniform float uHeightFogFalloff;
              uniform vec3 uMfSunDir;
-             uniform float uMfWetness;`
+             uniform float uMfWetness;
+             uniform vec3 uMfSunFogColor;
+             uniform float uMfSunFogStrength;
+             uniform float uMfTime;
+             uniform float uMfCloudShadow;`
           : ''
       }
       ${WORLD_NOISE_GLSL}`,
@@ -384,14 +405,28 @@ export function applyRealismShaderPatch(
           #else
             float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
           #endif
-          gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+          ${
+            cloudShadows
+              ? `{
+            vec2 mfCp = vMfWorldPos.xz * 0.035 + vec2(uMfTime * 0.9, uMfTime * 0.35);
+            float mfCn = mfNoise3(vec3(mfCp, 0.0)) * 0.65 + mfNoise3(vec3(mfCp * 2.3, 3.0)) * 0.35;
+            gl_FragColor.rgb *= 1.0 - smoothstep(0.52, 0.78, mfCn) * uMfCloudShadow;
+          }`
+              : ''
+          }
+          // Forward-scattered sun glow inside the fog: bright halo when looking toward the sun
+          vec3 mfViewDir = normalize(vMfWorldPos - cameraPosition);
+          float mfSunDot = max(dot(mfViewDir, uMfSunDir), 0.0);
+          float mfPhase = pow(mfSunDot, 5.0) * 0.35 + pow(mfSunDot, 40.0) * 0.9;
+          vec3 mfFogCol = fogColor + uMfSunFogColor * (mfPhase * uMfSunFogStrength);
+          gl_FragColor.rgb = mix( gl_FragColor.rgb, mfFogCol, fogFactor );
         #endif`,
       );
     }
   };
 
   material.customProgramCacheKey = () =>
-    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${parallaxDepth}-${layeredRust}-${wetRuts}-${heightFog ? 1 : 0}`;
+    `mf-realism-${macroScale}-${macroStrength}-${groundDampness}-${rainStreaks}-${detailGrain}-${edgeWear}-${architecturalGrime}-${weatheredWood}-${parallaxDepth}-${layeredRust}-${wetRuts}-${cloudShadows ? 1 : 0}-${heightFog ? 1 : 0}`;
   material.userData.mfHeightFogPatched = true;
   material.needsUpdate = true;
 }
@@ -424,6 +459,9 @@ export function applyHeightFogToObjectTree(
         shader.uniforms.uHeightFogDensity = heightFog.uHeightFogDensity;
         shader.uniforms.uHeightFogBase = heightFog.uHeightFogBase;
         shader.uniforms.uHeightFogFalloff = heightFog.uHeightFogFalloff;
+        shader.uniforms.uMfSunDir = heightFog.uSunDir;
+        shader.uniforms.uMfSunFogColor = heightFog.uSunFogColor;
+        shader.uniforms.uMfSunFogStrength = heightFog.uSunFogStrength;
 
         shader.vertexShader = shader.vertexShader
           .replace(
@@ -448,7 +486,10 @@ export function applyHeightFogToObjectTree(
             varying vec3 vMfFogWorldPos;
             uniform float uHeightFogDensity;
             uniform float uHeightFogBase;
-            uniform float uHeightFogFalloff;`,
+            uniform float uHeightFogFalloff;
+            uniform vec3 uMfSunDir;
+            uniform vec3 uMfSunFogColor;
+            uniform float uMfSunFogStrength;`,
           )
           .replace(
             '#include <fog_fragment>',
@@ -460,11 +501,15 @@ export function applyHeightFogToObjectTree(
               #else
                 float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
               #endif
-              gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );
+              vec3 mfViewDir = normalize(vMfFogWorldPos - cameraPosition);
+              float mfSunDot = max(dot(mfViewDir, uMfSunDir), 0.0);
+              float mfPhase = pow(mfSunDot, 5.0) * 0.35 + pow(mfSunDot, 40.0) * 0.9;
+              vec3 mfFogCol = fogColor + uMfSunFogColor * (mfPhase * uMfSunFogStrength);
+              gl_FragColor.rgb = mix( gl_FragColor.rgb, mfFogCol, fogFactor );
             #endif`,
           );
       };
-      mat.customProgramCacheKey = () => 'mf-height-fog-only';
+      mat.customProgramCacheKey = () => 'mf-height-fog-only-sun';
       mat.userData.mfHeightFogPatched = true;
       mat.needsUpdate = true;
     }

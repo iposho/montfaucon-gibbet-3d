@@ -87,6 +87,7 @@ const _hemiSkyTarget = new THREE.Color();
 const _hemiGroundTarget = new THREE.Color();
 const _rimColorTarget = new THREE.Color();
 const _fogColorTarget = new THREE.Color();
+const _sunGlowTarget = new THREE.Color();
 const _sunPosTarget = new THREE.Vector3();
 const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
@@ -253,7 +254,7 @@ export class MontfauconSceneController {
     this.renderer.shadowMap.needsUpdate = true;
 
     // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
-    const pbrTotal = 15;
+    const pbrTotal = 21;
     const pbrPromise = loadExternalPBRTextures(this.renderer, { lowRes: this.isMobileDevice });
 
     const canvas = this.renderer.domElement;
@@ -575,12 +576,14 @@ export class MontfauconSceneController {
     applyRealismShaderPatch(this.terrain.groundMaterial, {
       macroScale: 0.065,
       macroStrength: 0.16,
+      cloudShadows: true,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.terrain.roadMaterial, {
       macroScale: 0.11,
       macroStrength: 0.14,
       wetRuts: 0.78,
+      cloudShadows: true,
       heightFog: fog,
     });
 
@@ -641,6 +644,19 @@ export class MontfauconSceneController {
       normalScale: 0.8,
       aoIntensity: 0.55,
       color: 0xdfdbcf,
+    });
+
+    // 5. Distant medieval Paris: weathered plaster walls & grey slate roofs
+    applyExternalPbrToMaterial(this.materials.parisWallStone, bundle.parisWall, {
+      normalScale: 0.9,
+      aoIntensity: 0.6,
+      color: 0xd9d2c3,
+    });
+    applyExternalPbrToMaterial(this.materials.parisSlateRoof, bundle.parisRoof, {
+      normalScale: 1.0,
+      aoIntensity: 0.6,
+      color: 0xb4bac4,
+      metalness: 0.06,
     });
 
     // 3. Hilltop ground (scanned dry grass/soil layer, tinted by vertex-colour masks)
@@ -884,6 +900,20 @@ export class MontfauconSceneController {
       alpha,
     );
     this.realismUniforms.uSunDir.value.copy(this.sunLight.position).normalize();
+    // Sun in-scattering tint for distant fog + drifting cloud shadows on the terrain
+    this.realismUniforms.uTime.value = this.elapsed;
+    _sunGlowTarget.set(atmo.sunGlowColor);
+    this.realismUniforms.uSunFogColor.value.lerp(_sunGlowTarget, alpha);
+    this.realismUniforms.uSunFogStrength.value = THREE.MathUtils.lerp(
+      this.realismUniforms.uSunFogStrength.value,
+      0.15 + atmo.sunGlowStrength * 0.9,
+      alpha,
+    );
+    this.realismUniforms.uCloudShadow.value = THREE.MathUtils.lerp(
+      this.realismUniforms.uCloudShadow.value,
+      atmo.cloudShadow,
+      alpha,
+    );
     const targetWetness =
       atmo.id === 'fog' ? 0.88 : atmo.id === 'overcast' ? 0.65 : atmo.id === 'dusk' ? 0.32 : 0.25;
     this.realismUniforms.uWetness.value = THREE.MathUtils.lerp(
@@ -1066,6 +1096,7 @@ export class MontfauconSceneController {
       currentAtmo.torchIntensity,
       this.fog.color,
       this.fog.density,
+      currentAtmo.rainIntensity,
     );
 
     // 3. Render & project 3D architectural hotspots

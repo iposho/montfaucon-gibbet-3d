@@ -44,6 +44,10 @@ export interface AtmospherePreset {
   godRayIntensity: number;
   /** Linear luminance threshold above which sky pixels feed the sun shafts. */
   godRayThreshold: number;
+  /** 0..1 drizzle intensity (GPU rain streaks); 0 disables the rain draw call. */
+  rainIntensity: number;
+  /** 0..1 darkening of terrain under drifting cloud shadows. */
+  cloudShadow: number;
 }
 
 export interface ArchitecturalHotspot {
@@ -158,6 +162,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     sunGlowStrength: 0.1,
     godRayIntensity: 0.12,
     godRayThreshold: 0.5,
+    rainIntensity: 0,
+    cloudShadow: 0.1,
   },
   dusk: {
     id: 'dusk',
@@ -182,6 +188,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     sunGlowStrength: 0.72,
     godRayIntensity: 0.4,
     godRayThreshold: 0.34,
+    rainIntensity: 0,
+    cloudShadow: 0.22,
   },
   fog: {
     id: 'fog',
@@ -206,6 +214,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     sunGlowStrength: 0.18,
     godRayIntensity: 0.65,
     godRayThreshold: 0.44,
+    rainIntensity: 0.55,
+    cloudShadow: 0,
   },
   night: {
     id: 'night',
@@ -230,6 +240,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     sunGlowStrength: 0.42,
     godRayIntensity: 0.2,
     godRayThreshold: 0.07,
+    rainIntensity: 0,
+    cloudShadow: 0,
   },
 };
 

@@ -9,6 +9,7 @@ export interface AtmosphereEffectsResult {
     torchIntensity: number,
     fogColor: THREE.Color,
     fogDensity: number,
+    rainIntensity: number,
   ) => void;
   dispose: () => void;
 }
@@ -372,9 +373,97 @@ export function buildAtmosphereEffects(
     }
   }
 
+  // =========================================================================
+  // 4. GPU RAIN STREAKS (1 LineSegments draw call; wraps in a box around the camera,
+  //    hidden entirely — zero GPU cost — when the preset has no rain)
+  // =========================================================================
+  const rainCount = isMobile ? 700 : 1800;
+  const RAIN_BOX = 26;
+  const rainPos = new Float32Array(rainCount * 2 * 3);
+  const rainEnd = new Float32Array(rainCount * 2);
+  const rainSeed = new Float32Array(rainCount * 2);
+  for (let i = 0; i < rainCount; i++) {
+    const x = rand();
+    const y = rand();
+    const z = rand();
+    const seed = rand();
+    for (let v = 0; v < 2; v++) {
+      const k = i * 2 + v;
+      rainPos[k * 3] = x;
+      rainPos[k * 3 + 1] = y;
+      rainPos[k * 3 + 2] = z;
+      rainEnd[k] = v;
+      rainSeed[k] = seed;
+    }
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  rainGeo.setAttribute('aEnd', new THREE.BufferAttribute(rainEnd, 1));
+  rainGeo.setAttribute('aSeed', new THREE.BufferAttribute(rainSeed, 1));
+  disposables.push(rainGeo);
+  const rainMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 0.55 },
+      uIntensity: { value: 0 },
+      uColor: { value: new THREE.Color('#cfd6dc') },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aEnd;
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uWind;
+      varying float vAlpha;
+      void main() {
+        const float BOX = ${RAIN_BOX.toFixed(1)};
+        vec3 slant = vec3(uWind * 1.6, -1.0, uWind * 0.5);
+        float fall = 9.0 + aSeed * 3.0;
+        // Position inside a camera-centred box; fract() wraps drops that leave it
+        vec3 p = position * BOX;
+        p += slant * fall * uTime;
+        vec3 centre = cameraPosition + vec3(0.0, -BOX * 0.25, 0.0);
+        p = mod(p - centre + BOX * 0.5, BOX) - BOX * 0.5 + centre;
+        // Streak: top vertex trails along the fall direction
+        p -= normalize(slant) * aEnd * 0.9;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        float dist = -mv.z;
+        // Fade drops in right at the lens and out toward the edge of the box
+        float fade = smoothstep(0.6, 3.0, dist) * (1.0 - smoothstep(BOX * 0.4, BOX * 0.55, dist));
+        vAlpha = (1.0 - aEnd * 0.85) * fade * 0.9;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uIntensity;
+      varying float vAlpha;
+      void main() {
+        gl_FragColor = vec4(uColor, vAlpha * uIntensity);
+      }
+    `,
+  });
+  disposables.push(rainMat);
+  let rainSmooth = 0;
+  const rain = new THREE.LineSegments(rainGeo, rainMat);
+  rain.frustumCulled = false;
+  rain.visible = false;
+  group.add(rain);
+
   return {
     group,
-    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity) => {
+    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity) => {
+      // Ease rain in/out when switching presets (frame-rate independent enough for a fade)
+      rainSmooth += (rainIntensity - rainSmooth) * 0.03;
+      rain.visible = rainSmooth > 0.01;
+      if (rain.visible) {
+        rainMat.uniforms.uTime.value = elapsed;
+        rainMat.uniforms.uWind.value = windStrength;
+        rainMat.uniforms.uIntensity.value = rainSmooth;
+        rainMat.uniforms.uColor.value.copy(fogColor).lerp(cTmp.setHex(0xffffff), 0.45);
+      }
+
       grassMat.uniforms.uTime.value = elapsed;
       grassMat.uniforms.uWind.value = windStrength;
       grassMat.uniforms.uFogColor.value.copy(fogColor);
