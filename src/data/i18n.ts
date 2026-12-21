@@ -168,7 +168,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Вместимость', value: 'до 45–60 казнённых в три яруса' },
         { label: 'Подвал-оссуарий (B)', value: 'Стрельчатый свод внутри цоколя, пролёт ~5,4 м' },
         { label: 'Колодец-люк (C)', value: 'Центральный квадратный люк ~1,4 × 1,4 м в полу площадки' },
-        { label: 'Вентиляция и доступ', value: 'Боковой арочный проём с железной решёткой + ворота лестницы' },
+        { label: 'Вентиляция и доступ', value: 'Стрельчатая арка с дубовой дверью (D) + открытая лестница (a) с парапетами' },
         { label: 'Расположение', value: 'Холм Монфокон, дорога на Мо (ныне X округ)' },
       ],
       timelineTitle: 'Хронология',
@@ -227,7 +227,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     cameras: {
       panorama: { label: 'Панорама холма', shortLabel: 'Панорама' },
       engraving: { label: 'Вид с госпиталя Сен-Луи (гравюра XVII в.)', shortLabel: 'Гравюра' },
-      entrance: { label: 'Парадный вход и лестница', shortLabel: 'Вход' },
+      entrance: { label: 'Лестница и цоколь', shortLabel: 'Вход' },
       vault: { label: 'Разрез цоколя и склеп', shortLabel: 'Склеп' },
       parisView: { label: 'Вид на средневековый Париж', shortLabel: 'На Париж' },
       aerial: { label: 'Полёт ворона (план)', shortLabel: 'Сверху' },
@@ -258,15 +258,15 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Каменный цоколь и сводчатый склеп',
         subtitle: 'Подземная костница (charnier)',
         description:
-          'Монументальный каменный массив (около 14 × 10–12 м и 4,6 м в высоту) защищал площадку от зверей и подкопов. Внутри находился стрельчатый сводчатый склеп-костница с железной решёткой сбоку и центральным люком в полу верхней площадки (C на плане Виолле-ле-Дюка), описанный Виктором Гюго в финале «Собора Парижской Богоматери».',
+          'Монументальный каменный массив (около 14 × 10–12 м и 4,6 м в высоту) с выступающим цокольным поясом и карнизом защищал площадку от зверей и подкопов. С западной стороны в него вела стрельчатая арка с дубовой дверью (D на плане Виолле-ле-Дюка), у основания которой грудились кости; внутри находился стрельчатый сводчатый склеп-костница и центральный люк в полу верхней площадки (C на плане), описанный Виктором Гюго в финале «Собора Парижской Богоматери».',
         dimensions: '14 × 12 м · высота цоколя 4,6 м',
       },
       stairs: {
-        title: 'Арочный портал и лестница',
-        subtitle: 'Запираемый вход на верхнюю площадку',
+        title: 'Открытая лестница и пилоны',
+        subtitle: 'Прямой подъём в проёме четвёртого фасада',
         description:
-          'На четвёртой, открытой стороне цоколя располагалась широкая каменная лестница, ведущая на мощёную платформу. Вход закрывался массивными двустворчатыми дубовыми воротами в каменной арке, не позволявшими бродячим собакам и посторонним проникать на помост.',
-        dimensions: 'Арочный портал · 18 каменных ступеней',
+          'На четвёртой, открытой стороне цоколя в кладку был врезан прямой проём шириной около 3,2 м. В нём поднимались 20 каменных ступеней к мощёной площадке. Снаружи лестницу обрамляли два высоких парапета с каменными козырьками, завершавшиеся у подножия квадратными пилонами с фигурными навершиями — как на разрезе и плане Виолле-ле-Дюка.',
+        dimensions: '20 каменных ступеней · 2 парапета с пилонами',
       },
       cross: {
         title: 'Придорожный каменный крест',
@@ -398,7 +398,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Capacity', value: '45–60 suspended bodies across 3 tiers' },
         { label: 'Ossuary Cellar (B)', value: 'Pointed Gothic barrel vault inside podium (~5.4 m span)' },
         { label: 'Charnel Well (C)', value: 'Central ~1.4 × 1.4 m stone trapdoor in upper courtyard' },
-        { label: 'Access & Grate', value: 'Side wrought-iron barred arch + lockable double oak gates' },
+        { label: 'Access & Grate', value: 'Pointed arch with an oak door (D) + open stair flanked by parapets and newels (a)' },
         { label: 'Location', value: 'Butte de Montfaucon, road to Meaux (10th arr.)' },
       ],
       timelineTitle: 'Historical Timeline',
@@ -457,7 +457,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     cameras: {
       panorama: { label: 'Hilltop Panorama', shortLabel: 'Panorama' },
       engraving: { label: 'View from Hôpital Saint-Louis (17th-c. engraving)', shortLabel: 'Engraving' },
-      entrance: { label: 'Arched Portal & Staircase', shortLabel: 'Entrance' },
+      entrance: { label: 'Staircase & Podium', shortLabel: 'Entrance' },
       vault: { label: 'Podium Cutaway & Charnel Vault', shortLabel: 'Vault' },
       parisView: { label: 'Vista of Medieval Paris', shortLabel: 'Paris' },
       aerial: { label: 'Raven’s View (Plan)', shortLabel: 'Aerial' },
@@ -488,15 +488,15 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Stone Podium & Charnel Vault',
         subtitle: 'Subterranean ossuary pit (charnier)',
         description:
-          'The thick masonry base (about 14 × 10–12 m and 4.6 m tall) protected the platform from animals and interference. Beneath it lay a pointed vaulted charnel house sealed by an iron grate on the side and a central trapdoor in the upper floor (marked C on Viollet-le-Duc’s plan)—immortalized in the ending of Victor Hugo’s Notre-Dame de Paris.',
+          'The thick masonry base (about 14 × 10–12 m and 4.6 m tall) with a projecting plinth course and cornice protected the platform from animals and interference. On its west side a pointed stone arch with an oak door (D on Viollet-le-Duc’s plan) opened into the charnel house, with a heap of bones at its foot; beneath the terrace lay a pointed vaulted charnel cellar with a central trapdoor (C)—immortalized in the ending of Victor Hugo’s Notre-Dame de Paris.',
         dimensions: '14 × 12 m · podium height 4.6 m',
       },
       stairs: {
-        title: 'Arched Portal & Stone Staircase',
-        subtitle: 'Lockable access to the upper platform',
+        title: 'Open Staircase & Newel Piers',
+        subtitle: 'Straight climb cut into the open fourth facade',
         description:
-          'On the open fourth side of the base, a wide stone staircase climbed to the paved terrace. The entrance was secured by heavy double oak doors beneath a stone arch to prevent stray dogs and trespassers from reaching the platform.',
-        dimensions: 'Arched gateway · 18 stone steps',
+          'A straight 3.2 m slot was cut through the masonry of the open fourth side of the podium. Twenty monolithic stone steps climbed through it to the paved terrace, flanked outside by two high parapets with stone copings ending in square newel piers with moulded caps, exactly as shown in Viollet-le-Duc’s section and plan.',
+        dimensions: '20 stone steps · 2 coped parapets with newels',
       },
       cross: {
         title: 'Roadside Stone Cross',
@@ -628,7 +628,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Capacité', value: '45 à 60 corps exposés sur 3 étages' },
         { label: 'Caveau-ossuaire (B)', value: 'Voûte en berceau brisé dans le massif (portée ~5,4 m)' },
         { label: 'Puits-trappe (C)', value: 'Trappe centrale en pierre (~1,4 × 1,4 m) sur la terrasse' },
-        { label: 'Accès et grille', value: 'Baie latérale grillagée en fer forgé + portail à deux vantaux' },
+        { label: 'Accès et grille', value: 'Arc brisé à porte en chêne (D) + escalier ouvert à parapets et piliers (a)' },
         { label: 'Emplacement', value: 'Butte de Montfaucon, route de Meaux (10e arr.)' },
       ],
       timelineTitle: 'Repères chronologiques',
@@ -687,7 +687,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     cameras: {
       panorama: { label: 'Panorama de la butte', shortLabel: 'Panorama' },
       engraving: { label: 'Vue depuis l’hôpital Saint-Louis (gravure XVIIe s.)', shortLabel: 'Gravure' },
-      entrance: { label: 'Portail voûté et escalier', shortLabel: 'Entrée' },
+      entrance: { label: 'Escalier et massif', shortLabel: 'Entrée' },
       vault: { label: 'Coupe du massif et caveau', shortLabel: 'Caveau' },
       parisView: { label: 'Vue sur le Paris médiéval', shortLabel: 'Paris' },
       aerial: { label: 'Vol de corbeau (plan)', shortLabel: 'Vue aérienne' },
@@ -718,15 +718,15 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Massif de pierre et caveau-charnier',
         subtitle: 'Fosse sépulcrale souterraine',
         description:
-          'L’épais massif maçonné (env. 14 × 10–12 m pour 4,6 m de haut) protégeait l’esplanade des bêtes et des intrusions. Il abritait un caveau en voûte brisée fermé d’une grille de fer latérale et percé d’une trappe centrale dans la plateforme (repère C chez Viollet-le-Duc), rendu célèbre par le dénouement de Notre-Dame de Paris de Victor Hugo.',
+          'L’épais massif maçonné (env. 14 × 10–12 m pour 4,6 m de haut), souligné d’un socle saillant et d’une corniche, protégeait l’esplanade des bêtes et des intrusions. À l’ouest, une arcade brisée fermée d’une porte en chêne (repère D chez Viollet-le-Duc) ouvrait sur le charnier, avec un tas d’ossements à son pied ; sous la terrasse se trouvait le caveau en voûte brisée percé d’une trappe centrale (repère C), rendu célèbre par le dénouement de Notre-Dame de Paris de Victor Hugo.',
         dimensions: '14 × 12 m · hauteur du massif 4,6 m',
       },
       stairs: {
-        title: 'Portail en arc et escalier',
-        subtitle: 'Accès fermé vers la plateforme supérieure',
+        title: 'Escalier ouvert et piliers',
+        subtitle: 'Montée droite dans l’entaille du quatrième côté',
         description:
-          'Sur le quatrième côté ouvert du massif, un large escalier de pierre permettait de monter sur la terrasse pavée. L’accès était clos par une lourde porte à deux vantaux en chêne sous un arc de pierre afin d’interdire l’entrée aux chiens errants et aux intrus.',
-        dimensions: 'Portail en arc · 18 marches de pierre',
+          'Une large entaille droite de 3,2 m était pratiquée dans la maçonnerie du quatrième côté du massif. Vingt marches monolithiques de pierre y montaient vers la terrasse dallée, encadrées à l’extérieur par deux hauts parapets à couvrement de pierre se terminant par des piliers carrés à chapeau mouluré, conformément à la coupe et au plan de Viollet-le-Duc.',
+        dimensions: '20 marches de pierre · 2 parapets à piliers',
       },
       cross: {
         title: 'Croix de chemin en pierre',

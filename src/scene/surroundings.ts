@@ -1368,39 +1368,7 @@ export function buildSurroundings(
     if (!faceTex) roadsideTravelers.push(traveler);
   }
 
-  // Asynchronously upgrade the 3 roadside travelers with the 120 KB Sketchfab hooded figure GLB
-  new GLTFLoader().load(
-    '/models/traveler.glb',
-    (gltf) => {
-      const src = gltf.scene;
-      const box = new THREE.Box3().setFromObject(src);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const targetH = 1.72;
-      const s = targetH / Math.max(0.01, size.y);
-
-      src.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
-
-      for (const tGroup of roadsideTravelers) {
-        tGroup.clear();
-        const clone = src.clone(true);
-        clone.scale.setScalar(s);
-        clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-        tGroup.add(clone);
-      }
-    },
-    undefined,
-    () => {
-      // Keep procedural travelers if GLB fails to load
-    },
-  );
+  // Keep procedural hooded medieval travelers with staffs (traveler.glb cleared & hid them)
 
   // 3b. Lived-in micro-details: limestone rubble, roadside stakes, cart wheel & broken planks
   group.add(buildMicroDetails(materials, trackGeo));

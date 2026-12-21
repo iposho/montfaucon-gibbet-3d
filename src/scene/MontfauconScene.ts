@@ -699,8 +699,10 @@ export class MontfauconSceneController {
     this.rimLight.intensity = THREE.MathUtils.lerp(this.rimLight.intensity, atmo.rimIntensity, alpha);
 
     this.fog.color.lerp(_fogColorTarget, alpha);
-    // Keep upper hilltop air crisper while valley height-fog pools below the mound
-    this.fog.density = THREE.MathUtils.lerp(this.fog.density, atmo.fogDensity * 0.65, alpha);
+    // Remove heavy fog during clear daytime presets; keep atmospheric haze for fog/dusk/night
+    const targetFogDensity =
+      atmo.id === 'fog' ? atmo.fogDensity * 0.85 : atmo.id === 'night' || atmo.id === 'dusk' ? atmo.fogDensity * 0.45 : atmo.fogDensity * 0.12;
+    this.fog.density = THREE.MathUtils.lerp(this.fog.density, targetFogDensity, alpha);
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.copy(this.fog.color);
     }
@@ -712,7 +714,7 @@ export class MontfauconSceneController {
     );
 
     const targetValleyFog =
-      atmo.id === 'fog' ? 0.048 : atmo.id === 'night' ? 0.032 : atmo.id === 'dusk' ? 0.028 : 0.022;
+      atmo.id === 'fog' ? 0.048 : atmo.id === 'night' ? 0.022 : atmo.id === 'dusk' ? 0.014 : 0.0;
     this.realismUniforms.uHeightFogDensity.value = THREE.MathUtils.lerp(
       this.realismUniforms.uHeightFogDensity.value,
       targetValleyFog,

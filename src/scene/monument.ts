@@ -251,17 +251,40 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     return g;
   };
 
-  // Core dimensions (meters) — aligned with Viollet-le-Duc / Sauval (~14×12m base, ~4.6m podium, ~9.8m piers)
+  // Core dimensions (meters) — aligned with Viollet-le-Duc's plate (1) & plan (b):
+  // ~14×12 m masonry podium, 4.6 m high, 16 piers of ~9.8 m, a straight open staircase
+  // cut into the front (+Z) face between two high coped parapets, and the pointed-arch
+  // charnel doorway on the west (-X) face.
   const W = 14.4;
   const D = 12.4;
   const H_PODIUM = 4.6;
-  const BASE_DEPTH = 1.4;
 
   const PODIUM_TILE_U = 5.4;
   const PODIUM_TILE_V = H_PODIUM;
   const CORNICE_TILE = 2.4;
   const OAK_TILE_U = 2.6;
   const OAK_TILE_V = 0.8;
+
+  // Podium articulation: projecting plinth course, coursed ashlar wall, overhanging cornice
+  const PLINTH_H = 0.5;
+  const PLINTH_OUT = 0.16;
+  const CORNICE_H = 0.34;
+  const WALL_TOP_Y = H_PODIUM - CORNICE_H;
+  const CORE_BOTTOM_Y = -0.7;
+
+  // Stair well per Viollet-le-Duc plan (a): 3.2 m slot cut through the front face between
+  // the two front corner piers, flanked by projecting coped parapets ending in newel piers
+  const stairSlotHalfW = 1.6;
+  const stairInnerZ = 2.3;
+  const stairFootZ = 8.9;
+  const stairStepCount = 20;
+  const stairStepRise = H_PODIUM / stairStepCount;
+  const stairStepRun = (stairFootZ - stairInnerZ) / stairStepCount;
+  const stairTreadW = stairSlotHalfW * 2 - 0.2;
+  const parapetT = 0.55;
+  const parapetOuterX = stairSlotHalfW + parapetT;
+  const parapetEndZ = 9.35;
+  const parapetTopY = H_PODIUM + 0.06;
 
   // Dark recessed mortar core material (sits slightly recessed behind physical 3D stone blocks!)
   const mortarCoreMat = new THREE.MeshStandardMaterial({
@@ -283,9 +306,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     polygonOffsetUnits: -1,
   });
   ownedMats.push(contactMat);
-  const contactPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(W + 6.4, D + 6.4)), contactMat);
+  const contactPlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(W + 8.4, D + 10.4)), contactMat);
   contactPlane.rotation.x = -Math.PI / 2;
-  contactPlane.position.set(0, 0.03, 0.3);
+  contactPlane.position.set(0, 0.03, 1.4);
   group.add(contactPlane);
 
   // =========================================================================
@@ -294,57 +317,127 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   const podiumGroup = new THREE.Group();
   group.add(podiumGroup);
 
+  // Buried footing course (kept below grade so no slab ledge ever reads at the base)
   const foundation = new THREE.Mesh(
-    trackGeo(createMetricBox(W + 0.9, BASE_DEPTH + 0.55, D + 0.9, PODIUM_TILE_U, PODIUM_TILE_V)),
+    trackGeo(createMetricBox(W + 0.34, 1.5, D + 0.34, PODIUM_TILE_U, PODIUM_TILE_V)),
     materials.podiumStone,
   );
-  foundation.position.set(0, -BASE_DEPTH / 2 + 0.15, 0);
+  foundation.position.set(0, -0.75, 0);
   foundation.receiveShadow = true;
   foundation.castShadow = true;
   podiumGroup.add(foundation);
 
   const wallT = 1.35;
-  const stairHalfW = 1.65;
-  const frontSideW = W / 2 - stairHalfW;
 
   // Slightly recessed inner backing walls (so physical 3D stone courses cast real micro-shadows
   // into real recessed dark mortar seams with zero light leaks!)
   const coreInset = 0.06;
+  const coreH = WALL_TOP_Y - CORE_BOTTOM_Y;
+  const coreMidY = (WALL_TOP_Y + CORE_BOTTOM_Y) / 2;
+
   const backWall = new THREE.Mesh(
-    trackGeo(createMetricBox(W - coreInset * 2, H_PODIUM, wallT, PODIUM_TILE_U, PODIUM_TILE_V)),
+    trackGeo(createMetricBox(W - coreInset * 2, coreH, wallT, PODIUM_TILE_U, PODIUM_TILE_V)),
     mortarCoreMat,
   );
-  backWall.position.set(0, H_PODIUM / 2, -D / 2 + wallT / 2 + coreInset);
+  backWall.position.set(0, coreMidY, -D / 2 + wallT / 2 + coreInset);
   backWall.castShadow = true;
   backWall.receiveShadow = true;
   podiumGroup.add(backWall);
 
   const rightWall = new THREE.Mesh(
-    trackGeo(createMetricBox(wallT, H_PODIUM, D - wallT * 2 + 0.1, PODIUM_TILE_U, PODIUM_TILE_V)),
+    trackGeo(createMetricBox(wallT, coreH, D - wallT * 2 + 0.1, PODIUM_TILE_U, PODIUM_TILE_V)),
     mortarCoreMat,
   );
-  rightWall.position.set(W / 2 - wallT / 2 - coreInset, H_PODIUM / 2, 0);
+  rightWall.position.set(W / 2 - wallT / 2 - coreInset, coreMidY, 0);
   rightWall.castShadow = true;
   rightWall.receiveShadow = true;
   podiumGroup.add(rightWall);
 
-  const frontWallLeft = new THREE.Mesh(
-    trackGeo(createMetricBox(frontSideW - coreInset, H_PODIUM, wallT, PODIUM_TILE_U, PODIUM_TILE_V)),
-    mortarCoreMat,
+  // Small horizontal stone-framed ventilation window on the right (+X) podium wall into the ossuary
+  const winZ = -0.4;
+  const winY = 2.45;
+  const winW = 0.88;
+  const winH = 0.42;
+  const winX = W / 2 + 0.14;
+  const winDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x161411,
+    roughness: 0.98,
+    metalness: 0.0,
+  });
+  ownedMats.push(winDarkMat);
+  const winRecess = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.06, winH, winW)),
+    winDarkMat,
   );
-  frontWallLeft.position.set(-W / 2 + frontSideW / 2 + coreInset * 0.5, H_PODIUM / 2, D / 2 - wallT / 2 - coreInset);
-  frontWallLeft.castShadow = true;
-  frontWallLeft.receiveShadow = true;
-  podiumGroup.add(frontWallLeft);
+  winRecess.position.set(winX, winY, winZ);
+  podiumGroup.add(winRecess);
 
-  const frontWallRight = new THREE.Mesh(
-    trackGeo(createMetricBox(frontSideW - coreInset, H_PODIUM, wallT, PODIUM_TILE_U, PODIUM_TILE_V)),
-    mortarCoreMat,
+  const winFrameDepth = 0.18;
+  const winFrameX = winX + 0.04;
+  const winSill = new THREE.Mesh(
+    trackGeo(createMetricBox(winFrameDepth, 0.1, winW + 0.24, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
   );
-  frontWallRight.position.set(W / 2 - frontSideW / 2 - coreInset * 0.5, H_PODIUM / 2, D / 2 - wallT / 2 - coreInset);
-  frontWallRight.castShadow = true;
-  frontWallRight.receiveShadow = true;
-  podiumGroup.add(frontWallRight);
+  winSill.position.set(winFrameX, winY - winH / 2 - 0.04, winZ);
+  winSill.castShadow = true;
+  podiumGroup.add(winSill);
+
+  const winLintel = new THREE.Mesh(
+    trackGeo(createMetricBox(winFrameDepth, 0.1, winW + 0.24, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
+  );
+  winLintel.position.set(winFrameX, winY + winH / 2 + 0.04, winZ);
+  winLintel.castShadow = true;
+  podiumGroup.add(winLintel);
+
+  for (const s of [-1, 1] as const) {
+    const jamb = new THREE.Mesh(
+      trackGeo(createMetricBox(winFrameDepth, winH + 0.02, 0.1, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    jamb.position.set(winFrameX, winY, winZ + s * (winW / 2 + 0.06));
+    jamb.castShadow = true;
+    podiumGroup.add(jamb);
+  }
+
+  for (const bOff of [-0.24, 0, 0.24]) {
+    const wBar = new THREE.Mesh(
+      trackGeo(new THREE.CylinderGeometry(0.018, 0.018, winH, 6)),
+      materials.wroughtIron,
+    );
+    wBar.position.set(winX + 0.06, winY, winZ + bOff);
+    podiumGroup.add(wBar);
+  }
+
+  // Front (+Z) core walls flank the open stair slot
+  const frontSideW = W / 2 - stairSlotHalfW;
+  for (const side of [-1, 1] as const) {
+    const frontWall = new THREE.Mesh(
+      trackGeo(createMetricBox(frontSideW - coreInset, coreH, wallT, PODIUM_TILE_U, PODIUM_TILE_V)),
+      mortarCoreMat,
+    );
+    frontWall.position.set(
+      side * (stairSlotHalfW + (frontSideW - coreInset) / 2),
+      coreMidY,
+      D / 2 - wallT / 2 - coreInset,
+    );
+    frontWall.castShadow = true;
+    frontWall.receiveShadow = true;
+    podiumGroup.add(frontWall);
+  }
+
+  // Stair-slot side walls inside the podium (the vault's own +Z wall seals the slot end)
+  const slotCoreLen = D / 2 - wallT - coreInset - stairInnerZ + 0.1;
+  for (const side of [-1, 1] as const) {
+    const slotWall = new THREE.Mesh(
+      trackGeo(createMetricBox(0.4, coreH, slotCoreLen, PODIUM_TILE_U, PODIUM_TILE_V)),
+      mortarCoreMat,
+    );
+    slotWall.position.set(side * (stairSlotHalfW + 0.2), coreMidY, stairInnerZ - 0.05 + slotCoreLen / 2);
+    slotWall.castShadow = true;
+    slotWall.receiveShadow = true;
+    podiumGroup.add(slotWall);
+  }
 
   // Collect all physical 3D ashlar blocks for solid podium + pillars (rendered in 1 InstancedMesh!)
   const solidBlocks: BlockPlacement[] = [];
@@ -363,18 +456,18 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       yEnd: number;
       rows: number;
       thickness: number;
-      skipCheck?: (along: number, y: number) => boolean;
+      avoid?: (y: number) => [number, number] | null;
     },
   ) {
-    const span = opts.end - opts.start;
     const rowH = (opts.yEnd - opts.yStart) / opts.rows;
     const mortarGap = 0.018;
 
     for (let r = 0; r < opts.rows; r++) {
       const yCenter = opts.yStart + (r + 0.5) * rowH;
-      const isPlinth = yCenter < 0.85;
-      const avgBlockLen = isPlinth ? 1.15 : 0.86;
+      const isPlinth = yCenter < PLINTH_H + 0.05;
+      const avgBlockLen = isPlinth ? 1.35 : 0.92;
       const stagger = (r % 2) * (avgBlockLen * 0.48);
+      const avoidRange = opts.avoid ? opts.avoid(yCenter) : null;
 
       let cursor = opts.start - stagger;
       while (cursor < opts.end - 0.05) {
@@ -383,54 +476,77 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const segEnd = Math.min(opts.end, cursor + rawLen);
         cursor += rawLen;
 
-        const len = segEnd - segStart;
-        if (len < 0.24) continue;
+        // Trim the segment against an opening (e.g. the pointed cellar arch) so no block pokes into it
+        const pieces: [number, number][] = [];
+        if (avoidRange && segEnd > avoidRange[0] && segStart < avoidRange[1]) {
+          if (segStart < avoidRange[0]) pieces.push([segStart, avoidRange[0]]);
+          if (segEnd > avoidRange[1]) pieces.push([avoidRange[1], segEnd]);
+        } else {
+          pieces.push([segStart, segEnd]);
+        }
 
-        const mid = (segStart + segEnd) * 0.5;
-        if (opts.skipCheck && opts.skipCheck(mid, yCenter)) continue;
+        for (const [p0, p1] of pieces) {
+          const len = p1 - p0;
+          if (len < 0.24) continue;
 
-        // Organic hand-laid physical relief (±2.6cm protrusion variance & tiny tilt)
-        const protrude = (rand() - 0.45) * 0.048 + (isPlinth ? 0.14 : 0);
-        const depth = opts.thickness;
-        const posNormal = opts.fixedCoord + opts.normalSign * (protrude - depth * 0.35);
+          const mid = (p0 + p1) * 0.5;
 
-        const pos: [number, number, number] =
-          opts.axis === 'x' ? [mid, yCenter, posNormal] : [posNormal, yCenter, mid];
-        const scale: [number, number, number] =
-          opts.axis === 'x'
-            ? [len - mortarGap, rowH - mortarGap, depth]
-            : [depth, rowH - mortarGap, len - mortarGap];
-        const rot: [number, number, number] = [
-          (rand() - 0.5) * 0.018,
-          (rand() - 0.5) * 0.018,
-          (rand() - 0.5) * 0.018,
-        ];
+          // Organic hand-laid physical relief (±2.6cm protrusion variance & tiny tilt)
+          const protrude = (rand() - 0.45) * 0.048 + (isPlinth ? 0.14 : 0);
+          const depth = opts.thickness;
+          const posNormal = opts.fixedCoord + opts.normalSign * (protrude - depth * 0.35);
 
-        targetList.push({
-          pos,
-          scale,
-          rot,
-          colorHex: pickLimestoneBlockTint(rand, yCenter),
-        });
+          const pos: [number, number, number] =
+            opts.axis === 'x' ? [mid, yCenter, posNormal] : [posNormal, yCenter, mid];
+          const scale: [number, number, number] =
+            opts.axis === 'x'
+              ? [len - mortarGap, rowH - mortarGap, depth]
+              : [depth, rowH - mortarGap, len - mortarGap];
+          const rot: [number, number, number] = [
+            (rand() - 0.5) * 0.018,
+            (rand() - 0.5) * 0.018,
+            (rand() - 0.5) * 0.018,
+          ];
+
+          targetList.push({
+            pos,
+            scale,
+            rot,
+            colorHex: pickLimestoneBlockTint(rand, yCenter),
+          });
+        }
       }
     }
   }
 
   const archCenterZ = -0.4;
-  const archR = 1.32;
-  const archSpringY = 1.35;
+  const archR = 1.5;
+  const archSpringY = 1.3;
+  const archApexY = 3.72;
 
-  // Populate Back (-Z) podium facade: 2 plinth courses + 9 main courses
+  const pointedArchHalfSpanAtY = (y: number): number => {
+    if (y <= archSpringY) return archR;
+    if (y >= archApexY) return 0;
+    const t = Math.min(1, Math.max(0, (y - archSpringY) / (archApexY - archSpringY)));
+    return archR * Math.pow(1 - t, 0.72);
+  };
+
+  // Common plinth/high-wall course bookkeeping per facade
+  const plinthY0 = -0.15;
+  const plinthY1 = PLINTH_H;
+  const wallRows = 9;
+
+  // Populate Back (-Z) podium facade: projecting plinth course + 9 main courses
   addWallAshlarCourses(solidBlocks, {
     axis: 'x',
     start: -W / 2 - 0.08,
     end: W / 2 + 0.08,
     fixedCoord: -D / 2,
     normalSign: -1,
-    yStart: 0.0,
-    yEnd: 0.82,
-    rows: 2,
-    thickness: 0.36,
+    yStart: plinthY0,
+    yEnd: plinthY1,
+    rows: 1,
+    thickness: 0.42,
   });
   addWallAshlarCourses(solidBlocks, {
     axis: 'x',
@@ -438,9 +554,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     end: W / 2 + 0.04,
     fixedCoord: -D / 2,
     normalSign: -1,
-    yStart: 0.82,
-    yEnd: H_PODIUM - 0.24,
-    rows: 8,
+    yStart: PLINTH_H,
+    yEnd: WALL_TOP_Y,
+    rows: wallRows,
     thickness: 0.32,
   });
 
@@ -451,10 +567,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     end: D / 2 + 0.08,
     fixedCoord: W / 2,
     normalSign: 1,
-    yStart: 0.0,
-    yEnd: 0.82,
-    rows: 2,
-    thickness: 0.36,
+    yStart: plinthY0,
+    yEnd: plinthY1,
+    rows: 1,
+    thickness: 0.42,
   });
   addWallAshlarCourses(solidBlocks, {
     axis: 'z',
@@ -462,16 +578,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     end: D / 2 + 0.04,
     fixedCoord: W / 2,
     normalSign: 1,
-    yStart: 0.82,
-    yEnd: H_PODIUM - 0.24,
-    rows: 8,
+    yStart: PLINTH_H,
+    yEnd: WALL_TOP_Y,
+    rows: wallRows,
     thickness: 0.32,
   });
 
-  // Populate Front (+Z) split podium facades (left and right of staircase)
+  // Populate Front (+Z) podium facade: split around the open stair slot and its parapets
   for (const [xs, xe] of [
-    [-W / 2 - 0.06, -stairHalfW],
-    [stairHalfW, W / 2 + 0.06],
+    [-W / 2 - 0.06, -parapetOuterX],
+    [parapetOuterX, W / 2 + 0.06],
   ]) {
     addWallAshlarCourses(solidBlocks, {
       axis: 'x',
@@ -479,10 +595,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       end: xe,
       fixedCoord: D / 2,
       normalSign: 1,
-      yStart: 0.0,
-      yEnd: 0.82,
-      rows: 2,
-      thickness: 0.36,
+      yStart: plinthY0,
+      yEnd: plinthY1,
+      rows: 1,
+      thickness: 0.42,
     });
     addWallAshlarCourses(solidBlocks, {
       axis: 'x',
@@ -490,55 +606,95 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       end: xe,
       fixedCoord: D / 2,
       normalSign: 1,
-      yStart: 0.82,
-      yEnd: H_PODIUM - 0.24,
-      rows: 8,
+      yStart: PLINTH_H,
+      yEnd: WALL_TOP_Y,
+      rows: wallRows,
       thickness: 0.32,
     });
   }
 
-  // Heavy overhanging weathered cornice coping slabs ringing the top of the podium (y = 4.48..4.76)
-  const corniceY = H_PODIUM - 0.06;
-  const corniceThickness = 0.28;
-  // Back cornice blocks
-  for (let x = -W / 2 - 0.15; x < W / 2 + 0.15; x += 1.05) {
-    solidBlocks.push({
-      pos: [x + 0.5, corniceY, -D / 2 - 0.08],
-      scale: [1.02, corniceThickness, 0.72],
-      rot: [(rand() - 0.5) * 0.015, (rand() - 0.5) * 0.012, (rand() - 0.5) * 0.012],
-      colorHex: pickLimestoneBlockTint(rand, corniceY),
+  // Projecting stair parapets: outer faces (+/-X) and slot-lining inner faces
+  for (const side of [-1, 1] as const) {
+    addWallAshlarCourses(solidBlocks, {
+      axis: 'z',
+      start: D / 2 - 0.08,
+      end: parapetEndZ - 0.02,
+      fixedCoord: side * parapetOuterX,
+      normalSign: side,
+      yStart: plinthY0,
+      yEnd: plinthY1,
+      rows: 1,
+      thickness: 0.42,
+    });
+    addWallAshlarCourses(solidBlocks, {
+      axis: 'z',
+      start: D / 2 - 0.04,
+      end: parapetEndZ - 0.02,
+      fixedCoord: side * parapetOuterX,
+      normalSign: side,
+      yStart: PLINTH_H,
+      yEnd: parapetTopY,
+      rows: wallRows,
+      thickness: 0.32,
+    });
+    addWallAshlarCourses(solidBlocks, {
+      axis: 'z',
+      start: stairInnerZ,
+      end: D / 2 - 0.02,
+      fixedCoord: side * stairSlotHalfW,
+      normalSign: (-side) as 1 | -1,
+      yStart: PLINTH_H,
+      yEnd: H_PODIUM,
+      rows: wallRows,
+      thickness: 0.3,
+    });
+    addWallAshlarCourses(solidBlocks, {
+      axis: 'z',
+      start: D / 2 - 0.02,
+      end: parapetEndZ - 0.02,
+      fixedCoord: side * stairSlotHalfW,
+      normalSign: (-side) as 1 | -1,
+      yStart: PLINTH_H,
+      yEnd: parapetTopY,
+      rows: wallRows,
+      thickness: 0.3,
     });
   }
-  // Right & Left cornice blocks
-  for (const side of [-1, 1]) {
-    for (let z = -D / 2 - 0.12; z < D / 2 + 0.12; z += 1.02) {
-      const target = side === -1 ? cutawayBlocks : solidBlocks;
-      target.push({
-        pos: [side * (W / 2 + 0.08), corniceY, z + 0.48],
-        scale: [0.72, corniceThickness, 0.99],
-        rot: [(rand() - 0.5) * 0.015, (rand() - 0.5) * 0.012, (rand() - 0.5) * 0.012],
-        colorHex: pickLimestoneBlockTint(rand, corniceY),
-      });
-    }
-  }
-  // Front cornice blocks
-  for (const [xs, xe] of [
-    [-W / 2 - 0.12, -stairHalfW - 0.15],
-    [stairHalfW + 0.15, W / 2 + 0.12],
-  ]) {
-    for (let x = xs; x < xe; x += 1.02) {
-      const w = Math.min(1.0, xe - x);
-      if (w < 0.25) continue;
-      solidBlocks.push({
-        pos: [x + w * 0.5, corniceY, D / 2 + 0.08],
-        scale: [w - 0.02, corniceThickness, 0.72],
-        rot: [(rand() - 0.5) * 0.015, (rand() - 0.5) * 0.012, (rand() - 0.5) * 0.012],
-        colorHex: pickLimestoneBlockTint(rand, corniceY),
-      });
-    }
-  }
 
-  // Left (-X) wall with arched charnel cellar opening (supports smooth cutaway reveal)
+  // Heavy overhanging weathered cornice slabs ringing the top of the podium (y = 4.26..4.60)
+  const corniceY = H_PODIUM - CORNICE_H / 2;
+  const corniceDepth = 0.62;
+  const addCorniceRun = (
+    target: BlockPlacement[],
+    axis: 'x' | 'z',
+    start: number,
+    end: number,
+    faceCoord: number,
+    normalSign: 1 | -1,
+  ) => {
+    const centerOff = faceCoord + normalSign * (PLINTH_OUT - corniceDepth / 2);
+    let cursor = start;
+    while (cursor < end - 0.2) {
+      const len = Math.min(1.18, end - cursor);
+      if (len < 0.3) break;
+      const mid = cursor + len / 2;
+      target.push({
+        pos: axis === 'x' ? [mid, corniceY, centerOff] : [centerOff, corniceY, mid],
+        scale: axis === 'x' ? [len - 0.02, CORNICE_H, corniceDepth] : [corniceDepth, CORNICE_H, len - 0.02],
+        rot: [(rand() - 0.5) * 0.014, (rand() - 0.5) * 0.012, (rand() - 0.5) * 0.012],
+        colorHex: pickLimestoneBlockTint(rand, corniceY),
+      });
+      cursor += len;
+    }
+  };
+  addCorniceRun(solidBlocks, 'x', -W / 2 - PLINTH_OUT, W / 2 + PLINTH_OUT, -D / 2, -1);
+  addCorniceRun(cutawayBlocks, 'z', -D / 2 + PLINTH_OUT, D / 2 - PLINTH_OUT, -W / 2, -1);
+  addCorniceRun(solidBlocks, 'z', -D / 2 + PLINTH_OUT, D / 2 - PLINTH_OUT, W / 2, 1);
+  addCorniceRun(solidBlocks, 'x', -W / 2 - PLINTH_OUT, -parapetOuterX - 0.02, D / 2, 1);
+  addCorniceRun(solidBlocks, 'x', parapetOuterX + 0.02, W / 2 + PLINTH_OUT, D / 2, 1);
+
+  // Left (-X) wall with the pointed-arch charnel doorway (D on Viollet-le-Duc's plan).
+  // Whole group fades out in cutaway mode to reveal the cellar vault.
   const cutawayWallGroup = new THREE.Group();
   podiumGroup.add(cutawayWallGroup);
 
@@ -552,13 +708,18 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // rotateY(+PI/2) maps shape +X to world -Z, so negate archCenterZ in shape coordinates
   const shapeArchX = -archCenterZ;
-  const archHole = new THREE.Path();
-  archHole.moveTo(shapeArchX - archR, 0);
-  archHole.lineTo(shapeArchX - archR, archSpringY);
-  archHole.absarc(shapeArchX, archSpringY, archR, Math.PI, 0, true);
-  archHole.lineTo(shapeArchX + archR, 0);
-  archHole.closePath();
-  leftWallShape.holes.push(archHole);
+  const tracePointedArch = (halfSpan: number, springY: number, apexY: number): THREE.Path => {
+    const p = new THREE.Path();
+    const rise = apexY - springY;
+    p.moveTo(shapeArchX - halfSpan, 0);
+    p.lineTo(shapeArchX - halfSpan, springY);
+    p.quadraticCurveTo(shapeArchX - halfSpan * 0.86, springY + rise * 0.78, shapeArchX, apexY);
+    p.quadraticCurveTo(shapeArchX + halfSpan * 0.86, springY + rise * 0.78, shapeArchX + halfSpan, springY);
+    p.lineTo(shapeArchX + halfSpan, 0);
+    p.closePath();
+    return p;
+  };
+  leftWallShape.holes.push(tracePointedArch(archR, archSpringY, archApexY));
 
   const leftWallGeo = trackGeo(
     new THREE.ExtrudeGeometry(leftWallShape, {
@@ -579,13 +740,12 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   leftWallMesh.receiveShadow = true;
   cutawayWallGroup.add(leftWallMesh);
 
-  // Physical 3D ashlar blocks wrapping the Left (-X) wall tightly around the arched cellar portal
-  const skipLeftOpenings = (z: number, y: number): boolean => {
-    const dz = z - archCenterZ;
-    // Skip blocks overlapping the semicircular arch opening
-    if (Math.abs(dz) < archR + 0.24 && y < archSpringY + 0.08) return true;
-    if (y >= archSpringY && Math.hypot(dz, y - archSpringY) < archR + 0.22) return true;
-    return false;
+  // Physical 3D ashlar blocks wrapping the Left (-X) wall, neatly trimmed around the pointed portal
+  const avoidLeftOpening = (y: number): [number, number] | null => {
+    if (y > archApexY) return null;
+    const halfSpan = pointedArchHalfSpanAtY(y);
+    if (halfSpan < 0.01) return null;
+    return [archCenterZ - halfSpan - 0.02, archCenterZ + halfSpan + 0.02];
   };
   addWallAshlarCourses(cutawayBlocks, {
     axis: 'z',
@@ -593,11 +753,14 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     end: D / 2 + 0.08,
     fixedCoord: -W / 2,
     normalSign: -1,
-    yStart: 0.0,
-    yEnd: 0.82,
-    rows: 2,
-    thickness: 0.36,
-    skipCheck: skipLeftOpenings,
+    yStart: plinthY0,
+    yEnd: plinthY1,
+    rows: 1,
+    thickness: 0.42,
+    avoid: (y) => {
+      const r = avoidLeftOpening(y);
+      return r ? [r[0] - 0.45, r[1] + 0.45] : null;
+    },
   });
   addWallAshlarCourses(cutawayBlocks, {
     axis: 'z',
@@ -605,84 +768,224 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     end: D / 2 + 0.04,
     fixedCoord: -W / 2,
     normalSign: -1,
-    yStart: 0.82,
-    yEnd: H_PODIUM - 0.24,
-    rows: 8,
+    yStart: PLINTH_H,
+    yEnd: WALL_TOP_Y,
+    rows: wallRows,
     thickness: 0.32,
-    skipCheck: skipLeftOpenings,
+    avoid: avoidLeftOpening,
   });
 
-  // Carved radial stone voussoirs framing the cellar arch
-  const voussoirCount = 13;
-  for (let v = 0; v < voussoirCount; v++) {
-    const a = Math.PI - ((v + 0.5) / voussoirCount) * Math.PI;
-    const isKey = v === 6;
-    const rOff = isKey ? archR + 0.23 : archR + 0.19;
-    const vx = -W / 2 - (isKey ? 0.08 : 0.04);
-    const vy = archSpringY + Math.sin(a) * rOff;
-    const vz = archCenterZ + Math.cos(a) * rOff;
-    cutawayBlocks.push({
-      pos: [vx, vy, vz],
-      scale: isKey ? [0.42, 0.48, 0.44] : [0.38, 0.42, 0.4],
-      rot: [-a + Math.PI / 2, 0, 0],
-      colorHex: pickLimestoneBlockTint(rand, vy),
-    });
-  }
+  // Moulded pointed archivolt ring projecting from the west face (plate 1)
+  const outerArchR = archR + 0.42;
+  const outerArchApex = archApexY + 0.42;
+  const outerArchRise = outerArchApex - archSpringY;
+  const archRingShape = new THREE.Shape();
+  archRingShape.moveTo(shapeArchX - outerArchR, 0);
+  archRingShape.lineTo(shapeArchX - outerArchR, archSpringY);
+  archRingShape.quadraticCurveTo(shapeArchX - outerArchR * 0.86, archSpringY + outerArchRise * 0.78, shapeArchX, outerArchApex);
+  archRingShape.quadraticCurveTo(shapeArchX + outerArchR * 0.86, archSpringY + outerArchRise * 0.78, shapeArchX + outerArchR, archSpringY);
+  archRingShape.lineTo(shapeArchX + outerArchR, 0);
+  archRingShape.closePath();
+  archRingShape.holes.push(tracePointedArch(archR - 0.04, archSpringY, archApexY - 0.04));
 
-  // Wrought-iron barred cellar grate recessed inside the left arch
-  const grateGroup = new THREE.Group();
-  const barGeo = trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 2.7, 6));
-  syncAoUv1(barGeo);
-  for (let b = -5; b <= 5; b++) {
-    const bz = archCenterZ + b * 0.22;
-    const dz = bz - archCenterZ;
-    const maxH = archSpringY + Math.sqrt(Math.max(0.04, archR * archR - dz * dz));
-    const bar = new THREE.Mesh(barGeo, materials.wroughtIron);
-    bar.scale.y = maxH / 2.7;
-    bar.position.set(-W / 2 + 0.35, maxH / 2, bz);
-    bar.castShadow = true;
-    grateGroup.add(bar);
-  }
-  for (const cy of [0.55, 1.35, 2.05]) {
-    const halfSpan = cy > archSpringY ? Math.sqrt(Math.max(0.1, archR * archR - (cy - archSpringY) ** 2)) : archR;
-    const hBar = new THREE.Mesh(
-      trackGeo(createMetricBox(0.06, 0.07, halfSpan * 2, 1.2, 1.2)),
-      materials.wroughtIron,
-    );
-    hBar.position.set(-W / 2 + 0.35, cy, archCenterZ);
-    grateGroup.add(hBar);
-  }
-  cutawayWallGroup.add(grateGroup);
-
-  // Upper flagged stone courtyard deck (3-piece slab leaving the entrance stairwell opening clear)
-  const deckW = W - 0.25;
-  const deckD = D - 0.25;
-  const stairOpenHalfW = 1.56;
-  const stairOpenEndZ = 2.15;
-  const deckBackD = stairOpenEndZ + deckD / 2;
-  const deckSideW = deckW / 2 - stairOpenHalfW;
-  const deckSideD = deckD / 2 - stairOpenEndZ;
-
-  const deckBack = new THREE.Mesh(
-    trackGeo(createMetricBox(deckW, 0.36, deckBackD, 4.2, 4.2)),
-    materials.courtyardStone,
+  const archRingGeo = trackGeo(
+    new THREE.ExtrudeGeometry(archRingShape, {
+      depth: 0.34,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.025,
+      bevelSegments: 2,
+      curveSegments: 20,
+    }),
   );
-  deckBack.position.set(0, H_PODIUM - 0.16, -deckD / 2 + deckBackD / 2);
-  deckBack.receiveShadow = true;
-  podiumGroup.add(deckBack);
+  archRingGeo.rotateY(Math.PI / 2);
+  const arUv = archRingGeo.attributes.uv;
+  for (let i = 0; i < arUv.count; i++) {
+    arUv.setXY(i, arUv.getX(i) / CORNICE_TILE, arUv.getY(i) / CORNICE_TILE);
+  }
+  syncAoUv1(archRingGeo);
+  const archRing = new THREE.Mesh(archRingGeo, materials.podiumCutawayStone);
+  archRing.position.set(-W / 2 - 0.2, 0, 0);
+  archRing.castShadow = true;
+  archRing.receiveShadow = true;
+  cutawayWallGroup.add(archRing);
 
-  for (const side of [-1, 1]) {
-    const deckSide = new THREE.Mesh(
-      trackGeo(createMetricBox(deckSideW, 0.36, deckSideD, 4.2, 4.2)),
-      materials.courtyardStone,
+  // Carved keystone at the apex of the pointed arch
+  cutawayBlocks.push({
+    pos: [-W / 2 - 0.06, outerArchApex - 0.16, archCenterZ],
+    scale: [0.4, 0.62, 0.46],
+    rot: [0, 0, 0],
+    colorHex: pickLimestoneBlockTint(rand, outerArchApex - 0.16),
+  });
+
+  // Heavy threshold sill at the foot of the charnel arch
+  const archSill = new THREE.Mesh(
+    trackGeo(createMetricBox(0.85, 0.18, archR * 2 + 0.7, CORNICE_TILE, CORNICE_TILE)),
+    materials.podiumCutawayStone,
+  );
+  archSill.position.set(-W / 2 - 0.05, 0.07, archCenterZ);
+  archSill.castShadow = true;
+  archSill.receiveShadow = true;
+  cutawayWallGroup.add(archSill);
+
+  // Recessed stone screen lining the deep arch reveal (coursed brick-like lining on plate 1)
+  const recessHalf = archR + 0.02;
+  const recessRise = archApexY - archSpringY;
+  const recessShape = new THREE.Shape();
+  recessShape.moveTo(shapeArchX - recessHalf, 0);
+  recessShape.lineTo(shapeArchX - recessHalf, archSpringY);
+  recessShape.quadraticCurveTo(shapeArchX - recessHalf * 0.86, archSpringY + recessRise * 0.78, shapeArchX, archApexY);
+  recessShape.quadraticCurveTo(shapeArchX + recessHalf * 0.86, archSpringY + recessRise * 0.78, shapeArchX + recessHalf, archSpringY);
+  recessShape.lineTo(shapeArchX + recessHalf, 0);
+  recessShape.closePath();
+  const recessGeo = trackGeo(
+    new THREE.ExtrudeGeometry(recessShape, {
+      depth: 0.16,
+      bevelEnabled: false,
+      curveSegments: 18,
+    }),
+  );
+  recessGeo.rotateY(Math.PI / 2);
+  const rcUv = recessGeo.attributes.uv;
+  for (let i = 0; i < rcUv.count; i++) {
+    rcUv.setXY(i, rcUv.getX(i) / 1.5, rcUv.getY(i) / 1.5);
+  }
+  syncAoUv1(recessGeo);
+  const recessWall = new THREE.Mesh(recessGeo, materials.podiumCutawayStone);
+  recessWall.position.set(-W / 2 + 0.46, 0, 0);
+  recessWall.receiveShadow = true;
+  cutawayWallGroup.add(recessWall);
+
+  // Closed arched plank-and-batten oak door set in the reveal (plate 1)
+  const cellarDoorGroup = new THREE.Group();
+  cutawayWallGroup.add(cellarDoorGroup);
+
+  const cellarDoorW = 1.3;
+  const cellarDoorR = cellarDoorW / 2;
+  const cellarDoorStraightH = 1.62;
+  const cellarDoorShape = new THREE.Shape();
+  cellarDoorShape.moveTo(-cellarDoorR, 0);
+  cellarDoorShape.lineTo(cellarDoorR, 0);
+  cellarDoorShape.lineTo(cellarDoorR, cellarDoorStraightH);
+  cellarDoorShape.absarc(0, cellarDoorStraightH, cellarDoorR, 0, Math.PI, false);
+  cellarDoorShape.closePath();
+  const cellarDoorGeo = trackGeo(
+    new THREE.ExtrudeGeometry(cellarDoorShape, {
+      depth: 0.1,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 2,
+      curveSegments: 16,
+    }),
+  );
+  syncAoUv1(cellarDoorGeo);
+  const cellarDoorMesh = new THREE.Mesh(cellarDoorGeo, materials.gateOak);
+  cellarDoorMesh.rotation.y = Math.PI / 2;
+  cellarDoorMesh.position.set(-W / 2 + 0.4, 0.06, archCenterZ);
+  cellarDoorMesh.castShadow = true;
+  cellarDoorMesh.receiveShadow = true;
+  cellarDoorGroup.add(cellarDoorMesh);
+
+  // Vertical oak battens over the straight part of the leaf
+  const battenCount = 6;
+  const battenGeo = trackGeo(new THREE.BoxGeometry(0.035, cellarDoorStraightH - 0.08, 0.165));
+  syncAoUv1(battenGeo);
+  for (let b = 0; b < battenCount; b++) {
+    const batt = new THREE.Mesh(battenGeo, materials.gateOak);
+    batt.position.set(
+      -W / 2 + 0.335,
+      0.06 + (cellarDoorStraightH - 0.08) / 2 + 0.03,
+      archCenterZ - cellarDoorR + 0.11 + b * ((cellarDoorW - 0.22) / (battenCount - 1)),
     );
-    deckSide.position.set(
-      side * (stairOpenHalfW + deckSideW / 2),
-      H_PODIUM - 0.16,
-      stairOpenEndZ + deckSideD / 2,
+    cellarDoorGroup.add(batt);
+  }
+
+  // Forged iron strap hinges, diagonal brace and pull ring
+  const doorStrapGeo = trackGeo(new THREE.BoxGeometry(0.035, 0.075, cellarDoorW - 0.12));
+  syncAoUv1(doorStrapGeo);
+  for (const sy of [0.55, 1.32]) {
+    const strap = new THREE.Mesh(doorStrapGeo, materials.wroughtIron);
+    strap.position.set(-W / 2 + 0.3, sy, archCenterZ);
+    cellarDoorGroup.add(strap);
+  }
+  const diagLen = Math.hypot(1.25, 1.0);
+  const doorDiagGeo = trackGeo(new THREE.BoxGeometry(0.035, 0.075, diagLen));
+  syncAoUv1(doorDiagGeo);
+  const doorDiag = new THREE.Mesh(doorDiagGeo, materials.wroughtIron);
+  doorDiag.position.set(-W / 2 + 0.3, 0.98, archCenterZ);
+  doorDiag.rotation.x = -Math.atan2(1.25, 1.0);
+  cellarDoorGroup.add(doorDiag);
+  const doorRingGeo = trackGeo(new THREE.TorusGeometry(0.075, 0.016, 6, 14));
+  syncAoUv1(doorRingGeo);
+  const doorRing = new THREE.Mesh(doorRingGeo, materials.wroughtIron);
+  doorRing.rotation.y = Math.PI / 2;
+  doorRing.position.set(-W / 2 + 0.275, 0.92, archCenterZ + 0.38);
+  cellarDoorGroup.add(doorRing);
+
+  // Upper flagged stone courtyard deck with the stair slot (a) and central hatch C cut through
+  const deckW = W - 0.24;
+  const deckD = D - 0.24;
+  const deckHalfW = deckW / 2;
+  const deckHalfD = deckD / 2;
+
+  // Cut a real square opening for central charnel hatch C (x=0, z=-0.4) so it is visible from inside the crypt
+  const hatchOpenHalf = 0.68;
+  const hatchZ = -0.4;
+  const deckShape = new THREE.Shape();
+  deckShape.moveTo(-deckHalfW, -deckHalfD);
+  deckShape.lineTo(deckHalfW, -deckHalfD);
+  deckShape.lineTo(deckHalfW, deckHalfD);
+  deckShape.lineTo(stairSlotHalfW, deckHalfD);
+  deckShape.lineTo(stairSlotHalfW, stairInnerZ);
+  deckShape.lineTo(-stairSlotHalfW, stairInnerZ);
+  deckShape.lineTo(-stairSlotHalfW, deckHalfD);
+  deckShape.lineTo(-deckHalfW, deckHalfD);
+  deckShape.closePath();
+
+  const hatchHole = new THREE.Path();
+  hatchHole.moveTo(-hatchOpenHalf, hatchZ - hatchOpenHalf);
+  hatchHole.lineTo(hatchOpenHalf, hatchZ - hatchOpenHalf);
+  hatchHole.lineTo(hatchOpenHalf, hatchZ + hatchOpenHalf);
+  hatchHole.lineTo(-hatchOpenHalf, hatchZ + hatchOpenHalf);
+  hatchHole.closePath();
+  deckShape.holes.push(hatchHole);
+
+  const deckGeo = trackGeo(
+    new THREE.ExtrudeGeometry(deckShape, {
+      depth: 0.34,
+      bevelEnabled: false,
+    }),
+  );
+  deckGeo.rotateX(Math.PI / 2);
+  const dbUv = deckGeo.attributes.uv;
+  for (let i = 0; i < dbUv.count; i++) {
+    dbUv.setXY(i, dbUv.getX(i) / 4.2, dbUv.getY(i) / 4.2);
+  }
+  syncAoUv1(deckGeo);
+  const deck = new THREE.Mesh(deckGeo, materials.courtyardStone);
+  deck.position.set(0, H_PODIUM, 0);
+  deck.receiveShadow = true;
+  podiumGroup.add(deck);
+
+  // Stone hatch shaft lining visible from inside the crypt vault apex looking up at hatch C
+  const shaftThickness = 0.22;
+  const shaftHeight = 0.92;
+  const shaftCenterY = H_PODIUM - shaftHeight / 2 + 0.02;
+  const shaftWalls: [[number, number, number], [number, number, number]][] = [
+    [[hatchOpenHalf * 2 + shaftThickness * 2, shaftHeight, shaftThickness], [0, shaftCenterY, hatchZ - hatchOpenHalf - shaftThickness / 2]],
+    [[hatchOpenHalf * 2 + shaftThickness * 2, shaftHeight, shaftThickness], [0, shaftCenterY, hatchZ + hatchOpenHalf + shaftThickness / 2]],
+    [[shaftThickness, shaftHeight, hatchOpenHalf * 2], [-hatchOpenHalf - shaftThickness / 2, shaftCenterY, hatchZ]],
+    [[shaftThickness, shaftHeight, hatchOpenHalf * 2], [hatchOpenHalf + shaftThickness / 2, shaftCenterY, hatchZ]],
+  ];
+  for (const [dim, pos] of shaftWalls) {
+    const sw = new THREE.Mesh(
+      trackGeo(createMetricBox(dim[0], dim[1], dim[2], CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
     );
-    deckSide.receiveShadow = true;
-    podiumGroup.add(deckSide);
+    sw.position.set(pos[0], pos[1], pos[2]);
+    sw.receiveShadow = true;
+    podiumGroup.add(sw);
   }
 
   // Uneven 14th-century hand-laid limestone flagstones across the upper courtyard (1 InstancedMesh)
@@ -691,7 +994,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     for (let fz = -4.0; fz <= 4.0; fz += 1.28) {
       // Leave clear around central hatch C (0, -0.4) and entrance stair opening (+Z)
       if (Math.abs(fx) < 1.15 && Math.abs(fz + 0.4) < 1.15) continue;
-      if (fz > 1.8 && Math.abs(fx) < 1.95) continue;
+      if (fz > 2.05 && Math.abs(fx) < 1.85) continue;
       flagCoords.push([fx, fz]);
     }
   }
@@ -706,7 +1009,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const jx = (rand() - 0.5) * 0.12;
     const jz = (rand() - 0.5) * 0.12;
     const sy = 0.055 + rand() * 0.032;
-    fDummy.position.set(fx + jx, H_PODIUM + 0.012 + (rand() - 0.5) * 0.016, fz + jz);
+    fDummy.position.set(fx + jx, H_PODIUM + 0.045 + (rand() - 0.5) * 0.016, fz + jz);
     fDummy.rotation.set((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.02);
     fDummy.scale.set(1.24 + rand() * 0.14, sy, 1.12 + rand() * 0.14);
     fDummy.updateMatrix();
@@ -829,92 +1132,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     vaultGroup.add(rib);
   }
 
-  const innerDoorFrame = new THREE.Mesh(
-    trackGeo(createMetricBox(0.32, 2.35, 1.65, CORNICE_TILE, CORNICE_TILE)),
-    materials.ashlarStone,
-  );
-  innerDoorFrame.position.set(3.45, 1.32, -0.4);
-  vaultGroup.add(innerDoorFrame);
-
-  const innerDoor = new THREE.Mesh(
-    trackGeo(createMetricBox(0.18, 2.15, 1.32, OAK_TILE_U, OAK_TILE_V)),
-    materials.gateOak,
-  );
-  innerDoor.position.set(3.32, 1.24, -0.4);
-  vaultGroup.add(innerDoor);
-
-  // Forged iron ring handle & bolt on the interior ossuary door
-  const innerBolt = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.42, 6)),
-    materials.wroughtIron,
-  );
-  innerBolt.rotation.x = Math.PI / 2;
-  innerBolt.position.set(3.21, 1.22, -0.18);
-  vaultGroup.add(innerBolt);
-
-  const innerRing = new THREE.Mesh(
-    trackGeo(new THREE.TorusGeometry(0.075, 0.016, 6, 12)),
-    materials.wroughtIron,
-  );
-  innerRing.rotation.y = Math.PI / 2;
-  innerRing.position.set(3.2, 1.05, -0.12);
-  vaultGroup.add(innerRing);
-
-  // Asynchronously replace the interior ossuary door with the scanned PBR medieval door FBX
-  new FBXLoader().load(
-    '/models/door/anim_door.fbx',
-    (fbx) => {
-      const tLoader = new THREE.TextureLoader();
-      const map = tLoader.load('/models/door/DefaultMaterial_albedo.jpg');
-      map.colorSpace = THREE.SRGBColorSpace;
-      const normalMap = tLoader.load('/models/door/DefaultMaterial_normal.jpg');
-      const roughnessMap = tLoader.load('/models/door/DefaultMaterial_roughness.jpg');
-      const metalnessMap = tLoader.load('/models/door/DefaultMaterial_metallic.jpg');
-      const aoMap = tLoader.load('/models/door/DefaultMaterial_AO.jpg');
-
-      const doorMat = new THREE.MeshStandardMaterial({
-        map,
-        normalMap,
-        roughnessMap,
-        metalnessMap,
-        aoMap,
-        roughness: 1.0,
-        metalness: 1.0,
-      });
-      ownedMats.push(doorMat);
-
-      const box = new THREE.Box3().setFromObject(fbx);
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      box.getSize(size);
-      box.getCenter(center);
-      const s = 2.15 / Math.max(0.01, size.y);
-
-      fbx.traverse((o) => {
-        if (o instanceof THREE.Mesh) {
-          o.material = doorMat;
-          o.castShadow = true;
-          o.receiveShadow = true;
-        }
-      });
-
-      const wrap = new THREE.Group();
-      fbx.scale.setScalar(s);
-      fbx.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-      wrap.add(fbx);
-      wrap.rotation.y = -Math.PI / 2;
-      wrap.position.set(3.32, 0.16, -0.4);
-      vaultGroup.add(wrap);
-
-      innerDoor.visible = false;
-      innerBolt.visible = false;
-      innerRing.visible = false;
-    },
-    undefined,
-    () => {
-      // Keep procedural interior door on load failure
-    },
-  );
+  // Interior ossuary vault fill light (no floating door on the far wall — access is via arch D and hatch C)
 
   const vaultFillLight = new THREE.PointLight(0xd9b382, 1.4, 13, 1.8);
   vaultFillLight.position.set(-0.5, 2.6, -0.4);
@@ -933,6 +1151,55 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     metalness: 0.0,
   });
   ownedMats.push(boneMat, shroudVaultMat);
+
+  // Exterior charnel heap of bones & skulls spilling from the west arch (D) at its foot (plate 1)
+  const heapGroup = new THREE.Group();
+  cutawayWallGroup.add(heapGroup);
+  const heapMound = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)),
+    materials.vaultInteriorStone,
+  );
+  heapMound.scale.set(0.34, 0.22, 1.02);
+  heapMound.position.set(-W / 2 - 0.1, 0.02, archCenterZ);
+  heapMound.receiveShadow = true;
+  heapGroup.add(heapMound);
+  const heapDummy = new THREE.Object3D();
+  const heapBoneGeo = trackGeo(new THREE.CylinderGeometry(0.02, 0.024, 0.34, 6));
+  const heapBones = new THREE.InstancedMesh(heapBoneGeo, boneMat, 34);
+  heapBones.receiveShadow = true;
+  for (let i = 0; i < 34; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = Math.sqrt(rand());
+    heapDummy.position.set(
+      -W / 2 - 0.06 - rr * 0.42,
+      0.08 + (1 - rr * rr) * 0.26,
+      archCenterZ + Math.sin(a) * rr * 1.32,
+    );
+    heapDummy.rotation.set(Math.PI / 2 + (rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.4);
+    heapDummy.scale.setScalar(0.7 + rand() * 0.5);
+    heapDummy.updateMatrix();
+    heapBones.setMatrixAt(i, heapDummy.matrix);
+  }
+  heapBones.instanceMatrix.needsUpdate = true;
+  heapGroup.add(heapBones);
+  const heapSkullGeo = trackGeo(new THREE.DodecahedronGeometry(0.075, 1));
+  const heapSkulls = new THREE.InstancedMesh(heapSkullGeo, boneMat, 12);
+  heapSkulls.receiveShadow = true;
+  for (let i = 0; i < 12; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = Math.sqrt(rand());
+    heapDummy.position.set(
+      -W / 2 - 0.09 - rr * 0.36,
+      0.12 + (1 - rr * rr) * 0.24,
+      archCenterZ + Math.sin(a) * rr * 1.22,
+    );
+    heapDummy.rotation.set((rand() - 0.5) * 0.6, rand() * Math.PI * 2, (rand() - 0.5) * 0.6);
+    heapDummy.scale.set(0.95, 1.05, 1.1);
+    heapDummy.updateMatrix();
+    heapSkulls.setMatrixAt(i, heapDummy.matrix);
+  }
+  heapSkulls.instanceMatrix.needsUpdate = true;
+  heapGroup.add(heapSkulls);
 
   // Low dusty debris mound directly beneath the central charnel hatch (x=0, z=-0.4)
   const moundGeo = trackGeo(new THREE.SphereGeometry(1.75, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5));
@@ -1179,299 +1446,105 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
 
   // =========================================================================
-  // 3. FRONT ARCHED ENTRANCE PORTAL & STONE STAIRCASE (+Z face)
+  // 3. OPEN STONE STAIRCASE CUT INTO THE FRONT (+Z) FACE
+  //    Per Viollet-le-Duc plate 1 & plan b: 20 monolithic ashlar steps
+  //    climbing in a slot between two high coped parapets ending in square
+  //    newel piers at the foot.
   // =========================================================================
   const entranceGroup = new THREE.Group();
   group.add(entranceGroup);
 
-  const portalZ = D / 2 + 2.8;
-  const stairW = 3.1;
-
-  for (const side of [-1, 1]) {
-    const flankWall = new THREE.Mesh(
-      trackGeo(createMetricBox(0.68, 3.65, 3.24, PODIUM_TILE_U, PODIUM_TILE_V)),
-      mortarCoreMat,
-    );
-    flankWall.position.set(side * (stairW / 2 + 0.36), 1.825, D / 2 + 1.35);
-    flankWall.castShadow = true;
-    flankWall.receiveShadow = true;
-    entranceGroup.add(flankWall);
-
-    // Physical 3D sculpted ashlar blocks cladding the outer cheek walls of the entrance
-    const cheekX = side * (stairW / 2 + 0.72);
-    const cheekCourseH = 0.44;
-    for (let cy = 0.22; cy < 3.6; cy += cheekCourseH) {
-      const stag = Math.round(cy / cheekCourseH) % 2 === 0 ? 0 : 0.38;
-      for (let cz = D / 2 - 0.1 + stag; cz < portalZ + 0.35; cz += 0.78) {
-        const bw = Math.min(0.74, portalZ + 0.42 - cz);
-        if (bw < 0.25) continue;
-        solidBlocks.push({
-          pos: [cheekX, cy, cz + bw * 0.5],
-          scale: [0.22, cheekCourseH - 0.03, bw - 0.03],
-          rot: [0, 0, 0],
-          colorHex: pickLimestoneBlockTint(rand, cy),
-        });
-      }
-    }
-
-    const flankCap = new THREE.Mesh(
-      trackGeo(createMetricBox(0.88, 0.24, 3.55, CORNICE_TILE, CORNICE_TILE)),
-      materials.ashlarStone,
-    );
-    flankCap.position.set(side * (stairW / 2 + 0.36), 3.74, D / 2 + 1.35);
-    flankCap.castShadow = true;
-    flankCap.receiveShadow = true;
-    entranceGroup.add(flankCap);
-  }
-
-  const gateFacadeShape = new THREE.Shape();
-  const gwHalf = stairW / 2 + 0.78;
-  gateFacadeShape.moveTo(-gwHalf, 0);
-  gateFacadeShape.lineTo(gwHalf, 0);
-  gateFacadeShape.lineTo(gwHalf, 4.1);
-  gateFacadeShape.lineTo(0.85, 4.1);
-  gateFacadeShape.lineTo(0.75, 4.55);
-  gateFacadeShape.lineTo(-0.75, 4.55);
-  gateFacadeShape.lineTo(-0.85, 4.1);
-  gateFacadeShape.lineTo(-gwHalf, 4.1);
-  gateFacadeShape.closePath();
-
-  const gateArchR = 1.48;
-  const gateSpringY = 1.85;
-  const gateHole = new THREE.Path();
-  gateHole.moveTo(-gateArchR, 0);
-  gateHole.lineTo(-gateArchR, gateSpringY);
-  gateHole.absarc(0, gateSpringY, gateArchR, Math.PI, 0, true);
-  gateHole.lineTo(gateArchR, 0);
-  gateHole.closePath();
-  gateFacadeShape.holes.push(gateHole);
-
-  const gateFacadeGeo = trackGeo(
-    new THREE.ExtrudeGeometry(gateFacadeShape, {
-      depth: 0.78,
-      bevelEnabled: true,
-      bevelThickness: 0.04,
-      bevelSize: 0.04,
-      bevelSegments: 2,
-      curveSegments: 20,
-    }),
-  );
-  const gfUv = gateFacadeGeo.attributes.uv;
-  for (let i = 0; i < gfUv.count; i++) {
-    gfUv.setXY(i, gfUv.getX(i) / PODIUM_TILE_U, gfUv.getY(i) / PODIUM_TILE_V);
-  }
-  syncAoUv1(gateFacadeGeo);
-  const gateFacade = new THREE.Mesh(gateFacadeGeo, materials.ashlarStone);
-  gateFacade.position.set(0, 0, portalZ - 0.35);
-  gateFacade.castShadow = true;
-  gateFacade.receiveShadow = true;
-  entranceGroup.add(gateFacade);
-
-  // Physical 3D sculpted ashlar masonry cladding the front of the entrance gatehouse
-  const gateCourseH = 0.44;
-  for (let gy = 0.22; gy < 4.05; gy += gateCourseH) {
-    const stag = Math.round(gy / gateCourseH) % 2 === 0 ? 0 : 0.36;
-    for (let gx = -gwHalf + 0.04 + stag; gx < gwHalf - 0.04; gx += 0.74) {
-      const bw = Math.min(0.7, gwHalf - 0.04 - gx);
-      if (bw < 0.22) continue;
-      const cx = gx + bw * 0.5;
-      // Skip blocks overlapping the semicircular portal arch opening
-      if (Math.abs(cx) < gateArchR + 0.14 && gy < gateSpringY + 0.1) continue;
-      if (gy >= gateSpringY && Math.hypot(cx, gy - gateSpringY) < gateArchR + 0.22) continue;
-      solidBlocks.push({
-        pos: [cx, gy, portalZ + 0.42],
-        scale: [bw - 0.03, gateCourseH - 0.03, 0.22],
-        rot: [0, 0, 0],
-        colorHex: pickLimestoneBlockTint(rand, gy),
-      });
-    }
-  }
-
-  // Overhanging weathered limestone cornice cap across the top of the gatehouse
-  const gateCornice = new THREE.Mesh(
-    trackGeo(createMetricBox(gwHalf * 2 + 0.28, 0.24, 1.06, CORNICE_TILE, CORNICE_TILE)),
-    materials.ashlarStone,
-  );
-  gateCornice.position.set(0, 4.18, portalZ + 0.06);
-  gateCornice.castShadow = true;
-  gateCornice.receiveShadow = true;
-  entranceGroup.add(gateCornice);
-
-  // Central crowned merlon / parapet cap above the keystone
-  const gateCrown = new THREE.Mesh(
-    trackGeo(createMetricBox(1.75, 0.42, 0.94, CORNICE_TILE, CORNICE_TILE)),
-    materials.ashlarStone,
-  );
-  gateCrown.position.set(0, 4.48, portalZ + 0.06);
-  gateCrown.castShadow = true;
-  gateCrown.receiveShadow = true;
-  entranceGroup.add(gateCrown);
-
-  for (let v = 0; v < 11; v++) {
-    const a = Math.PI - ((v + 0.5) / 11) * Math.PI;
-    const isKeystone = v === 5;
-    const rOff = isKeystone ? gateArchR + 0.2 : gateArchR + 0.17;
-    const vx = Math.cos(a) * rOff;
-    const vy = gateSpringY + Math.sin(a) * rOff;
-    solidBlocks.push({
-      pos: [vx, vy, portalZ + (isKeystone ? 0.1 : 0.06)],
-      scale: isKeystone ? [0.44, 0.54, 1.02] : [0.42, 0.42, 0.96],
-      rot: [0, 0, a - Math.PI / 2],
-      colorHex: pickLimestoneBlockTint(rand, vy),
-    });
-  }
-
-  // Soft warm bounce light inside the entrance portal arch for architectural depth
-  const portalBounce = new THREE.PointLight(0xd8c3a3, 0.85, 8.5, 1.9);
-  portalBounce.position.set(0, 2.35, portalZ - 0.65);
-  entranceGroup.add(portalBounce);
-
-  const studGeo = trackGeo(new THREE.SphereGeometry(0.024, 6, 5));
-  const hingeBarrelGeo = trackGeo(new THREE.CylinderGeometry(0.042, 0.042, 0.18, 8));
-  const ringHandleGeo = trackGeo(new THREE.TorusGeometry(0.085, 0.018, 6, 14));
-
-  // Massive weathered limestone threshold sill across the portal doorway
-  const threshold = new THREE.Mesh(
-    trackGeo(createMetricBox(gateArchR * 2 + 0.3, 0.22, 1.05, CORNICE_TILE, CORNICE_TILE)),
-    materials.ashlarStone,
-  );
-  threshold.position.set(0, 0.57, portalZ + 0.08);
-  threshold.castShadow = true;
-  threshold.receiveShadow = true;
-  entranceGroup.add(threshold);
-
-  for (const side of [-1, 1]) {
-    const doorPivot = new THREE.Group();
-    // Swung wide open outward against the stone portal cheeks (zero clipping into steps)
-    doorPivot.position.set(side * (gateArchR - 0.02), 0.68, portalZ + 0.46);
-    doorPivot.rotation.y = side === -1 ? -1.85 : 1.85;
-
-    const leafW = gateArchR - 0.08;
-    const straightH = 1.25;
-    const archTopR = leafW;
-    // Quarter-arch shaped oak door leaf matching the semicircular stone portal arch
-    const leafShape = new THREE.Shape();
-    if (side === -1) {
-      leafShape.moveTo(0, 0);
-      leafShape.lineTo(leafW, 0);
-      leafShape.lineTo(leafW, straightH + archTopR * 0.72);
-      leafShape.quadraticCurveTo(leafW * 0.42, straightH + archTopR * 0.68, 0, straightH);
-      leafShape.closePath();
-    } else {
-      leafShape.moveTo(0, 0);
-      leafShape.lineTo(-leafW, 0);
-      leafShape.lineTo(-leafW, straightH + archTopR * 0.72);
-      leafShape.quadraticCurveTo(-leafW * 0.42, straightH + archTopR * 0.68, 0, straightH);
-      leafShape.closePath();
-    }
-    const leafGeo = trackGeo(
-      new THREE.ExtrudeGeometry(leafShape, {
-        depth: 0.14,
-        bevelEnabled: true,
-        bevelThickness: 0.015,
-        bevelSize: 0.015,
-        bevelSegments: 2,
-        curveSegments: 14,
-      }),
-    );
-    leafGeo.translate(0, 0, -0.07);
-    syncAoUv1(leafGeo);
-    const leaf = new THREE.Mesh(leafGeo, materials.gateOak);
-    leaf.castShadow = true;
-    leaf.receiveShadow = true;
-    doorPivot.add(leaf);
-
-    for (const hy of [0.42, 1.05, 1.56]) {
-      const strapLen = hy > 1.4 ? leafW * 0.72 : leafW * 0.88;
-      const strap = new THREE.Mesh(
-        trackGeo(createMetricBox(strapLen, 0.09, 0.18, 1.2, 1.2)),
-        materials.wroughtIron,
-      );
-      strap.position.set(-side * (strapLen * 0.5 + 0.04), hy, 0);
-      doorPivot.add(strap);
-
-      // Forged iron hinge barrel at the stone jamb
-      const barrel = new THREE.Mesh(hingeBarrelGeo, materials.wroughtIron);
-      barrel.position.set(-side * 0.02, hy, 0.08);
-      doorPivot.add(barrel);
-
-      // Forged iron rivets/studs along each strap
-      for (const sFrac of [0.22, 0.5, 0.78]) {
-        const stud = new THREE.Mesh(studGeo, materials.wroughtIron);
-        stud.position.set(-side * (strapLen * sFrac + 0.04), hy, 0.095);
-        doorPivot.add(stud);
-      }
-    }
-
-    // Forged iron drop-ring pull handle
-    const handleRing = new THREE.Mesh(ringHandleGeo, materials.wroughtIron);
-    handleRing.position.set(-side * (leafW * 0.8), 0.92, 0.11);
-    doorPivot.add(handleRing);
-
-    // Heavy forged iron sliding bolt on the right gate leaf
-    if (side === 1) {
-      const bolt = new THREE.Mesh(
-        trackGeo(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 6)),
-        materials.wroughtIron,
-      );
-      bolt.rotation.z = Math.PI / 2;
-      bolt.position.set(-leafW * 0.72, 1.26, 0.1);
-      doorPivot.add(bolt);
-    }
-
-    entranceGroup.add(doorPivot);
-  }
-
-  const stepCount = 18;
-  const stairStartZ = portalZ + 1.35;
-  const stairEndZ = 2.15;
-  const totalRise = H_PODIUM;
-  const stepRise = totalRise / stepCount;
-  const stepRun = (stairStartZ - stairEndZ) / stepCount;
-
-  for (let s = 0; s < stepCount; s++) {
-    const sy = (s + 1) * stepRise;
-    const sz = stairStartZ - s * stepRun;
-    const stepW = s < 3 ? stairW + 0.95 : stairW + 0.18;
+  // Monolithic step blocks dropped to the ground form a solid stepped mass
+  for (let s = 0; s < stairStepCount; s++) {
+    const topY = (s + 1) * stairStepRise;
+    const zFront = stairFootZ - s * stairStepRun;
+    const stepDepth = stairStepRun;
+    const stepH = stairStepRise + 0.45;
     const step = new THREE.Mesh(
-      trackGeo(createMetricBox(stepW, sy + 0.25, stepRun + 0.06, CORNICE_TILE, CORNICE_TILE, s * 0.11, 0)),
+      trackGeo(createMetricBox(stairTreadW, stepH, stepDepth, CORNICE_TILE, CORNICE_TILE, s * 0.09, 0)),
       materials.ashlarStone,
     );
-    step.position.set(0, sy / 2 - 0.1, sz);
+    step.position.set(0, topY - stepH / 2, zFront - stepDepth / 2);
     step.castShadow = true;
     step.receiveShadow = true;
     entranceGroup.add(step);
   }
 
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(
-      trackGeo(createMetricBox(0.42, 0.65, 4.1, CORNICE_TILE, CORNICE_TILE)),
-      materials.ashlarStone,
-    );
-    cheek.position.set(side * (stairW / 2 + 0.22), H_PODIUM + 0.32, 4.15);
-    cheek.castShadow = true;
-    cheek.receiveShadow = true;
-    entranceGroup.add(cheek);
+  // Wide weathered threshold landing between the newel piers at the stair foot
+  const landingDepth = parapetEndZ - stairFootZ + 0.12;
+  const landing = new THREE.Mesh(
+    trackGeo(createMetricBox(stairSlotHalfW * 2, 0.3, landingDepth, CORNICE_TILE, CORNICE_TILE)),
+    materials.ashlarStone,
+  );
+  landing.position.set(0, -0.01, (stairFootZ + parapetEndZ) / 2 + 0.02);
+  landing.castShadow = true;
+  landing.receiveShadow = true;
+  entranceGroup.add(landing);
 
-    // Stone filler block closing the narrow seam between the parapet cheek and outer stair wall
-    const seamBlock = new THREE.Mesh(
-      trackGeo(createMetricBox(0.56, 0.62, 0.56, CORNICE_TILE, CORNICE_TILE)),
-      materials.ashlarStone,
-    );
-    seamBlock.position.set(side * (stairW / 2 + 0.22), H_PODIUM + 0.28, D / 2 - 0.04);
-    seamBlock.castShadow = true;
-    seamBlock.receiveShadow = true;
-    entranceGroup.add(seamBlock);
-
-    // Full-height retaining wall enclosing each side of the stairwell so the cellar is never visible through the stairs
-    const stairwellSideWall = new THREE.Mesh(
-      trackGeo(createMetricBox(0.44, H_PODIUM, 4.2, PODIUM_TILE_U, PODIUM_TILE_V)),
+  // Projecting flanking parapet walls, copings and square newel piers
+  for (const side of [-1, 1] as const) {
+    const wallCenterX = side * (stairSlotHalfW + parapetT / 2);
+    const coreStartZ = D / 2 - 0.25;
+    const coreLen = parapetEndZ - coreStartZ;
+    const parapetCore = new THREE.Mesh(
+      trackGeo(createMetricBox(parapetT - 0.06, parapetTopY - CORE_BOTTOM_Y, coreLen + 0.12, PODIUM_TILE_U, PODIUM_TILE_V)),
       materials.podiumStone,
     );
-    stairwellSideWall.position.set(side * (stairW / 2 + 0.22), H_PODIUM / 2, 4.2);
-    stairwellSideWall.castShadow = true;
-    stairwellSideWall.receiveShadow = true;
-    entranceGroup.add(stairwellSideWall);
+    parapetCore.position.set(wallCenterX, (parapetTopY + CORE_BOTTOM_Y) / 2, coreStartZ + coreLen / 2);
+    parapetCore.castShadow = true;
+    parapetCore.receiveShadow = true;
+    entranceGroup.add(parapetCore);
+
+    // Coped top slab running the full length of each parapet (laps onto the podium deck edge)
+    const copingStartZ = D / 2 - 0.14;
+    const copingLen = parapetEndZ - copingStartZ;
+    const coping = new THREE.Mesh(
+      trackGeo(createMetricBox(parapetT + 0.16, 0.18, copingLen, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    coping.position.set(wallCenterX, parapetTopY + 0.09, copingStartZ + copingLen / 2);
+    coping.castShadow = true;
+    coping.receiveShadow = true;
+    entranceGroup.add(coping);
+
+    // Square newel pier with moulded cap crowning the stair foot (plate 1)
+    const newelZ = parapetEndZ;
+    const newelShaftTop = 5.08;
+    const newelShaft = new THREE.Mesh(
+      trackGeo(createMetricBox(0.9, newelShaftTop - CORE_BOTTOM_Y, 0.9, PODIUM_TILE_U, PODIUM_TILE_V)),
+      materials.podiumStone,
+    );
+    newelShaft.position.set(wallCenterX, (newelShaftTop + CORE_BOTTOM_Y) / 2, newelZ);
+    newelShaft.castShadow = true;
+    newelShaft.receiveShadow = true;
+    entranceGroup.add(newelShaft);
+
+    const newelNeck = new THREE.Mesh(
+      trackGeo(createMetricBox(1.02, 0.14, 1.02, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    newelNeck.position.set(wallCenterX, newelShaftTop + 0.07, newelZ);
+    newelNeck.castShadow = true;
+    newelNeck.receiveShadow = true;
+    entranceGroup.add(newelNeck);
+
+    const newelCap = new THREE.Mesh(
+      trackGeo(createMetricBox(1.08, 0.16, 1.08, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    newelCap.position.set(wallCenterX, newelShaftTop + 0.22, newelZ);
+    newelCap.castShadow = true;
+    newelCap.receiveShadow = true;
+    entranceGroup.add(newelCap);
+
+    const newelPyramidGeo = trackGeo(new THREE.ConeGeometry(0.63, 0.32, 4));
+    newelPyramidGeo.rotateY(Math.PI / 4);
+    syncAoUv1(newelPyramidGeo);
+    const newelPyramid = new THREE.Mesh(newelPyramidGeo, materials.ashlarStone);
+    newelPyramid.position.set(wallCenterX, newelShaftTop + 0.46, newelZ);
+    newelPyramid.castShadow = true;
+    newelPyramid.receiveShadow = true;
+    entranceGroup.add(newelPyramid);
   }
 
   // =========================================================================
@@ -1975,9 +2048,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   ownedMats.push(flameMat);
 
   const torchCoords: [number, number, number][] = [
-    [-2.05, 2.75, portalZ + 0.45],
-    [2.05, 2.75, portalZ + 0.45],
-    [-W / 2 - 0.22, 2.45, archCenterZ - 1.78],
+    [-3.05, 2.75, D / 2 + 0.18],
+    [3.05, 2.75, D / 2 + 0.18],
+    [-W / 2 - 0.32, 2.45, archCenterZ - 1.9],
   ];
 
   for (const [tx, ty, tz] of torchCoords) {

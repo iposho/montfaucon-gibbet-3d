@@ -21,7 +21,8 @@ In Viollet-le-Duc’s section and plan (Plate 1, `public/assets/aistudio/image_e
 
 - **Vaulted chamber (`B`):** Pointed barrel vault (*voûte en berceau brisé*) spanning `~5.4 m` wide and `~8.8 m` long, reinforced with transverse stone ribs. Revealed interactively via **Cutaway** mode (`Разрез`).
 - **Central charnel hatch (`C`):** Square `~1.4 × 1.4 m` opening in the center of the upper stone courtyard, sealed with a heavy limestone slab and forged iron lifting ring. Remains were dropped through it when chains on the upper beams were cleared for new executions. Marked in the 3D scene as **Pin #8**.
-- **Side arch & entrance gate:** On the western face (`-X`), the cellar ventilated through an arched opening barred with heavy wrought iron (keeping scavengers out). On the southern face (`+Z`), 18 stone steps climbed through an arched gatehouse with double arched oak doors directly to the upper platform.
+- **Podium articulation (Plate 1):** A projecting plinth course at grade, regular coursed ashlar walls, and an overhanging top cornice. On the western face (`-X`, marker `D` on the plan), a double-order pointed arch with a recessed reveal holds a closed arched plank-and-batten oak door, with a heap of bones and skulls spilling out at its foot.
+- **Entrance staircase (`a`):** On the southern face (`+Z`), a straight 3.2 m slot is cut into the masonry between the two front corner piers. Twenty monolithic stone steps climb inside it to the upper deck, flanked outside by two high coped parapets ending in square newel piers with moulded caps. A matching wooden door on the 2D reference engraving by Lacoste Jeune was reinterpreted as the open stair seen in Viollet-le-Duc's plate.
 
 ## Archival Plates in Repository (`public/assets/aistudio/`)
 
