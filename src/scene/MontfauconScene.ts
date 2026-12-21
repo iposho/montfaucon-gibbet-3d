@@ -30,6 +30,7 @@ import {
   type PostProcessingRig,
   type SunShaftsState,
 } from './postProcessing';
+import { PerfOverlay } from './perfStats';
 import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
 
 export interface ProjectedHotspot {
@@ -119,6 +120,7 @@ export class MontfauconSceneController {
   private externalPbr: ExternalTextureBundle | null = null;
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
   private postFx: PostProcessingRig | null = null;
+  private perf: PerfOverlay | null = null;
   private sunShaftsState: SunShaftsState = {
     intensity: 0,
     sunX: 0.5,
@@ -247,6 +249,7 @@ export class MontfauconSceneController {
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     this.container.appendChild(canvas);
+    this.perf = new PerfOverlay(this.container, this.renderer);
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
@@ -722,6 +725,10 @@ export class MontfauconSceneController {
     this.postFx?.setSize(width, height);
   };
 
+  public togglePerfOverlay(): boolean {
+    return this.perf?.toggle() ?? false;
+  }
+
   public setCameraPreset(presetId: CameraPresetId): void {
     const preset = CAMERA_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
@@ -1050,6 +1057,7 @@ export class MontfauconSceneController {
     );
 
     // 3. Render & project 3D architectural hotspots
+    this.perf?.beginFrame();
     this.updateShadowMap(delta);
     this.postFx?.setLowQuality(this.pointerInteracting || this.isTransitioning);
     if (this.postFx) {
@@ -1060,6 +1068,7 @@ export class MontfauconSceneController {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    this.perf?.endFrame(rawDelta);
     this.projectHotspots();
 
     if (this.isSoftwareGl) {
@@ -1100,6 +1109,8 @@ export class MontfauconSceneController {
     this.externalPbr = null;
     this.postFx?.dispose();
     this.postFx = null;
+    this.perf?.dispose();
+    this.perf = null;
     if (this.envPrebuildHandle) {
       if (this.envPrebuildIsIdle) {
         if (typeof window.cancelIdleCallback === 'function') {

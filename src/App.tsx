@@ -262,6 +262,8 @@ export default function App() {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') {
         setDockCollapsed((prev) => !prev);
+      } else if (e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') {
+        controllerRef.current?.togglePerfOverlay();
       } else if (e.key === 'Escape') {
         setSelectedHotspot(null);
       } else if (e.key >= '1' && e.key <= '7') {

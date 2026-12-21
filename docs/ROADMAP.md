@@ -12,12 +12,13 @@
 - [x] World-space weathering GLSL (`realismShaders.ts`): anti-tiling macro-noise, aspect-dependent sun/north weathering, dynamic wetness roughness, local arris edge wear, under-cornice & pillar-base grime, rust streaks, torch soot plumes, *Caloplaca* lichen, worn staircase treads, wet puddles, distance-culled POM (`< 18 m`), and valley height-fog
 - [x] Living surroundings (`atmosphereEffects.ts`, `surroundings.ts`): 1850/750 GPU-swayed instanced grass tufts, wind dust, torch embers/glow halos, ravens perched across all 3 beam tiers, rubble, roadside stakes, cart wheel, and monk easter egg
 - [x] **Engraving Comparison Overlay** with opacity slider and automatic camera flight
-- [x] Performance & production: staged trilingual loader with parallel texture downloads, 15 Hz throttled 4096² shadows, `visibilitychange` background pause, viewport/hotspot caching, Vite code-splitting (`three-core` / `react-vendor`), Vercel HTTP caching (`vercel.json`), `localStorage` settings persistence, mobile adaptation (`dvh`, safe-area, scrollable chips, mobile GPU profile), logo/favicon/OG-image, and deployment to Vercel + Cloudflare (`https://monfaucon.kuzyak.in`)
+- [x] Performance & production: staged trilingual loader with parallel texture downloads, reactive 2048² shadows, `visibilitychange` background pause, viewport/hotspot caching, Vite code-splitting (`three-core` / `react-vendor`), Vercel HTTP caching (`vercel.json`), `localStorage` settings persistence, mobile adaptation (`dvh`, safe-area, scrollable chips, mobile GPU profile), logo/favicon/OG-image, and deployment to Vercel + Cloudflare (`https://monfaucon.kuzyak.in`)
 - [x] 7 camera presets, 4 atmosphere presets, 8 interactive markers (`RU` / `EN` / `FR`), archive modal, unit tests (`npm test`), and English documentation
 
 ---
 
 ## Future Ideas
 
+- [ ] **Perf baseline:** `P` toggles the FPS / draw-call overlay (done); record per-preset numbers before each realism stage
 - [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI
 - [ ] **Interactive audio cues:** Subtle footsteps / creaking gate audio when flying to the Entrance or Road presets
