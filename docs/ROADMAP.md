@@ -19,7 +19,7 @@
 
 ## Future Ideas
 
-- [x] Draw-call reduction: static meshes merged per material (`mergeStatic.ts`) for trees, Paris, chains, beams, vault and entrance — ~3040 → ~780 scene objects, ~1200–1800 → ~440–640 draw calls per frame
+- [x] Draw-call reduction: static meshes merged per material (`mergeStatic.ts`) for trees, Paris, chains, beams, vault and entrance — ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls per frame
 - [x] Stage 3 materials: patchy moss on shaded damp stone, wet clearcoat on oak and iron (tracks weather)
 - [ ] **Perf baseline:** `P` toggles the FPS / draw-call overlay, `B` runs an automated benchmark over all presets (done); record the numbers on a real GPU before each realism stage
 - [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI

@@ -528,14 +528,14 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   // Drain door D: ~2.2 m north of the centre line (plan). The big relieving arch is centred ~0.8 m south of it,
   // so the door sits off-centre (towards the north) inside the arch, as drawn in the section.
   const doorZ = CZ - 1.1;
-  const archCenterZ = doorZ + 0.8;
-  // Large pointed relieving arch of the west face filled with flush ashlar. The plate's outline (~3.8 m wide,
-  // ~4 m tall, ≈ 31 % of the face width, ≈ 86 % of the podium height) already includes the 0.42 m archivolt
-  // ring, so the open (inner) arch is that outline minus the ring on each side.
-  const ARCH_RING_W = 0.42;
-  const archR = 1.9 - ARCH_RING_W;
-  const archSpringY = 1.6;
-  const archApexY = 3.95 - ARCH_RING_W;
+  const archCenterZ = doorZ + 0.4;
+  // Pointed relieving arch of the west face filled with flush ashlar. Outer outline (incl. archivolt ring)
+  // is ~2.8 m wide and ~3.2 m tall — deliberately well below the plate's ~3.8 x 4 m so it does not dominate
+  // the 12.4 m face; the open (inner) arch is that outline minus the ring on each side.
+  const ARCH_RING_W = 0.3;
+  const archR = 1.4 - ARCH_RING_W;
+  const archSpringY = 1.4;
+  const archApexY = 3.2 - ARCH_RING_W;
   // Small drain door D set inside that arch (~1 x 2 m)
   const doorR = 0.56;
   const doorSpringY = 1.72;
@@ -1156,7 +1156,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     trackGeo(new THREE.SphereGeometry(1.5, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)),
     materials.vaultInteriorStone,
   );
-  heapMound.scale.set(0.2, 0.11, 1.28);
+  heapMound.scale.set(0.2, 0.11, 0.95);
   heapMound.position.set(-W / 2 - 0.1, 0.02, archCenterZ);
   heapMound.receiveShadow = true;
   heapGroup.add(heapMound);
@@ -1170,7 +1170,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     heapDummy.position.set(
       -W / 2 - 0.06 - rr * 0.3,
       0.07 + (1 - rr * rr) * 0.12,
-      archCenterZ + Math.sin(a) * rr * 1.75,
+      archCenterZ + Math.sin(a) * rr * 1.3,
     );
     heapDummy.rotation.set(Math.PI / 2 + (rand() - 0.5) * 0.5, rand() * Math.PI, (rand() - 0.5) * 0.4);
     heapDummy.scale.setScalar(0.7 + rand() * 0.5);
@@ -1188,7 +1188,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     heapDummy.position.set(
       -W / 2 - 0.09 - rr * 0.26,
       0.1 + (1 - rr * rr) * 0.1,
-      archCenterZ + Math.sin(a) * rr * 1.6,
+      archCenterZ + Math.sin(a) * rr * 1.2,
     );
     heapDummy.rotation.set((rand() - 0.5) * 0.6, rand() * Math.PI * 2, (rand() - 0.5) * 0.6);
     heapDummy.scale.set(0.95, 1.05, 1.1);
@@ -1330,6 +1330,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         item.rotation.set((gRand() - 0.5) * 0.35, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.35);
         glbOssuaryGroup.add(item);
       }
+      // Cloned GLB meshes all share boneMat: collapse them into a few draw calls
+      ownedGeos.push(...mergeStaticByMaterial(glbOssuaryGroup));
     },
     undefined,
     () => {
@@ -1353,6 +1355,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         item.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.25);
         glbOssuaryGroup.add(item);
       }
+      // Cloned GLB meshes all share boneMat: collapse them into a few draw calls
+      ownedGeos.push(...mergeStaticByMaterial(glbOssuaryGroup));
     },
     undefined,
     () => {
@@ -1375,6 +1379,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         sk.rotation.set(-Math.PI / 2, vrot, (gRand() - 0.5) * 0.25);
         glbOssuaryGroup.add(sk);
       }
+      ownedGeos.push(...mergeStaticByMaterial(glbOssuaryGroup));
     },
     undefined,
     () => {
