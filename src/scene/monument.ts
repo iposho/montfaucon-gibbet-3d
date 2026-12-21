@@ -1823,7 +1823,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
       // Historically accurate per Viollet-le-Duc: horizontal oak crossbeams mortised
       // directly into the stone pillars, with 1 centered chain/rope suspended from an iron band.
-      const rigCount = rand() > 0.34 ? 1 : 0;
+      const rigCount = rand() > 0.14 ? 1 : 0;
       for (let r = 0; r < rigCount; r++) {
         const frac = 0;
         const centerBand = new THREE.Mesh(collarGeo, materials.wroughtIron);
@@ -1859,51 +1859,6 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   for (let i = 0; i < zCoords.length - 1; i++) {
     buildBaySpan([xCoords[xCoords.length - 1], zCoords[i]], [xCoords[xCoords.length - 1], zCoords[i + 1]], 20 + i);
   }
-
-  // Asynchronously upgrade hanging historical silhouettes with 4 Poly Pizza GLB variants
-  const hangedModelPaths = [
-    '/models/hanged_1.glb',
-    '/models/hanged_2.glb',
-    '/models/hanged_3.glb',
-    '/models/hanged_4.glb',
-  ];
-  hangedModelPaths.forEach((modelPath, variantIdx) => {
-    gltfLoader.load(
-      modelPath,
-      (gltf) => {
-        const src = gltf.scene;
-        const box = new THREE.Box3().setFromObject(src);
-        const size = new THREE.Vector3();
-        const center = new THREE.Vector3();
-        box.getSize(size);
-        box.getCenter(center);
-        const targetH = 1.66;
-        const s = targetH / Math.max(0.01, size.y);
-
-        for (let i = variantIdx; i < hangedFigures.length; i += hangedModelPaths.length) {
-          const fig = hangedFigures[i];
-          const mat = figureClothMats[i % figureClothMats.length];
-          fig.clear();
-          const clone = src.clone(true);
-          clone.traverse((o) => {
-            if (o instanceof THREE.Mesh) {
-              o.material = mat;
-              o.castShadow = true;
-              o.receiveShadow = false;
-            }
-          });
-          clone.scale.setScalar(s);
-          // Anchor top of head at y = 0.04 so it meets the chain/rope cleanly
-          clone.position.set(-center.x * s, -box.max.y * s + 0.04, -center.z * s);
-          fig.add(clone);
-        }
-      },
-      undefined,
-      () => {
-        // Keep procedural silhouettes if GLB fails to load
-      },
-    );
-  });
 
   function addWoodenLadder(
     basePos: [number, number, number],
