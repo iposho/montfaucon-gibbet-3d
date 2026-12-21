@@ -1279,7 +1279,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   for (let s = 0; s < stepCount; s++) {
     const sy = (s + 1) * stepRise;
     const sz = stairStartZ - s * stepRun;
-    const stepW = s < 3 ? stairW + 0.95 : stairW - 0.08;
+    const stepW = s < 3 ? stairW + 0.95 : stairW + 0.18;
     const step = new THREE.Mesh(
       trackGeo(createMetricBox(stepW, sy + 0.25, stepRun + 0.06, CORNICE_TILE, CORNICE_TILE, s * 0.11, 0)),
       materials.ashlarStone,
