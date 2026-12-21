@@ -128,7 +128,15 @@ export class MontfauconSceneController {
   private frameCounter = 0;
   private viewportWidth = 1;
   private viewportHeight = 1;
-  private lastCamHash = '';
+  private hasLastCam = false;
+  private lastCamX = 0;
+  private lastCamY = 0;
+  private lastCamZ = 0;
+  private lastCamQx = 0;
+  private lastCamQy = 0;
+  private lastCamQz = 0;
+  private lastCamQw = 0;
+  private lastCamFov = 0;
   private disposed = false;
   private paused = false;
   private clock = new THREE.Clock();
@@ -216,17 +224,8 @@ export class MontfauconSceneController {
     this.renderer.shadowMap.needsUpdate = true;
 
     // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
-    let pbrLoaded = 0;
-    let pbrTotal = 15;
-    let inTextureStage = false;
-    const pbrPromise = loadExternalPBRTextures(this.renderer, (loaded, total) => {
-      pbrLoaded = loaded;
-      pbrTotal = total;
-      if (inTextureStage) {
-        const pct = Math.round(62 + (loaded / Math.max(1, total)) * 34);
-        this.emitProgress('textures', pct, loaded, total);
-      }
-    });
+    const pbrTotal = 15;
+    const pbrPromise = loadExternalPBRTextures(this.renderer);
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -357,8 +356,8 @@ export class MontfauconSceneController {
       try {
         this.postFx = createPostProcessingRig(this.renderer, this.scene, this.camera, width, height, {
           msaaSamples: 4,
-          gtaoScale: 1.0,
-          gtaoSamples: 16,
+          gtaoScale: 0.65,
+          gtaoSamples: 8,
         });
       } catch (err) {
         console.warn('[Montfaucon] Post-processing unavailable — falling back to direct render.', err);
@@ -366,24 +365,7 @@ export class MontfauconSceneController {
       }
     }
 
-    // Wait for 2K scanned PBR textures (already downloading in parallel) before first frame
-    inTextureStage = true;
-    this.emitProgress(
-      'textures',
-      Math.round(62 + (pbrLoaded / Math.max(1, pbrTotal)) * 34),
-      pbrLoaded,
-      pbrTotal,
-    );
-    const bundle = await pbrPromise;
-    if (this.disposed) {
-      disposeExternalPBRTextures(bundle);
-      return;
-    }
-    if (bundle) {
-      this.applyExternalTextureBundle(bundle);
-    }
-
-    // Pre-warm shaders on hardware GPUs
+    // Pre-warm shaders on hardware GPUs so the first frame renders without stutter
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
     }
@@ -394,10 +376,22 @@ export class MontfauconSceneController {
     window.addEventListener('resize', this.handleResize);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
-    // Kick off animation loop and dismiss loader
+    // Kick off animation loop and dismiss loader immediately using procedural maps
     this.clock.start();
     this.tick();
     this.emitProgress('ready', 100, pbrTotal, pbrTotal);
+
+    // Apply 2K scanned PBR textures seamlessly once downloaded (non-blocking)
+    void pbrPromise.then((bundle) => {
+      if (this.disposed) {
+        disposeExternalPBRTextures(bundle);
+        return;
+      }
+      if (bundle) {
+        this.applyExternalTextureBundle(bundle);
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    });
   }
 
   private applyRealismShaders(): void {
@@ -593,7 +587,7 @@ export class MontfauconSceneController {
     const height = Math.max(1, this.container.clientHeight);
     this.viewportWidth = width;
     this.viewportHeight = height;
-    this.lastCamHash = '';
+    this.hasLastCam = false;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
@@ -765,12 +759,32 @@ export class MontfauconSceneController {
   private projectHotspots(): void {
     if (!this.showHotspots || !this.callbacks.onHotspotsProjected) return;
 
-    // Skip DOM writes when camera has not moved since last frame
+    // Skip DOM writes when camera has not moved since last frame (zero string allocations)
     const p = this.camera.position;
     const q = this.camera.quaternion;
-    const camHash = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)},${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)},${this.camera.fov.toFixed(2)}`;
-    if (camHash === this.lastCamHash) return;
-    this.lastCamHash = camHash;
+    const fov = this.camera.fov;
+    if (
+      this.hasLastCam &&
+      Math.abs(p.x - this.lastCamX) < 1e-3 &&
+      Math.abs(p.y - this.lastCamY) < 1e-3 &&
+      Math.abs(p.z - this.lastCamZ) < 1e-3 &&
+      Math.abs(q.x - this.lastCamQx) < 1e-4 &&
+      Math.abs(q.y - this.lastCamQy) < 1e-4 &&
+      Math.abs(q.z - this.lastCamQz) < 1e-4 &&
+      Math.abs(q.w - this.lastCamQw) < 1e-4 &&
+      Math.abs(fov - this.lastCamFov) < 1e-2
+    ) {
+      return;
+    }
+    this.hasLastCam = true;
+    this.lastCamX = p.x;
+    this.lastCamY = p.y;
+    this.lastCamZ = p.z;
+    this.lastCamQx = q.x;
+    this.lastCamQy = q.y;
+    this.lastCamQz = q.z;
+    this.lastCamQw = q.w;
+    this.lastCamFov = fov;
 
     const width = this.viewportWidth;
     const height = this.viewportHeight;
