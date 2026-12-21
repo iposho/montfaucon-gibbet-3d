@@ -34,13 +34,14 @@ function configureTexture(
 
 async function loadMapSet(
   loader: THREE.TextureLoader,
+  root: string,
   folder: string,
   prefix: string,
   anisotropy: number,
   repeat?: [number, number],
   onEachLoaded?: () => void,
 ): Promise<ExternalPbrSet> {
-  const base = `${TEXTURE_ROOT}/${folder}/${prefix}`;
+  const base = `${root}/${folder}/${prefix}`;
   const track = (url: string) =>
     loader.loadAsync(url).then((tex) => {
       onEachLoaded?.();
@@ -68,12 +69,20 @@ async function loadMapSet(
  * Loads CC0 scanned PBR sets from Poly Haven (stored locally in /public/textures).
  * Resolves to null when assets are unavailable so the scene keeps its procedural maps.
  */
+export interface ExternalPbrLoadOptions {
+  /** Use the 1K copies in /textures/1k (4x less VRAM & transfer) on mobile devices. */
+  lowRes?: boolean;
+}
+
 export async function loadExternalPBRTextures(
   renderer: THREE.WebGLRenderer,
+  options: ExternalPbrLoadOptions = {},
   onProgress?: (loaded: number, total: number) => void,
 ): Promise<ExternalTextureBundle | null> {
   const loader = new THREE.TextureLoader();
-  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const lowRes = options.lowRes === true;
+  const root = lowRes ? `${TEXTURE_ROOT}/1k` : TEXTURE_ROOT;
+  const anisotropy = Math.min(lowRes ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
   const total = 15;
   let loaded = 0;
   const tick = () => {
@@ -83,11 +92,11 @@ export async function loadExternalPBRTextures(
 
   try {
     const [limestone, ground, road, wood, iron] = await Promise.all([
-      loadMapSet(loader, 'limestone', 'limestone', anisotropy, undefined, tick),
-      loadMapSet(loader, 'ground', 'ground', anisotropy, [56, 56], tick),
-      loadMapSet(loader, 'road', 'road', anisotropy, undefined, tick),
-      loadMapSet(loader, 'wood', 'wood', anisotropy, undefined, tick),
-      loadMapSet(loader, 'iron', 'iron', anisotropy, undefined, tick),
+      loadMapSet(loader, root, 'limestone', 'limestone', anisotropy, undefined, tick),
+      loadMapSet(loader, root, 'ground', 'ground', anisotropy, [56, 56], tick),
+      loadMapSet(loader, root, 'road', 'road', anisotropy, undefined, tick),
+      loadMapSet(loader, root, 'wood', 'wood', anisotropy, undefined, tick),
+      loadMapSet(loader, root, 'iron', 'iron', anisotropy, undefined, tick),
     ]);
     return { limestone, ground, road, wood, iron };
   } catch (error) {

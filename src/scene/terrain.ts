@@ -96,7 +96,7 @@ function createTerrainDetailTexture(maxAnisotropy: number): THREE.CanvasTexture 
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(30, 30);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
   return tex;
 }
 
@@ -308,7 +308,7 @@ function createGrassTuftTexture(maxAnisotropy: number): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
   return tex;
 }
 
@@ -556,6 +556,8 @@ export interface TerrainBuildResult {
   group: THREE.Group;
   groundMaterial: THREE.MeshStandardMaterial;
   roadMaterial: THREE.MeshStandardMaterial;
+  /** Disposes terrain textures not referenced by `used` (e.g. procedural maps replaced by PBR). */
+  pruneUnusedTextures: (used: ReadonlySet<THREE.Texture>) => void;
   dispose: () => void;
 }
 
@@ -1038,6 +1040,14 @@ export function buildHilltopTerrain(
     group,
     groundMaterial: terrainMat,
     roadMaterial: roadMat,
+    pruneUnusedTextures: (used: ReadonlySet<THREE.Texture>) => {
+      for (let i = ownedTex.length - 1; i >= 0; i--) {
+        const tex = ownedTex[i];
+        if (used.has(tex)) continue;
+        tex.dispose();
+        ownedTex.splice(i, 1);
+      }
+    },
     dispose: () => {
       ownedGeos.forEach((g) => g.dispose());
       ownedMats.forEach((m) => m.dispose());

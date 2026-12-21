@@ -15,5 +15,8 @@ The diffuse maps were colour-graded locally with ImageMagick (desaturated/lighte
 so they multiply cleanly with the terrain vertex-colour masks and the world-space weathering
 shader. Normal and ARM maps are the original Poly Haven 2K JPEG maps.
 
+`1k/` contains 1024×1024 downscales of every set (originals for `wood`/`iron`, which are
+already 1K), served to mobile devices to cut texture transfer by ~75% and VRAM by ~4x.
+
 If any file is missing or fails to load, the application automatically keeps its procedural
 PBR maps (see `src/scene/pbrTextures.ts`).

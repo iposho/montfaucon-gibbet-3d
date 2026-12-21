@@ -79,17 +79,16 @@ const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
 const _shaftSunProjected = new THREE.Vector3();
 
-function detectSoftwareGl(): boolean {
+function detectSoftwareRenderer(renderer: THREE.WebGLRenderer): boolean {
   try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return true;
+    const gl = renderer.getContext();
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param));
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
     return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
   } catch {
-    return true;
+    // A working context already exists, so assume hardware rendering
+    return false;
   }
 }
 
@@ -99,7 +98,7 @@ export class MontfauconSceneController {
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
   private controls!: OrbitControls;
-  private isSoftwareGl: boolean;
+  private isSoftwareGl = false;
   private isMobileDevice: boolean;
   private callbacks: SceneCallbacks;
 
@@ -113,7 +112,10 @@ export class MontfauconSceneController {
   private monument!: ReturnType<typeof buildMontfauconMonument>;
   private surroundings!: ReturnType<typeof buildSurroundings>;
   private atmoEffects: AtmosphereEffectsResult | null = null;
-  private envRT: THREE.WebGLRenderTarget | null = null;
+  // Sky PMREM maps are cached per atmosphere preset so weather switches never rebuild on click
+  private envCache = new Map<AtmosphereId, THREE.WebGLRenderTarget>();
+  private envPrebuildHandle = 0;
+  private envPrebuildIsIdle = false;
   private externalPbr: ExternalTextureBundle | null = null;
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
   private postFx: PostProcessingRig | null = null;
@@ -125,9 +127,18 @@ export class MontfauconSceneController {
   };
 
   private frameId = 0;
-  private frameCounter = 0;
   private viewportWidth = 1;
   private viewportHeight = 1;
+  // Reactive shadow updates: re-render the shadow map only when the sun moves or casters change
+  private shadowDirty = false;
+  private shadowInitialized = false;
+  private lastShadowSunX = 0;
+  private lastShadowSunY = 0;
+  private lastShadowSunZ = 0;
+  private cutawayShadowTime = 0;
+  // Pointer orbit/zoom & scripted flights temporarily skip GTAO + sun shafts
+  private pointerInteracting = false;
+  private interactionTimer = 0;
   private hasLastCam = false;
   private lastCamX = 0;
   private lastCamY = 0;
@@ -150,6 +161,7 @@ export class MontfauconSceneController {
   private showHotspots = true;
   private showBirds = true;
   private showFigures = true;
+  private torchesActive = false;
 
   // Smooth camera transition targets
   private isTransitioning = false;
@@ -173,7 +185,6 @@ export class MontfauconSceneController {
   constructor(container: HTMLElement, callbacks: SceneCallbacks = {}) {
     this.container = container;
     this.callbacks = callbacks;
-    this.isSoftwareGl = detectSoftwareGl();
     this.isMobileDevice =
       typeof window !== 'undefined' &&
       (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768);
@@ -206,9 +217,13 @@ export class MontfauconSceneController {
     this.viewportHeight = height;
 
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this.isSoftwareGl,
+      // Desktop renders through the composer's 4x MSAA target, so context MSAA is redundant;
+      // mobile (no post-processing) keeps hardware antialiasing.
+      antialias: this.isMobileDevice,
       powerPreference: 'high-performance',
     });
+    // Probe the real context instead of spinning up (and losing) a throwaway WebGL2 context
+    this.isSoftwareGl = detectSoftwareRenderer(this.renderer);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ATMOSPHERE_PRESETS.overcast.exposure;
@@ -219,13 +234,13 @@ export class MontfauconSceneController {
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     // r187 unified filter: 5-sample Vogel-disk PCF with hardware bilinear compare
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Throttle 4096² shadow map re-renders to every 4th frame (~15 Hz) to cut shadow GPU load by 75%
+    // Throttle shadow map re-renders; the loop marks the map dirty only on sun/caster changes
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
 
     // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
     const pbrTotal = 15;
-    const pbrPromise = loadExternalPBRTextures(this.renderer);
+    const pbrPromise = loadExternalPBRTextures(this.renderer, { lowRes: this.isMobileDevice });
 
     const canvas = this.renderer.domElement;
     canvas.style.display = 'block';
@@ -243,9 +258,8 @@ export class MontfauconSceneController {
     this.fog = new THREE.FogExp2(initialAtmo.fogColor, initialAtmo.fogDensity);
     this.scene.fog = this.fog;
 
-    // Outdoor sky-driven PMREM environment map for authentic iron & limestone IBL reflections
-    this.envRT = buildSkyEnvironmentMap(this.renderer, initialAtmo);
-    this.scene.environment = this.envRT.texture;
+    // Outdoor sky-driven PMREM environment map (cached per preset) for authentic IBL reflections
+    this.scene.environment = this.getSkyEnvironment(this.atmosphereId).texture;
     this.scene.environmentIntensity = 0.58;
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
@@ -276,6 +290,20 @@ export class MontfauconSceneController {
         this.autoOrbit = false;
         this.callbacks.onManualCameraControl?.();
       }
+      // Skip GTAO & sun shafts while dragging; restored after the controls settle
+      this.pointerInteracting = true;
+      window.clearTimeout(this.interactionTimer);
+    });
+
+    this.controls.addEventListener('end', () => {
+      this.scheduleInteractionRestore();
+    });
+
+    // Damping keeps the camera moving after release; keep quality low until controls go quiet
+    this.controls.addEventListener('change', () => {
+      if (this.pointerInteracting) {
+        this.scheduleInteractionRestore();
+      }
     });
 
     // Balanced outdoor 3-point + hemisphere lighting rig
@@ -289,8 +317,8 @@ export class MontfauconSceneController {
     this.sunLight = new THREE.DirectionalLight(initialAtmo.sunColor, initialAtmo.sunIntensity);
     this.sunLight.position.set(...initialAtmo.sunPosition);
     this.sunLight.castShadow = !this.isSoftwareGl;
-    // High-resolution 4096² shadow map on desktop, 2048² on mobile GPUs for smooth 60 FPS
-    const shadowSize = this.isMobileDevice ? 2048 : 4096;
+    // 2048² on desktop (~2 cm/texel), 1024² on mobile GPUs; PCF softening hides the difference
+    const shadowSize = this.isMobileDevice ? 1024 : 2048;
     this.sunLight.shadow.mapSize.width = shadowSize;
     this.sunLight.shadow.mapSize.height = shadowSize;
     this.sunLight.shadow.camera.near = 5;
@@ -302,7 +330,7 @@ export class MontfauconSceneController {
     this.sunLight.shadow.camera.bottom = -shadowBound;
     this.sunLight.shadow.bias = -0.00025;
     this.sunLight.shadow.normalBias = 0.012;
-    // Tighter PCF kernel keeps thin chain/ring/hook shadows crisp at ~1 cm/texel
+    // Tighter PCF kernel keeps thin chain/ring/hook shadows crisp at ~2 cm/texel
     this.sunLight.shadow.radius = 1.35;
     this.scene.add(this.sunLight);
 
@@ -314,7 +342,7 @@ export class MontfauconSceneController {
     this.emitProgress('materials', 16);
     await yieldFrame();
     if (this.disposed) return;
-    this.materials = createMaterialLibrary(this.renderer);
+    this.materials = createMaterialLibrary(this.renderer, this.isMobileDevice);
 
     this.emitProgress('terrain', 28);
     await yieldFrame();
@@ -327,6 +355,9 @@ export class MontfauconSceneController {
     if (this.disposed) return;
     this.monument = buildMontfauconMonument(this.materials);
     this.monument.setFiguresVisible(this.showFigures);
+    // Daytime presets have torchIntensity 0: keep torch PointLights out of the light loop
+    this.torchesActive = initialAtmo.torchIntensity > 0.05;
+    this.monument.setTorchesActive(this.torchesActive);
     this.scene.add(this.monument.group);
 
     this.emitProgress('surroundings', 50);
@@ -336,6 +367,10 @@ export class MontfauconSceneController {
       this.materials,
       this.monument.perchPoints,
       initialAtmo,
+      // Perched raven GLB swaps in asynchronously and casts shadows — refresh the map once
+      () => {
+        this.shadowDirty = true;
+      },
     );
     this.surroundings.setBirdsVisible(this.showBirds);
     this.scene.add(this.surroundings.group);
@@ -365,6 +400,34 @@ export class MontfauconSceneController {
       }
     }
 
+    // Give fast-resolving PBR textures a brief grace window so the pre-warm compile below
+    // already includes the final map defines and no material recompiles at runtime.
+    const earlyBundle = await Promise.race([
+      pbrPromise,
+      new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 150)),
+    ]);
+
+    // Late-arriving sets (slow network or texture failure) upgrade non-blocking with an
+    // async shader warm-up (KHR_parallel_shader_compile) instead of a sync recompile hitch.
+    void pbrPromise.then((bundle) => {
+      if (this.disposed) {
+        disposeExternalPBRTextures(bundle);
+        return;
+      }
+      if (!bundle || bundle === earlyBundle) return;
+      this.applyExternalTextureBundle(bundle);
+      this.shadowDirty = true;
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    });
+
+    if (this.disposed) {
+      disposeExternalPBRTextures(earlyBundle);
+      return;
+    }
+    if (earlyBundle) {
+      this.applyExternalTextureBundle(earlyBundle);
+    }
+
     // Pre-warm shaders on hardware GPUs so the first frame renders without stutter
     if (!this.isSoftwareGl) {
       this.renderer.compile(this.scene, this.camera);
@@ -381,17 +444,49 @@ export class MontfauconSceneController {
     this.tick();
     this.emitProgress('ready', 100, pbrTotal, pbrTotal);
 
-    // Apply 2K scanned PBR textures seamlessly once downloaded (non-blocking)
-    void pbrPromise.then((bundle) => {
-      if (this.disposed) {
-        disposeExternalPBRTextures(bundle);
-        return;
+    // Build remaining sky PMREM presets in idle slices so weather switches are instant
+    this.scheduleEnvironmentPrebuild();
+  }
+
+  private getSkyEnvironment(id: AtmosphereId): THREE.WebGLRenderTarget {
+    let env = this.envCache.get(id);
+    if (!env) {
+      env = buildSkyEnvironmentMap(this.renderer, ATMOSPHERE_PRESETS[id]);
+      this.envCache.set(id, env);
+    }
+    return env;
+  }
+
+  private scheduleEnvironmentPrebuild(): void {
+    const pending = (Object.keys(ATMOSPHERE_PRESETS) as AtmosphereId[]).filter(
+      (id) => !this.envCache.has(id),
+    );
+    if (pending.length === 0) return;
+
+    const buildNext = (): void => {
+      this.envPrebuildHandle = 0;
+      if (this.disposed) return;
+      const id = pending.shift();
+      if (!id) return;
+      if (!this.envCache.has(id)) {
+        this.envCache.set(id, buildSkyEnvironmentMap(this.renderer, ATMOSPHERE_PRESETS[id]));
       }
-      if (bundle) {
-        this.applyExternalTextureBundle(bundle);
-        this.renderer.shadowMap.needsUpdate = true;
+      if (pending.length > 0) {
+        this.queueEnvironmentPrebuild(buildNext);
       }
-    });
+    };
+
+    this.queueEnvironmentPrebuild(buildNext);
+  }
+
+  private queueEnvironmentPrebuild(cb: () => void): void {
+    if (typeof window.requestIdleCallback === 'function') {
+      this.envPrebuildIsIdle = true;
+      this.envPrebuildHandle = window.requestIdleCallback(cb, { timeout: 2000 });
+    } else {
+      this.envPrebuildIsIdle = false;
+      this.envPrebuildHandle = window.setTimeout(cb, 250);
+    }
   }
 
   private applyRealismShaders(): void {
@@ -554,6 +649,39 @@ export class MontfauconSceneController {
     roadMat.aoMapIntensity = 0.6;
     roadMat.color.setHex(0xc9bca7);
     roadMat.needsUpdate = true;
+
+    // Release procedural maps that are no longer referenced by any material in the scene
+    this.pruneReplacedProceduralTextures();
+  }
+
+  /**
+   * Frees CPU-generated procedural textures that were replaced by scanned PBR sets, so
+   * their GPU memory is not held alongside the external maps. Textures still referenced by
+   * any material (including shared normal maps) are kept.
+   */
+  private pruneReplacedProceduralTextures(): void {
+    const used = new Set<THREE.Texture>();
+    const collect = (material: THREE.Material): void => {
+      const props = material as unknown as Record<string, unknown>;
+      for (const key in props) {
+        const value = props[key];
+        if (value instanceof THREE.Texture) {
+          used.add(value);
+        }
+      }
+    };
+
+    this.scene.traverse((obj) => {
+      const material = (obj as THREE.Mesh).material;
+      if (Array.isArray(material)) {
+        material.forEach(collect);
+      } else if (material) {
+        collect(material);
+      }
+    });
+
+    this.materials.pruneUnusedTextures(used);
+    this.terrain.pruneUnusedTextures(used);
   }
 
   private handleContextLost = (event: Event): void => {
@@ -615,11 +743,22 @@ export class MontfauconSceneController {
     if (this.atmosphereId === id) return;
     this.atmosphereId = id;
     if (this.renderer && this.scene && !this.disposed) {
-      this.renderer.shadowMap.needsUpdate = true;
-      const nextEnv = buildSkyEnvironmentMap(this.renderer, ATMOSPHERE_PRESETS[id]);
-      this.envRT?.dispose();
-      this.envRT = nextEnv;
-      this.scene.environment = nextEnv.texture;
+      this.shadowDirty = true;
+      this.applyTorchLightVisibility();
+      this.scene.environment = this.getSkyEnvironment(id).texture;
+    }
+  }
+
+  private applyTorchLightVisibility(): void {
+    if (!this.monument || !this.scene) return;
+    const active = ATMOSPHERE_PRESETS[this.atmosphereId].torchIntensity > 0.05;
+    if (active === this.torchesActive) return;
+    this.torchesActive = active;
+    this.monument.setTorchesActive(active);
+    // Point-light count is part of three.js's program cache key: warm the new shader
+    // variants asynchronously (KHR_parallel_shader_compile) instead of stalling a frame.
+    if (!this.isSoftwareGl) {
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
     }
   }
 
@@ -628,7 +767,10 @@ export class MontfauconSceneController {
   }
 
   public setCutaway(enabled: boolean): void {
+    if (this.cutawayEnabled === enabled) return;
     this.cutawayEnabled = enabled;
+    // The cutaway wall animates for ~1.5 s; keep refreshing shadows while it slides
+    this.cutawayShadowTime = 1.5;
   }
 
   public setAutoOrbit(enabled: boolean): void {
@@ -645,11 +787,13 @@ export class MontfauconSceneController {
   public setShowBirds(visible: boolean): void {
     this.showBirds = visible;
     this.surroundings?.setBirdsVisible(visible);
+    this.shadowDirty = true;
   }
 
   public setShowFigures(visible: boolean): void {
     this.showFigures = visible;
     this.monument?.setFiguresVisible(visible);
+    this.shadowDirty = true;
   }
 
   private afterDraw(cb: () => void): void {
@@ -756,6 +900,39 @@ export class MontfauconSceneController {
     state.intensity = intensity;
     state.threshold = atmo.godRayThreshold;
     return state;
+  }
+
+  private scheduleInteractionRestore(): void {
+    window.clearTimeout(this.interactionTimer);
+    this.interactionTimer = window.setTimeout(() => {
+      this.pointerInteracting = false;
+    }, 180);
+  }
+
+  /** Re-renders the shadow map only when the sun actually moved or casters changed. */
+  private updateShadowMap(delta: number): void {
+    if (!this.renderer.shadowMap.enabled) return;
+
+    if (this.cutawayShadowTime > 0) {
+      this.cutawayShadowTime = Math.max(0, this.cutawayShadowTime - delta);
+      this.shadowDirty = true;
+    }
+
+    const sun = this.sunLight.position;
+    const sunMoved =
+      !this.shadowInitialized ||
+      Math.abs(sun.x - this.lastShadowSunX) > 1e-3 ||
+      Math.abs(sun.y - this.lastShadowSunY) > 1e-3 ||
+      Math.abs(sun.z - this.lastShadowSunZ) > 1e-3;
+
+    if (sunMoved || this.shadowDirty) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.shadowInitialized = true;
+      this.lastShadowSunX = sun.x;
+      this.lastShadowSunY = sun.y;
+      this.lastShadowSunZ = sun.z;
+      this.shadowDirty = false;
+    }
   }
 
   private projectHotspots(): void {
@@ -873,10 +1050,8 @@ export class MontfauconSceneController {
     );
 
     // 3. Render & project 3D architectural hotspots
-    this.frameCounter = (this.frameCounter + 1) & 3;
-    if (this.frameCounter === 0 && this.renderer.shadowMap.enabled) {
-      this.renderer.shadowMap.needsUpdate = true;
-    }
+    this.updateShadowMap(delta);
+    this.postFx?.setLowQuality(this.pointerInteracting || this.isTransitioning);
     if (this.postFx) {
       const bloomStrength =
         currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0.11;
@@ -898,6 +1073,7 @@ export class MontfauconSceneController {
     this.disposed = true;
     cancelAnimationFrame(this.frameId);
     window.clearTimeout(this.frameId);
+    window.clearTimeout(this.interactionTimer);
 
     window.removeEventListener('resize', this.handleResize);
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
@@ -924,6 +1100,19 @@ export class MontfauconSceneController {
     this.externalPbr = null;
     this.postFx?.dispose();
     this.postFx = null;
-    this.envRT?.dispose();
+    if (this.envPrebuildHandle) {
+      if (this.envPrebuildIsIdle) {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(this.envPrebuildHandle);
+        }
+      } else {
+        window.clearTimeout(this.envPrebuildHandle);
+      }
+      this.envPrebuildHandle = 0;
+    }
+    for (const env of this.envCache.values()) {
+      env.dispose();
+    }
+    this.envCache.clear();
   }
 }

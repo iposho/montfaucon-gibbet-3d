@@ -1326,6 +1326,7 @@ export function buildSurroundings(
   materials: MaterialLibrary,
   perchPoints: THREE.Vector3[],
   initialAtmosphere: AtmospherePreset,
+  onAsyncContentLoaded?: () => void,
 ): SurroundingsBuildResult {
   const group = new THREE.Group();
   const ownedGeos: THREE.BufferGeometry[] = [];
@@ -1524,6 +1525,7 @@ export function buildSurroundings(
         bird.add(clone);
       }
       perchedRavens.length = 0;
+      onAsyncContentLoaded?.();
     },
     undefined,
     () => {

@@ -17,6 +17,8 @@ export interface MaterialLibrary {
   parisSlateRoof: THREE.MeshStandardMaterial;
   treeBark: THREE.MeshStandardMaterial;
   rockStone: THREE.MeshStandardMaterial;
+  /** Disposes procedural textures not referenced by `used` and removes them from the library. */
+  pruneUnusedTextures: (used: ReadonlySet<THREE.Texture>) => void;
   dispose: () => void;
 }
 
@@ -105,7 +107,9 @@ function finalizeDataTexture(
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
-  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  // 8× anisotropic filtering is visually indistinguishable from 16× on stone at these
+  // tiling scales while cutting texture fetch cost on integrated GPUs.
+  tex.anisotropy = Math.min(maxAnisotropy, 8);
   tex.needsUpdate = true;
   return tex;
 }
@@ -988,8 +992,14 @@ export function configureAshlarMaterial(material: THREE.MeshStandardMaterial): v
   injectBlockUvRandomization(material);
 }
 
-export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLibrary {
-  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+export function createMaterialLibrary(
+  renderer: THREE.WebGLRenderer,
+  isMobile = false,
+): MaterialLibrary {
+  const maxAnisotropy = Math.min(
+    renderer.capabilities.getMaxAnisotropy(),
+    isMobile ? 4 : 8,
+  );
   const ownedTextures: THREE.Texture[] = [];
 
   const track = (set: PBRTextureSet): PBRTextureSet => {
@@ -1350,6 +1360,14 @@ export function createMaterialLibrary(renderer: THREE.WebGLRenderer): MaterialLi
     parisSlateRoof,
     treeBark,
     rockStone,
+    pruneUnusedTextures: (used: ReadonlySet<THREE.Texture>) => {
+      for (let i = ownedTextures.length - 1; i >= 0; i--) {
+        const tex = ownedTextures[i];
+        if (used.has(tex)) continue;
+        tex.dispose();
+        ownedTextures.splice(i, 1);
+      }
+    },
     dispose: () => {
       allMaterials.forEach((m) => m.dispose());
       ownedTextures.forEach((t) => t.dispose());

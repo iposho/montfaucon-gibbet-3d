@@ -7,11 +7,11 @@ import {
   type CameraPresetId,
 } from './data/montfauconData';
 import { getInitialLanguage, LOCALES, saveLanguage, type Language } from './data/i18n';
-import {
+import type {
+  LoadProgress,
+  LoadStageId,
   MontfauconSceneController,
-  type LoadProgress,
-  type LoadStageId,
-  type ProjectedHotspot,
+  ProjectedHotspot,
 } from './scene/MontfauconScene';
 import { MontfauconAmbientAudio } from './scene/ambientAudio';
 import { PanoramaHUD } from './components/PanoramaHUD';
@@ -103,6 +103,8 @@ export default function App() {
   const [dockCollapsed, setDockCollapsed] = useState(saved.dockCollapsed ?? false);
   const [engravingOpacity, setEngravingOpacity] = useState(0);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  // Becomes true once the lazily loaded three.js scene chunk is mounted
+  const [sceneReady, setSceneReady] = useState(false);
   const [loadProgress, setLoadProgress] = useState<LoadProgress>({
     stage: 'renderer',
     percent: 4,
@@ -135,7 +137,8 @@ export default function App() {
     }
   }, []);
 
-  // Mount Three.js scene controller once in isolated ref container
+  // Mount Three.js scene controller once in isolated ref container.
+  // The heavy scene chunk is imported dynamically so HUD & loader paint immediately.
   useEffect(() => {
     const container = canvasMountRef.current;
     if (!container) return;
@@ -143,27 +146,35 @@ export default function App() {
     const audio = new MontfauconAmbientAudio();
     audioRef.current = audio;
 
-    const controller = new MontfauconSceneController(container, {
-      onHotspotsProjected: handleHotspotsProjected,
-      onWebglUnavailable: () => {
-        setWebglUnavailable(true);
-        setLoaderDismissed(true);
-      },
-      onManualCameraControl: () => {
-        setAutoOrbit(false);
-        setActiveCamera(null);
-      },
-      onLoadProgress: (progress) => {
-        setLoadProgress(progress);
-        if (progress.stage === 'ready') {
-          window.setTimeout(() => setLoaderDismissed(true), 320);
-        }
-      },
+    let cancelled = false;
+    let controller: MontfauconSceneController | null = null;
+
+    void import('./scene/MontfauconScene').then(({ MontfauconSceneController }) => {
+      if (cancelled) return;
+      controller = new MontfauconSceneController(container, {
+        onHotspotsProjected: handleHotspotsProjected,
+        onWebglUnavailable: () => {
+          setWebglUnavailable(true);
+          setLoaderDismissed(true);
+        },
+        onManualCameraControl: () => {
+          setAutoOrbit(false);
+          setActiveCamera(null);
+        },
+        onLoadProgress: (progress) => {
+          setLoadProgress(progress);
+          if (progress.stage === 'ready') {
+            window.setTimeout(() => setLoaderDismissed(true), 320);
+          }
+        },
+      });
+      controllerRef.current = controller;
+      setSceneReady(true);
     });
-    controllerRef.current = controller;
 
     return () => {
-      controller.dispose();
+      cancelled = true;
+      controller?.dispose();
       controllerRef.current = null;
       audio.dispose();
       audioRef.current = null;
@@ -191,33 +202,33 @@ export default function App() {
   // Sync interactive settings into the running Three.js controller without recreating the canvas
   useEffect(() => {
     controllerRef.current?.setAtmosphere(atmosphere);
-  }, [atmosphere]);
+  }, [atmosphere, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setCutaway(cutaway);
-  }, [cutaway]);
+  }, [cutaway, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setAutoOrbit(autoOrbit);
-  }, [autoOrbit]);
+  }, [autoOrbit, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setShowHotspots(showHotspots);
-  }, [showHotspots]);
+  }, [showHotspots, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setShowBirds(showBirds);
     audioRef.current?.setBirdsEnabled(showBirds);
-  }, [showBirds]);
+  }, [showBirds, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setShowFigures(showFigures);
-  }, [showFigures]);
+  }, [showFigures, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setWindStrength(windStrength);
     audioRef.current?.setWindStrength(windStrength);
-  }, [windStrength]);
+  }, [windStrength, sceneReady]);
 
   const handleSelectCamera = useCallback((id: CameraPresetId) => {
     const preset = CAMERA_PRESETS.find((p) => p.id === id);

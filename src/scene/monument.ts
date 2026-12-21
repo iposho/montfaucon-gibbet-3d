@@ -19,6 +19,8 @@ export interface MonumentBuildResult {
   cutawayBlockMaterial: THREE.MeshStandardMaterial;
   torchLights: THREE.PointLight[];
   torchFlames: THREE.Mesh[];
+  /** Toggles torch PointLights in/out of the scene's light list (offscreen = zero shader cost). */
+  setTorchesActive: (active: boolean) => void;
   perchPoints: THREE.Vector3[];
   setFiguresVisible: (visible: boolean) => void;
   update: (
@@ -2075,6 +2077,13 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     cutawayBlockMaterial: cutawayBlockMat,
     torchLights,
     torchFlames,
+    setTorchesActive: (active: boolean) => {
+      // Hiding a light removes it from three.js's light list, so all materials are compiled
+      // without the 3 torch point lights entirely (big fragment-shader saving in daytime).
+      for (let i = 0; i < torchLights.length; i++) {
+        torchLights[i].visible = active;
+      }
+    },
     perchPoints,
     setFiguresVisible: (visible: boolean) => {
       figuresVisible = visible;

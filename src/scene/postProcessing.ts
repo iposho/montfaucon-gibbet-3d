@@ -5,6 +5,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 
 const CinematicGradeShader = {
   uniforms: {
@@ -50,75 +51,166 @@ const CinematicGradeShader = {
   `,
 };
 
+const FULLSCREEN_VERTEX_SHADER = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
 /**
- * Screen-space volumetric light scattering ("god rays") radiating from the active
- * sun/moon direction. Marches radially toward the light through bright sky pixels,
- * producing soft shafts in fog, dawn and dusk presets. Runs on linear HDR buffers.
+ * Half-resolution radial light scattering ("god rays") extraction. Marches toward the
+ * active sun/moon screen position through bright sky pixels. Rendered into a half-res
+ * HDR target so the 16-tap march costs ~1/8 of a full-resolution 32-tap pass.
  */
-const SunShaftsShader = {
-  uniforms: {
-    tDiffuse: { value: null },
+const SunShaftsExtractShader = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform float uTime;
+  uniform vec2 uSunScreen;
+  uniform float uIntensity;
+  uniform float uThreshold;
+  uniform float uDensity;
+  uniform float uDecay;
+  varying vec2 vUv;
+
+  float shaftHash(vec2 p) {
+    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+  }
+
+  void main() {
+    const int SHAFT_SAMPLES = 16;
+    vec2 delta = (uSunScreen - vUv) * (uDensity / float(SHAFT_SAMPLES));
+    // Per-pixel jitter breaks radial banding between samples
+    float jitter = shaftHash(vUv * 1024.0 + fract(uTime * 0.37) * 61.0);
+    vec2 coord = vUv + delta * (jitter - 0.5);
+    float illumination = 1.0;
+    vec3 accum = vec3(0.0);
+
+    for (int i = 0; i < SHAFT_SAMPLES; i++) {
+      coord += delta;
+      vec2 clampedUv = clamp(coord, vec2(0.001), vec2(0.999));
+      float inside =
+        step(0.0, coord.x) * step(coord.x, 1.0) *
+        step(0.0, coord.y) * step(coord.y, 1.0);
+      vec3 sampleCol = texture2D(tDiffuse, clampedUv).rgb;
+      float luma = dot(sampleCol, vec3(0.2126, 0.7152, 0.0722));
+      float brightMask = smoothstep(uThreshold, uThreshold + 0.38, luma);
+      accum += sampleCol * brightMask * inside * illumination;
+      illumination *= uDecay;
+    }
+
+    gl_FragColor = vec4(accum / float(SHAFT_SAMPLES) * (uIntensity * 1.5), 1.0);
+  }
+`;
+
+/** Full-resolution additive composite of base color + half-res sun shafts. */
+const SunShaftsCompositeShader = /* glsl */ `
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tShafts;
+  varying vec2 vUv;
+
+  void main() {
+    vec4 base = texture2D(tDiffuse, vUv);
+    vec3 shafts = texture2D(tShafts, vUv).rgb;
+    gl_FragColor = vec4(max(base.rgb + shafts, 0.0), base.a);
+  }
+`;
+
+/**
+ * Screen-space volumetric light scattering pass: extracts shafts at half resolution,
+ * then composites them additively over the linear HDR buffer.
+ */
+export class SunShaftsPass extends Pass {
+  public readonly uniforms = {
     uTime: { value: 0 },
     uSunScreen: { value: new THREE.Vector2(0.5, 0.75) },
     uIntensity: { value: 0 },
     uThreshold: { value: 0.45 },
     uDensity: { value: 0.88 },
     uDecay: { value: 0.935 },
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    uniform vec2 uSunScreen;
-    uniform float uIntensity;
-    uniform float uThreshold;
-    uniform float uDensity;
-    uniform float uDecay;
-    varying vec2 vUv;
+  };
 
-    float shaftHash(vec2 p) {
-      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-    }
+  private extractMaterial: THREE.ShaderMaterial;
+  private compositeMaterial: THREE.ShaderMaterial;
+  private fsQuad: FullScreenQuad;
+  private shaftTarget: THREE.WebGLRenderTarget;
 
-    void main() {
-      vec4 texel = texture2D(tDiffuse, vUv);
-      vec3 col = texel.rgb;
+  constructor(width: number, height: number) {
+    super();
+    this.shaftTarget = new THREE.WebGLRenderTarget(this.halfSize(width), this.halfSize(height), {
+      type: THREE.HalfFloatType,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+    this.shaftTarget.texture.name = 'SunShafts.halfRes';
 
-      if (uIntensity > 0.001) {
-        const int SHAFT_SAMPLES = 32;
-        vec2 delta = (uSunScreen - vUv) * (uDensity / float(SHAFT_SAMPLES));
-        // Per-pixel jitter breaks radial banding between samples
-        float jitter = shaftHash(vUv * 1024.0 + fract(uTime * 0.37) * 61.0);
-        vec2 coord = vUv + delta * (jitter - 0.5);
-        float illumination = 1.0;
-        vec3 accum = vec3(0.0);
+    this.extractMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null },
+        ...this.uniforms,
+      },
+      vertexShader: FULLSCREEN_VERTEX_SHADER,
+      fragmentShader: SunShaftsExtractShader,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NoBlending,
+    });
 
-        for (int i = 0; i < SHAFT_SAMPLES; i++) {
-          coord += delta;
-          vec2 clampedUv = clamp(coord, vec2(0.001), vec2(0.999));
-          float inside =
-            step(0.0, coord.x) * step(coord.x, 1.0) *
-            step(0.0, coord.y) * step(coord.y, 1.0);
-          vec3 sampleCol = texture2D(tDiffuse, clampedUv).rgb;
-          float luma = dot(sampleCol, vec3(0.2126, 0.7152, 0.0722));
-          float brightMask = smoothstep(uThreshold, uThreshold + 0.38, luma);
-          accum += sampleCol * brightMask * inside * illumination;
-          illumination *= uDecay;
-        }
+    this.compositeMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: null },
+        tShafts: { value: null },
+      },
+      vertexShader: FULLSCREEN_VERTEX_SHADER,
+      fragmentShader: SunShaftsCompositeShader,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.NoBlending,
+    });
 
-        col += (accum / float(SHAFT_SAMPLES)) * (uIntensity * 1.5);
-      }
+    this.fsQuad = new FullScreenQuad(this.compositeMaterial);
+  }
 
-      gl_FragColor = vec4(max(col, 0.0), texel.a);
-    }
-  `,
-};
+  private halfSize(value: number): number {
+    return Math.max(1, Math.floor(value * 0.5));
+  }
+
+  setSize(width: number, height: number): void {
+    this.shaftTarget.setSize(this.halfSize(width), this.halfSize(height));
+  }
+
+  render(
+    renderer: THREE.WebGLRenderer,
+    writeBuffer: THREE.WebGLRenderTarget,
+    readBuffer: THREE.WebGLRenderTarget,
+  ): void {
+    const previousAutoClear = renderer.autoClear;
+    renderer.autoClear = false;
+
+    // 1. Half-resolution shaft extraction from the linear HDR read buffer
+    this.extractMaterial.uniforms.tDiffuse.value = readBuffer.texture;
+    renderer.setRenderTarget(this.shaftTarget);
+    this.fsQuad.material = this.extractMaterial;
+    this.fsQuad.render(renderer);
+
+    // 2. Full-resolution additive composite into the write buffer
+    this.compositeMaterial.uniforms.tDiffuse.value = readBuffer.texture;
+    this.compositeMaterial.uniforms.tShafts.value = this.shaftTarget.texture;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.fsQuad.material = this.compositeMaterial;
+    this.fsQuad.render(renderer);
+
+    renderer.autoClear = previousAutoClear;
+  }
+
+  dispose(): void {
+    this.extractMaterial.dispose();
+    this.compositeMaterial.dispose();
+    this.shaftTarget.dispose();
+    this.fsQuad.dispose();
+  }
+}
 
 export interface SunShaftsState {
   intensity: number;
@@ -141,9 +233,11 @@ export interface PostProcessingRig {
   bloomPass: UnrealBloomPass;
   gtaoPass: GTAOPass;
   gradePass: ShaderPass;
-  sunShaftsPass: ShaderPass;
+  sunShaftsPass: SunShaftsPass;
   setSize: (width: number, height: number) => void;
   update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => void;
+  /** Temporarily disables the two most expensive full-scene passes (GTAO & sun shafts). */
+  setLowQuality: (active: boolean) => void;
   render: () => void;
   dispose: () => void;
 }
@@ -199,8 +293,11 @@ export function createPostProcessingRig(
   // composer.addPass() resizes every pass to full resolution, so re-apply the GTAO budget
   gtaoPass.setSize(gtaoW, gtaoH);
 
-  // Additive sun shafts before bloom so bright cores pick up a gentle glow
-  const sunShaftsPass = new ShaderPass(SunShaftsShader);
+  // Additive half-res sun shafts before bloom so bright cores pick up a gentle glow
+  const sunShaftsPass = new SunShaftsPass(
+    Math.max(1, Math.floor(width * pixelRatio)),
+    Math.max(1, Math.floor(height * pixelRatio)),
+  );
   composer.addPass(sunShaftsPass);
 
   // Restrained bloom at half resolution (4x faster & softer natural halo)
@@ -220,6 +317,10 @@ export function createPostProcessingRig(
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
+  // While the user orbits/zooms or a camera flight runs, GTAO (extra scene pass)
+  // and sun shafts are skipped to keep interaction at a high frame rate.
+  let lowQuality = false;
+
   return {
     composer,
     bloomPass,
@@ -235,13 +336,18 @@ export function createPostProcessingRig(
         Math.max(1, Math.floor(h * pixelRatio * 0.5)),
       );
     },
+    setLowQuality: (active: boolean) => {
+      lowQuality = active;
+    },
     update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => {
       gradePass.uniforms.uTime.value = elapsed;
       bloomPass.strength = bloomStrength;
       bloomPass.enabled = bloomStrength > 0.005;
 
+      gtaoPass.enabled = !lowQuality;
+
       sunShaftsPass.uniforms.uTime.value = elapsed;
-      if (sunShafts && sunShafts.intensity > 0.005) {
+      if (!lowQuality && sunShafts && sunShafts.intensity > 0.005) {
         sunShaftsPass.enabled = true;
         sunShaftsPass.uniforms.uIntensity.value = sunShafts.intensity;
         sunShaftsPass.uniforms.uThreshold.value = sunShafts.threshold;
