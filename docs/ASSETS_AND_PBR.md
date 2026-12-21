@@ -1,6 +1,6 @@
 # Assets & PBR Texture Pipeline
 
-The scene uses a hybrid pipeline: procedural 1024×1024 PBR maps (`src/scene/textures.ts`) are generated immediately at startup, and `MontfauconSceneController` asynchronously downloads 2K scanned CC0 PBR sets (`src/scene/pbrTextures.ts`) from `public/textures/` in parallel with CPU geometry construction. If the network or files are unavailable, the scene keeps its procedural materials without errors.
+The scene uses a hybrid pipeline: procedural 1024×1024 PBR maps (`src/scene/textures.ts`) are generated immediately at startup so the first frame renders without blocking on network I/O, and `MontfauconSceneController` asynchronously downloads 2K scanned CC0 PBR sets (`src/scene/pbrTextures.ts`) from `public/textures/` in parallel with CPU geometry construction and swaps them in seamlessly when ready. If the network or files are unavailable, the scene keeps its procedural materials without errors.
 
 ## Scanned PBR Sets (`public/textures/`, Poly Haven CC0)
 
