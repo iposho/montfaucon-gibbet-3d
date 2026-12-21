@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
 export interface SwayingChainRef {
@@ -952,6 +953,101 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     ossuaryGroup.add(fig);
   }
   vaultGroup.add(ossuaryGroup);
+
+  // Asynchronously upgrade the ossuary with real Poly Pizza GLB models (bones, skulls, skeletons)
+  const gltfLoader = new GLTFLoader();
+  const glbOssuaryGroup = new THREE.Group();
+  vaultGroup.add(glbOssuaryGroup);
+
+  const normalizeForOssuary = (src: THREE.Object3D, targetMaxDim: number): THREE.Group => {
+    const box = new THREE.Box3().setFromObject(src);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxDim = Math.max(0.01, size.x, size.y, size.z);
+    const s = targetMaxDim / maxDim;
+    src.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.material = boneMat;
+        o.receiveShadow = true;
+      }
+    });
+    const wrap = new THREE.Group();
+    const clone = src.clone(true);
+    clone.scale.setScalar(s);
+    clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+    wrap.add(clone);
+    return wrap;
+  };
+
+  gltfLoader.load(
+    '/models/skull.glb',
+    (gltf) => {
+      skullMesh.visible = false;
+      const gRand = mulberry32(7101);
+      for (let i = 0; i < 14; i++) {
+        const a = gRand() * Math.PI * 2;
+        const rad = 0.28 + gRand() * 1.55;
+        const sx = -0.1 + Math.cos(a) * rad * 1.1;
+        const sz = -0.4 + Math.sin(a) * rad * 0.8;
+        const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.36;
+        const item = normalizeForOssuary(gltf.scene, 0.21 + gRand() * 0.04);
+        item.position.set(sx, 0.28 + moundH, sz);
+        item.rotation.set((gRand() - 0.5) * 0.35, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.35);
+        glbOssuaryGroup.add(item);
+      }
+    },
+    undefined,
+    () => {
+      // Keep procedural skulls on failure
+    },
+  );
+
+  gltfLoader.load(
+    '/models/bones.glb',
+    (gltf) => {
+      boneMesh.visible = false;
+      const gRand = mulberry32(7202);
+      for (let i = 0; i < 18; i++) {
+        const a = gRand() * Math.PI * 2;
+        const rad = Math.sqrt(gRand()) * 2.05;
+        const bx = -0.1 + Math.cos(a) * rad * 1.12;
+        const bz = -0.4 + Math.sin(a) * rad * 0.82;
+        const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.34;
+        const item = normalizeForOssuary(gltf.scene, 0.42 + gRand() * 0.16);
+        item.position.set(bx, 0.26 + moundH, bz);
+        item.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.25);
+        glbOssuaryGroup.add(item);
+      }
+    },
+    undefined,
+    () => {
+      // Keep procedural bones on failure
+    },
+  );
+
+  gltfLoader.load(
+    '/models/skeleton.glb',
+    (gltf) => {
+      const gRand = mulberry32(7303);
+      const specs: [number, number, number][] = [
+        [-1.75, -1.15, 0.42],
+        [1.15, -1.35, -0.58],
+        [-0.45, 0.88, 1.35],
+      ];
+      for (const [vx, vz, vrot] of specs) {
+        const sk = normalizeForOssuary(gltf.scene, 1.55);
+        sk.position.set(vx, 0.28, vz);
+        sk.rotation.set(-Math.PI / 2, vrot, (gRand() - 0.5) * 0.25);
+        glbOssuaryGroup.add(sk);
+      }
+    },
+    undefined,
+    () => {
+      // Keep procedural silhouettes on failure
+    },
+  );
 
   // Soft feathered daylight shafts slanting inward through the western cellar grate into the ossuary
   const rayCanvas = document.createElement('canvas');
