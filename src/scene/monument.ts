@@ -1405,6 +1405,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     seamBlock.castShadow = true;
     seamBlock.receiveShadow = true;
     entranceGroup.add(seamBlock);
+
+    // Full-height retaining wall enclosing each side of the stairwell so the cellar is never visible through the stairs
+    const stairwellSideWall = new THREE.Mesh(
+      trackGeo(createMetricBox(0.44, H_PODIUM, 4.2, PODIUM_TILE_U, PODIUM_TILE_V)),
+      materials.podiumStone,
+    );
+    stairwellSideWall.position.set(side * (stairW / 2 + 0.22), H_PODIUM / 2, 4.2);
+    stairwellSideWall.castShadow = true;
+    stairwellSideWall.receiveShadow = true;
+    entranceGroup.add(stairwellSideWall);
   }
 
   // =========================================================================
