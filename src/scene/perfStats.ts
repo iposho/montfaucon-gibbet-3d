@@ -20,7 +20,7 @@ export class PerfOverlay {
     Object.assign(this.el.style, {
       position: 'absolute',
       left: '8px',
-      top: '8px',
+      top: '96px',
       margin: '0',
       padding: '6px 8px',
       font: '11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace',

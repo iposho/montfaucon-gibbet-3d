@@ -64,6 +64,18 @@ export interface SceneCallbacks {
   onLoadProgress?: (progress: LoadProgress) => void;
 }
 
+/**
+ * Khronos PBR Neutral keeps scanned albedo colours faithful (ACES shifts hues and crushes
+ * saturation in highlights). `?tm=aces|agx|neutral` overrides it for A/B comparisons.
+ */
+function pickToneMapping(): THREE.ToneMapping {
+  const override =
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tm') : null;
+  if (override === 'aces') return THREE.ACESFilmicToneMapping;
+  if (override === 'agx') return THREE.AgXToneMapping;
+  return THREE.NeutralToneMapping;
+}
+
 function yieldFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
@@ -227,7 +239,7 @@ export class MontfauconSceneController {
     // Probe the real context instead of spinning up (and losing) a throwaway WebGL2 context
     this.isSoftwareGl = detectSoftwareRenderer(this.renderer);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = pickToneMapping();
     this.renderer.toneMappingExposure = ATMOSPHERE_PRESETS.overcast.exposure;
     this.renderer.setPixelRatio(
       this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.25 : 1.5),

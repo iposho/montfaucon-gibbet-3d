@@ -13,6 +13,10 @@ const CinematicGradeShader = {
     uTime: { value: 0 },
     uVignette: { value: 0.24 },
     uGrain: { value: 0.018 },
+    // Radial lateral chromatic aberration (fraction of UV at the frame corner)
+    uAberration: { value: 0.0016 },
+    // Split-toning strength: cool shadows / warm highlights (linear HDR, pre tone-map)
+    uSplitTone: { value: 0.07 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -26,6 +30,8 @@ const CinematicGradeShader = {
     uniform float uTime;
     uniform float uVignette;
     uniform float uGrain;
+    uniform float uAberration;
+    uniform float uSplitTone;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -35,6 +41,20 @@ const CinematicGradeShader = {
     void main() {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 col = texel.rgb;
+
+      // Lens-like lateral chromatic aberration: zero at the centre, grows toward the corners.
+      // Only R and B are re-sampled, so the centre of the frame stays pixel-sharp.
+      vec2 toCenter = vUv - 0.5;
+      vec2 caOffset = toCenter * dot(toCenter, toCenter) * uAberration * 4.0;
+      col.r = texture2D(tDiffuse, vUv + caOffset).r;
+      col.b = texture2D(tDiffuse, vUv - caOffset).b;
+
+      // Cool-shadow / warm-highlight split-toning (a subtle filmic colour contrast)
+      float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      float hi = smoothstep(0.05, 1.2, lum);
+      vec3 shadowTint = vec3(0.94, 0.99, 1.07);
+      vec3 highlightTint = vec3(1.06, 1.0, 0.93);
+      col *= mix(vec3(1.0), mix(shadowTint, highlightTint, hi), uSplitTone * 6.0);
 
       // Subtle cinematic vignette
       vec2 centered = vUv - 0.5;

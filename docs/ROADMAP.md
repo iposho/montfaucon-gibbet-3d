@@ -8,7 +8,7 @@
 - [x] Ossuary interior (`B`): dusty debris mound beneath hatch `C`, instanced bones/skulls, shrouded silhouettes, interior door hardware, and soft feathered daylight shafts from the western grate
 - [x] Hybrid PBR pipeline: procedural 1024×1024 maps + 2K scanned Poly Haven CC0 sets (`limestone`, `wood`, `iron`, `ground`, `road`)
 - [x] Outdoor sky-driven PMREM IBL with cloud breaks + 2-layer clouds with Mie silver-lining scattering
-- [x] Post-processing (`EffectComposer`): 4× MSAA HDR target, `GTAOPass` (0.65× resolution, 8 samples), screen-space volumetric sun/moon shafts (`SunShaftsShader`), restrained `UnrealBloomPass`, film grain/vignette, and `OutputPass` (`ACESFilmicToneMapping`)
+- [x] Post-processing (`EffectComposer`): 4× MSAA HDR target, `GTAOPass` (0.65× resolution, 8 samples), screen-space volumetric sun/moon shafts (`SunShaftsShader`), restrained `UnrealBloomPass`, film grain/vignette, split-toning and radial chromatic aberration, and `OutputPass` (`NeutralToneMapping` (Khronos PBR Neutral; `?tm=aces|agx` for A/B))
 - [x] World-space weathering GLSL (`realismShaders.ts`): anti-tiling macro-noise, aspect-dependent sun/north weathering, dynamic wetness roughness, local arris edge wear, under-cornice & pillar-base grime, rust streaks, torch soot plumes, *Caloplaca* lichen, worn staircase treads, wet puddles, distance-culled POM (`< 18 m`), and valley height-fog
 - [x] Living surroundings (`atmosphereEffects.ts`, `surroundings.ts`): 1850/750 GPU-swayed instanced grass tufts, wind dust, torch embers/glow halos, ravens perched across all 3 beam tiers, rubble, roadside stakes, cart wheel, and monk easter egg
 - [x] **Engraving Comparison Overlay** with opacity slider and automatic camera flight
