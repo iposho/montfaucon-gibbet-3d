@@ -1,37 +1,37 @@
-# Исторические источники и архитектурные пропорции
+# Historical Sources & Architectural Proportions
 
-Реконструкция опирается на два классических первоисточника:
-1. **Эжен Виолле-ле-Дюк**, *Dictionnaire raisonné de l’architecture française du XIe au XVIe siècle* (1854–1868), статья **«Fourches patibulaires»** — архитектурный разрез, план верхней площадки (лист 1) и перспективный вид с дороги (лист 2, гравюра Бадуро).
-2. **Анри Соваль**, *Histoire et recherches des antiquités de la ville de Paris* (1724) — обмеры каменного массива в королевских футах (*pieds du roi*) и хроника ремонтов XIV–XVI веков.
+This reconstruction draws primarily on two classic primary/reference sources:
+1. **Eugène Viollet-le-Duc**, *Dictionnaire raisonné de l’architecture française du XIe au XVIe siècle* (1854–1868), article **“Fourches patibulaires”** — architectural section, upper deck plan (Plate 1), and perspective view from the road (Plate 2, engraving by Badoureau).
+2. **Henri Sauval**, *Histoire et recherches des antiquités de la ville de Paris* (1724) — measurements of the masonry podium in royal feet (*pieds du roi*) and chronicle of 14th–16th-century repairs.
 
-## Сверка пропорций (источники vs 3D-модель в `src/scene/monument.ts`)
+## Proportion Comparison (Sources vs. 3D Model in `src/scene/monument.ts`)
 
-| Элемент | Исторические данные (Соваль / Виолле-ле-Дюк) | 3D-модель (`monument.ts`) |
+| Element | Historical Sources (Sauval / Viollet-le-Duc) | 3D Model (`monument.ts`) |
 | :--- | :--- | :--- |
-| **Основание (цоколь)** | ~40 × 30–32 королевских фута (ок. 13,6–14 × 10–12 м) | `14.4 × 12.4 м` |
-| **Высота цоколя** | ~15–16 футов (4,6–5,0 м) | `4.6 м` (`H_PODIUM = 4.6`) |
-| **Каменные столбы** | 16 столбов из тёсаного известняка (~30 футов ≈ 9,8–10 м) | 16 столбов, высота `9.8 м` (`PILLAR_H = 9.8`), сечение `1.18 м`, 19 рядов кладки |
-| **Общая высота** | ~14,5–15,5 м над вершиной холма (силуэт близок к 1:1) | `14.4 м` (`Total H / W = 1.00`, `PILLAR_H / H_PODIUM = 2.13`) |
-| **Ярусы дубовых балок** | 3 яруса горизонтальных перекладин, врезанных напрямую в столбы (45 пролётов) | 3 равновысоких яруса на высотах `+3.10 / +6.32 / +9.54 м` над площадкой (без диагональных распорок) |
-| **Вместимость** | 45–60 казнённых одновременно | 45 пролётов с цепями, крюками и отключаемыми силуэтами |
+| **Footprint (podium)** | ~40 × 30–32 royal feet (c. 12–14 × 10–12 m) | `14.4 × 12.4 m` |
+| **Podium height** | ~15–16 royal feet (4.6–5.0 m) | `4.6 m` (`H_PODIUM = 4.6`) |
+| **Stone pillars** | 16 dressed limestone pillars (~30 ft ≈ 9.8–10 m) | 16 pillars, height `9.8 m` (`PILLAR_H = 9.8`), width `1.18 m`, 19 courses |
+| **Total height** | ~14.5–15.5 m above the hilltop (~1:1 silhouette) | `14.4 m` (`Total H / W = 1.00`, `PILLAR_H / H_PODIUM = 2.13`) |
+| **Oak beam tiers** | 3 tiers of horizontal crossbeams mortised directly into pillars (45 bays) | 3 equal-height tiers at `+3.10 / +6.32 / +9.54 m` above the deck (no diagonal braces) |
+| **Capacity** | 45–60 condemned prisoners simultaneously | 45 bays with centered chains, hooks, and toggleable silhouettes |
 
-## Подвал-оссуарий (`B`) и центральный колодец (`C`)
+## Ossuary Vault (`B`) & Central Charnel Well (`C`)
 
-На чертеже разреза и плана Виолле-ле-Дюка (лист 1, `public/assets/aistudio/image_e290122c.png`) внутри массивного цоколя показана подземная костница (*charnier / caveau*):
+In Viollet-le-Duc’s section and plan (Plate 1, `public/assets/aistudio/image_e290122c.png`), the massive masonry podium encloses an underground ossuary (*charnier / caveau*):
 
-- **Сводчатая камера (`B`):** Стрельчатый каменный свод (*voûte en berceau brisé*) пролётом `~5.4 м` и длиной `~8.8 м`, усиленный поперечными каменными рёбрами (подпружными арками). В модели раскрывается через режим **Разрез** (`Cutaway`).
-- **Центральный колодец-люк (`C`):** Квадратный проём `~1.4 × 1.4 м` в центре мощёной верхней площадки, закрытый массивной известняковой плитой с кованым железным кольцом. Сюда сбрасывали останки, когда цепи на балках освобождали для новых казнённых. В 3D-сцене отмечен маркером **№ 8 («Центральный колодец-костница»)**.
-- **Боковой арочный проём и ворота:** С западной стороны (`-X`) подвал вентилировался арочным проёмом с тяжёлой кованой решёткой (защита от зверей), а вход на верхнюю площадку по 18 каменным ступеням перекрывался двустворчатыми дубовыми воротами в каменной арке.
+- **Vaulted chamber (`B`):** Pointed barrel vault (*voûte en berceau brisé*) spanning `~5.4 m` wide and `~8.8 m` long, reinforced with transverse stone ribs. Revealed interactively via **Cutaway** mode (`Разрез`).
+- **Central charnel hatch (`C`):** Square `~1.4 × 1.4 m` opening in the center of the upper stone courtyard, sealed with a heavy limestone slab and forged iron lifting ring. Remains were dropped through it when chains on the upper beams were cleared for new executions. Marked in the 3D scene as **Pin #8**.
+- **Side arch & entrance gate:** On the western face (`-X`), the cellar ventilated through an arched opening barred with heavy wrought iron (keeping scavengers out). On the southern face (`+Z`), 18 stone steps climbed through an arched gatehouse with double arched oak doors directly to the upper platform.
 
-## Архивные листы в репозитории (`public/assets/aistudio/`)
+## Archival Plates in Repository (`public/assets/aistudio/`)
 
-- `image_e290122c.png` — Разрез и план Монфокона (Виолле-ле-Дюк, лист 1)
-- `image_c11429e1.png` — Перспективный вид с дороги (Виолле-ле-Дюк, лист 2)
-- `image_c2124ea6.png` — Парадный арочный вход и лестница (гравюра XIX в., Lacoste Jeune)
-- `image_8f1935d1.png` — Художественная реконструкция панорамы в пасмурную погоду
-- `image_34e997ff.png` — Памятная табличка *Histoire de Paris* (X округ, ул. де ла Гранж-о-Бель)
+- `image_e290122c.png` — Section and plan of Montfaucon (Viollet-le-Duc, Plate 1)
+- `image_c11429e1.png` — Perspective view from the road (Viollet-le-Duc, Plate 2)
+- `image_c2124ea6.png` — Arched entrance portal and staircase (19th-c. engraving, Lacoste Jeune)
+- `image_8f1935d1.png` — Artistic overcast panorama reconstruction reference
+- `image_34e997ff.png` — *Histoire de Paris* commemorative plaque (10th arr., rue de la Grange-aux-Belles)
 
-## Историографическое примечание (Wikipedia / Жан Фуке vs Виолле-ле-Дюк)
+## Historiographical Note (Wikipedia / Jean Fouquet vs. Viollet-le-Duc)
 
-- **Хронология:** первые деревянные виселицы появились при Людовике IX (XIII в.), монументальная каменная перестройка проведена при Филиппе IV Красивом (Ангерран де Мариньи) и Карле IV; активное использование прекратилось около **1627 года** (при Людовике XIII), окончательный снос — в **1760 году**, археологическая находка остатков двух столбов — в **1954 году**.
-- **Стилизация XIX века:** современные историки архитектуры отмечают, что знаменитые реконструкции Эжена Виолле-ле-Дюка (1854–1868) придают Монфокону более строгую симметрию и монументальность, чем миниатюры XV века (например, работы Жана Фуке). Наша 3D-модель сознательно следует классической архитектурной реконструкции Виолле-ле-Дюка и обмерам Анри Соваля.
+- **Timeline:** The earliest timber gallows appeared under Louis IX (13th c.), followed by the monumental stone reconstruction under Philip IV the Fair (Enguerrand de Marigny) and Charles IV. Active use ceased around **1627** (under Louis XIII), final demolition took place in **1760**, and archaeological excavations uncovered remnants of two pillar foundations in **1954**.
+- **19th-century stylization:** Modern architectural historians note that Viollet-le-Duc’s famous 19th-century drawings depict Montfaucon with stricter symmetry and grandeur than 15th-century miniatures (such as those by Jean Fouquet). Our 3D model intentionally follows the classic architectural canon of Viollet-le-Duc and Henri Sauval’s measurements.
