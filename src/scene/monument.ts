@@ -992,8 +992,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const sx = -0.1 + Math.cos(a) * rad * 1.1;
         const sz = -0.4 + Math.sin(a) * rad * 0.8;
         const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.36;
-        const item = normalizeForOssuary(gltf.scene, 0.21 + gRand() * 0.04);
-        item.position.set(sx, 0.28 + moundH, sz);
+        const item = normalizeForOssuary(gltf.scene, 0.14 + gRand() * 0.025);
+        item.position.set(sx, 0.25 + moundH, sz);
         item.rotation.set((gRand() - 0.5) * 0.35, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.35);
         glbOssuaryGroup.add(item);
       }
@@ -1015,8 +1015,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const bx = -0.1 + Math.cos(a) * rad * 1.12;
         const bz = -0.4 + Math.sin(a) * rad * 0.82;
         const moundH = Math.max(0, 1 - (rad / 2.0) * (rad / 2.0)) * 0.34;
-        const item = normalizeForOssuary(gltf.scene, 0.42 + gRand() * 0.16);
-        item.position.set(bx, 0.26 + moundH, bz);
+        const item = normalizeForOssuary(gltf.scene, 0.26 + gRand() * 0.1);
+        item.position.set(bx, 0.24 + moundH, bz);
         item.rotation.set((gRand() - 0.5) * 0.25, gRand() * Math.PI * 2, (gRand() - 0.5) * 0.25);
         glbOssuaryGroup.add(item);
       }
@@ -1037,8 +1037,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         [-0.45, 0.88, 1.35],
       ];
       for (const [vx, vz, vrot] of specs) {
-        const sk = normalizeForOssuary(gltf.scene, 1.55);
-        sk.position.set(vx, 0.28, vz);
+        const sk = normalizeForOssuary(gltf.scene, 1.15);
+        sk.position.set(vx, 0.24, vz);
         sk.rotation.set(-Math.PI / 2, vrot, (gRand() - 0.5) * 0.25);
         glbOssuaryGroup.add(sk);
       }
