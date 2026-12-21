@@ -520,9 +520,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   }
 
   const archCenterZ = -0.4;
-  const archR = 1.5;
-  const archSpringY = 1.3;
-  const archApexY = 3.72;
+  const archR = 0.72;
+  const archSpringY = 1.55;
+  const archApexY = 2.38;
 
   const pointedArchHalfSpanAtY = (y: number): number => {
     if (y <= archSpringY) return archR;
@@ -828,46 +828,20 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   archSill.receiveShadow = true;
   cutawayWallGroup.add(archSill);
 
-  // Recessed stone screen lining the deep arch reveal (coursed brick-like lining on plate 1)
-  const recessHalf = archR + 0.02;
-  const recessRise = archApexY - archSpringY;
-  const recessShape = new THREE.Shape();
-  recessShape.moveTo(shapeArchX - recessHalf, 0);
-  recessShape.lineTo(shapeArchX - recessHalf, archSpringY);
-  recessShape.quadraticCurveTo(shapeArchX - recessHalf * 0.86, archSpringY + recessRise * 0.78, shapeArchX, archApexY);
-  recessShape.quadraticCurveTo(shapeArchX + recessHalf * 0.86, archSpringY + recessRise * 0.78, shapeArchX + recessHalf, archSpringY);
-  recessShape.lineTo(shapeArchX + recessHalf, 0);
-  recessShape.closePath();
-  const recessGeo = trackGeo(
-    new THREE.ExtrudeGeometry(recessShape, {
-      depth: 0.16,
-      bevelEnabled: false,
-      curveSegments: 18,
-    }),
-  );
-  recessGeo.rotateY(Math.PI / 2);
-  const rcUv = recessGeo.attributes.uv;
-  for (let i = 0; i < rcUv.count; i++) {
-    rcUv.setXY(i, rcUv.getX(i) / 1.5, rcUv.getY(i) / 1.5);
-  }
-  syncAoUv1(recessGeo);
-  const recessWall = new THREE.Mesh(recessGeo, materials.podiumCutawayStone);
-  recessWall.position.set(-W / 2 + 0.46, 0, 0);
-  recessWall.receiveShadow = true;
-  cutawayWallGroup.add(recessWall);
-
-  // Closed arched plank-and-batten oak door set in the reveal (plate 1)
+  // Passage D leads into the vaulted ossuary B, closed by a recessed oak plank door with diagonal brace (Viollet-le-Duc)
   const cellarDoorGroup = new THREE.Group();
   cutawayWallGroup.add(cellarDoorGroup);
 
-  const cellarDoorW = 1.3;
+  const cellarDoorW = 1.38;
   const cellarDoorR = cellarDoorW / 2;
-  const cellarDoorStraightH = 1.62;
+  const cellarDoorStraightH = 1.55;
+  const cellarDoorApexY = 2.32;
   const cellarDoorShape = new THREE.Shape();
   cellarDoorShape.moveTo(-cellarDoorR, 0);
   cellarDoorShape.lineTo(cellarDoorR, 0);
   cellarDoorShape.lineTo(cellarDoorR, cellarDoorStraightH);
-  cellarDoorShape.absarc(0, cellarDoorStraightH, cellarDoorR, 0, Math.PI, false);
+  cellarDoorShape.quadraticCurveTo(cellarDoorR * 0.86, cellarDoorStraightH + (cellarDoorApexY - cellarDoorStraightH) * 0.78, 0, cellarDoorApexY);
+  cellarDoorShape.quadraticCurveTo(-cellarDoorR * 0.86, cellarDoorStraightH + (cellarDoorApexY - cellarDoorStraightH) * 0.78, -cellarDoorR, cellarDoorStraightH);
   cellarDoorShape.closePath();
   const cellarDoorGeo = trackGeo(
     new THREE.ExtrudeGeometry(cellarDoorShape, {
@@ -882,45 +856,43 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   syncAoUv1(cellarDoorGeo);
   const cellarDoorMesh = new THREE.Mesh(cellarDoorGeo, materials.gateOak);
   cellarDoorMesh.rotation.y = Math.PI / 2;
-  cellarDoorMesh.position.set(-W / 2 + 0.4, 0.06, archCenterZ);
+  cellarDoorMesh.position.set(-W / 2 + 0.55, 0.06, archCenterZ);
   cellarDoorMesh.castShadow = true;
   cellarDoorMesh.receiveShadow = true;
   cellarDoorGroup.add(cellarDoorMesh);
 
-  // Vertical oak battens over the straight part of the leaf
   const battenCount = 6;
   const battenGeo = trackGeo(new THREE.BoxGeometry(0.035, cellarDoorStraightH - 0.08, 0.165));
   syncAoUv1(battenGeo);
   for (let b = 0; b < battenCount; b++) {
     const batt = new THREE.Mesh(battenGeo, materials.gateOak);
     batt.position.set(
-      -W / 2 + 0.335,
+      -W / 2 + 0.485,
       0.06 + (cellarDoorStraightH - 0.08) / 2 + 0.03,
       archCenterZ - cellarDoorR + 0.11 + b * ((cellarDoorW - 0.22) / (battenCount - 1)),
     );
     cellarDoorGroup.add(batt);
   }
 
-  // Forged iron strap hinges, diagonal brace and pull ring
   const doorStrapGeo = trackGeo(new THREE.BoxGeometry(0.035, 0.075, cellarDoorW - 0.12));
   syncAoUv1(doorStrapGeo);
   for (const sy of [0.55, 1.32]) {
     const strap = new THREE.Mesh(doorStrapGeo, materials.wroughtIron);
-    strap.position.set(-W / 2 + 0.3, sy, archCenterZ);
+    strap.position.set(-W / 2 + 0.45, sy, archCenterZ);
     cellarDoorGroup.add(strap);
   }
   const diagLen = Math.hypot(1.25, 1.0);
   const doorDiagGeo = trackGeo(new THREE.BoxGeometry(0.035, 0.075, diagLen));
   syncAoUv1(doorDiagGeo);
   const doorDiag = new THREE.Mesh(doorDiagGeo, materials.wroughtIron);
-  doorDiag.position.set(-W / 2 + 0.3, 0.98, archCenterZ);
+  doorDiag.position.set(-W / 2 + 0.45, 0.98, archCenterZ);
   doorDiag.rotation.x = -Math.atan2(1.25, 1.0);
   cellarDoorGroup.add(doorDiag);
   const doorRingGeo = trackGeo(new THREE.TorusGeometry(0.075, 0.016, 6, 14));
   syncAoUv1(doorRingGeo);
   const doorRing = new THREE.Mesh(doorRingGeo, materials.wroughtIron);
   doorRing.rotation.y = Math.PI / 2;
-  doorRing.position.set(-W / 2 + 0.275, 0.92, archCenterZ + 0.38);
+  doorRing.position.set(-W / 2 + 0.425, 0.92, archCenterZ + 0.38);
   cellarDoorGroup.add(doorRing);
 
   // Upper flagged stone courtyard deck with the stair slot (a) and central hatch C cut through
@@ -1093,24 +1065,32 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   vaultOuter.lineTo(-vaultSpan / 2, 0);
   vaultOuter.closePath();
 
-  const vaultGeo = trackGeo(
-    new THREE.ExtrudeGeometry(vaultOuter, {
-      depth: vaultLen,
-      bevelEnabled: false,
-      curveSegments: 16,
-    }),
-  );
-  vaultGeo.rotateY(Math.PI / 2);
-  const vUv = vaultGeo.attributes.uv;
-  for (let i = 0; i < vUv.count; i++) {
-    vUv.setXY(i, vUv.getX(i) / 3.8, vUv.getY(i) / 3.8);
+  // Split the vault barrel around the central hatch C (x = -0.68..+0.68) so the hatch opening is clear from below
+  const vaultLeftLen = 4.32;
+  const vaultRightLen = 3.12;
+  for (const [segLen, segX] of [
+    [vaultLeftLen, -5.0],
+    [vaultRightLen, 0.68],
+  ] as const) {
+    const segGeo = trackGeo(
+      new THREE.ExtrudeGeometry(vaultOuter, {
+        depth: segLen,
+        bevelEnabled: false,
+        curveSegments: 16,
+      }),
+    );
+    segGeo.rotateY(Math.PI / 2);
+    const vUv = segGeo.attributes.uv;
+    for (let i = 0; i < vUv.count; i++) {
+      vUv.setXY(i, vUv.getX(i) / 3.8, vUv.getY(i) / 3.8);
+    }
+    syncAoUv1(segGeo);
+    const segMesh = new THREE.Mesh(segGeo, materials.vaultInteriorStone);
+    segMesh.position.set(segX, 0.15, -0.4);
+    segMesh.castShadow = true;
+    segMesh.receiveShadow = true;
+    vaultGroup.add(segMesh);
   }
-  syncAoUv1(vaultGeo);
-  const vaultMesh = new THREE.Mesh(vaultGeo, materials.vaultInteriorStone);
-  vaultMesh.position.set(-vaultLen / 2 - 0.6, 0.15, -0.4);
-  vaultMesh.castShadow = true;
-  vaultMesh.receiveShadow = true;
-  vaultGroup.add(vaultMesh);
 
   for (let rx = -3.8; rx <= 2.8; rx += 2.2) {
     const ribGeo = trackGeo(
@@ -1201,11 +1181,11 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   heapSkulls.instanceMatrix.needsUpdate = true;
   heapGroup.add(heapSkulls);
 
-  // Low dusty debris mound directly beneath the central charnel hatch (x=0, z=-0.4)
-  const moundGeo = trackGeo(new THREE.SphereGeometry(1.75, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5));
+  // Conical bone/debris mound directly beneath the central charnel hatch C (x=0, z=-0.4)
+  const moundGeo = trackGeo(new THREE.ConeGeometry(1.95, 0.9, 18));
   const mound = new THREE.Mesh(moundGeo, materials.vaultInteriorStone);
-  mound.scale.set(1.25, 0.24, 1.05);
-  mound.position.set(-0.1, 0.22, -0.4);
+  mound.scale.set(1.15, 1.0, 0.95);
+  mound.position.set(-0.1, 0.62, -0.4);
   mound.receiveShadow = true;
   ossuaryGroup.add(mound);
 
@@ -1254,26 +1234,38 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   skullMesh.instanceMatrix.needsUpdate = true;
   ossuaryGroup.add(skullMesh);
 
-  // 3 museum-grade shrouded reclining silhouettes resting along the vault floor
-  const vaultBodySpecs: [number, number, number][] = [
-    [-1.65, -0.95, 0.32],
-    [0.85, -1.25, -0.45],
-    [-0.55, 0.72, 1.18],
+  // Lying bodies in weathered medieval tunics/shrouds resting on the vault floor and mound slope
+  const vaultBodySpecs: [number, number, number, number, number][] = [
+    [-1.65, -0.95, 0.32, 0.24, 0.0],
+    [0.85, -1.25, -0.45, 0.24, 0.0],
+    [-0.55, 0.72, 1.18, 0.24, 0.0],
+    [-2.45, 0.45, 0.85, 0.24, 0.0],
+    [1.85, 0.35, -1.05, 0.24, 0.0],
+    [-0.95, -1.65, -0.22, 0.24, 0.0],
+    [0.35, 0.35, 2.35, 0.42, 0.28],
+    [-0.75, -0.2, -2.15, 0.44, -0.26],
   ];
-  const bodyTorsoGeo = trackGeo(new THREE.CapsuleGeometry(0.16, 0.95, 6, 10));
+  const bodyTorsoGeo = trackGeo(new THREE.CapsuleGeometry(0.16, 0.82, 6, 10));
+  const bodyLegGeo = trackGeo(new THREE.CapsuleGeometry(0.068, 0.56, 5, 8));
   const bodyHeadGeo = trackGeo(new THREE.SphereGeometry(0.11, 10, 8));
-  for (const [vx, vz, vrot] of vaultBodySpecs) {
+  for (const [vx, vz, vrot, vy, tiltZ] of vaultBodySpecs) {
     const fig = new THREE.Group();
     const torso = new THREE.Mesh(bodyTorsoGeo, shroudVaultMat);
     torso.rotation.z = Math.PI / 2;
     torso.scale.set(0.85, 1.0, 1.15);
     torso.position.y = 0.14;
     fig.add(torso);
+    for (const s of [-0.09, 0.09]) {
+      const leg = new THREE.Mesh(bodyLegGeo, shroudVaultMat);
+      leg.rotation.z = Math.PI / 2;
+      leg.position.set(-0.68, 0.1, s);
+      fig.add(leg);
+    }
     const head = new THREE.Mesh(bodyHeadGeo, shroudVaultMat);
-    head.position.set(0.68, 0.14, 0);
+    head.position.set(0.62, 0.14, 0);
     fig.add(head);
-    fig.position.set(vx, 0.24, vz);
-    fig.rotation.y = vrot;
+    fig.position.set(vx, vy, vz);
+    fig.rotation.set(0, vrot, tiltZ);
     ossuaryGroup.add(fig);
   }
   vaultGroup.add(ossuaryGroup);
