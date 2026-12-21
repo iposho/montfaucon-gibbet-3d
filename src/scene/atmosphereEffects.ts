@@ -466,6 +466,102 @@ export function buildAtmosphereEffects(
   rain.visible = false;
   group.add(rain);
 
+  // =========================================================================
+  // 5. GROUND DETAIL: scattered pebbles (1 InstancedMesh) + wet mud patches on the road (1 draw call)
+  // =========================================================================
+  const pebbleCount = isMobile ? 260 : 720;
+  const pebbleGeo = new THREE.IcosahedronGeometry(1, 0);
+  disposables.push(pebbleGeo);
+  const pebbleMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, flatShading: true });
+  disposables.push(pebbleMat);
+  const pebbles = new THREE.InstancedMesh(pebbleGeo, pebbleMat, pebbleCount);
+  pebbles.receiveShadow = true;
+  pebbles.castShadow = false;
+  const pebbleRand = mulberry32(2203);
+  const pebbleColors = [0x8d877a, 0x77726a, 0x9a9283, 0x6c675f, 0xa39a86, 0x857a68];
+  let pebblePlaced = 0;
+  for (let attempt = 0; pebblePlaced < pebbleCount && attempt < pebbleCount * 12; attempt++) {
+    const mode = pebblePlaced % 4; // 0,1: podium surroundings; 2: road shoulders; 3: scatter
+    let px: number;
+    let pz: number;
+    if (mode <= 1) {
+      px = (pebbleRand() - 0.5) * 30;
+      pz = (pebbleRand() - 0.5) * 30;
+      if (Math.abs(px) < 7.6 && Math.abs(pz) < 6.6) continue;
+    } else {
+      const a = pebbleRand() * Math.PI * 2;
+      const d = 6 + pebbleRand() * 30;
+      px = Math.cos(a) * d;
+      pz = Math.sin(a) * d;
+      const r = roadInfluenceAt(px, pz);
+      if (mode === 2 && (r < 0.08 || r > 0.7)) continue;
+    }
+    const size = 0.022 + Math.pow(pebbleRand(), 2.4) * 0.12;
+    const gy = groundHeightAt(px, pz);
+    dummy.position.set(px, gy + size * 0.18, pz);
+    dummy.rotation.set(pebbleRand() * 3, pebbleRand() * 6, pebbleRand() * 3);
+    dummy.scale.set(size * (0.8 + pebbleRand() * 0.6), size * 0.55, size * (0.8 + pebbleRand() * 0.6));
+    dummy.updateMatrix();
+    pebbles.setMatrixAt(pebblePlaced, dummy.matrix);
+    cTmp.setHex(pebbleColors[Math.floor(pebbleRand() * pebbleColors.length)]);
+    cTmp.offsetHSL(0, (pebbleRand() - 0.5) * 0.06, (pebbleRand() - 0.5) * 0.08);
+    pebbles.setColorAt(pebblePlaced, cTmp);
+    pebblePlaced++;
+  }
+  pebbles.count = pebblePlaced;
+  pebbles.instanceMatrix.needsUpdate = true;
+  if (pebbles.instanceColor) pebbles.instanceColor.needsUpdate = true;
+  group.add(pebbles);
+
+  // Dark, damp mud patches in wheel ruts and hollows along the road
+  const mudCanvas = document.createElement('canvas');
+  mudCanvas.width = mudCanvas.height = 64;
+  const mctx = mudCanvas.getContext('2d')!;
+  const mgrad = mctx.createRadialGradient(32, 32, 4, 32, 32, 32);
+  mgrad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  mgrad.addColorStop(0.6, 'rgba(255,255,255,0.55)');
+  mgrad.addColorStop(1, 'rgba(255,255,255,0)');
+  mctx.fillStyle = mgrad;
+  mctx.fillRect(0, 0, 64, 64);
+  const mudTex = new THREE.CanvasTexture(mudCanvas);
+  disposables.push(mudTex);
+  const mudMat = new THREE.MeshStandardMaterial({
+    map: mudTex,
+    color: 0x30261c,
+    roughness: 0.35,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  disposables.push(mudMat);
+  const mudGeo = new THREE.PlaneGeometry(1, 1);
+  mudGeo.rotateX(-Math.PI / 2);
+  disposables.push(mudGeo);
+  const mudCount = isMobile ? 36 : 90;
+  const mud = new THREE.InstancedMesh(mudGeo, mudMat, mudCount);
+  mud.receiveShadow = true;
+  let mudPlaced = 0;
+  for (let attempt = 0; mudPlaced < mudCount && attempt < mudCount * 40; attempt++) {
+    const a = pebbleRand() * Math.PI * 2;
+    const d = 5 + pebbleRand() * 32;
+    const mx = Math.cos(a) * d;
+    const mz = Math.sin(a) * d;
+    if (roadInfluenceAt(mx, mz) < 0.45) continue;
+    const sx = 0.35 + pebbleRand() * 0.95;
+    dummy.position.set(mx, groundHeightAt(mx, mz) + 0.035, mz);
+    dummy.rotation.set(0, pebbleRand() * Math.PI, 0);
+    dummy.scale.set(sx, 1, sx * (0.4 + pebbleRand() * 0.6));
+    dummy.updateMatrix();
+    mud.setMatrixAt(mudPlaced++, dummy.matrix);
+  }
+  mud.count = mudPlaced;
+  mud.instanceMatrix.needsUpdate = true;
+  group.add(mud);
+
   return {
     group,
     update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity, lightColor) => {

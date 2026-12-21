@@ -396,11 +396,11 @@ function buildMicroDetails(
       rx = sgn * (2.2 + rand() * 2.0);
       rz = 6.8 + rand() * 5.8;
     } else {
-      // Near the wayside stone cross (-11.5, -9.5)
+      // Near the wayside stone cross beside the approach road (3.6, 20.5)
       const a = rand() * Math.PI * 2;
       const d = 1.4 + rand() * 2.6;
-      rx = -11.5 + Math.cos(a) * d;
-      rz = -9.5 + Math.sin(a) * d;
+      rx = 3.6 + Math.cos(a) * d;
+      rz = 20.5 + Math.sin(a) * d;
     }
 
     const ry = groundHeightAt(rx, rz);
@@ -478,16 +478,16 @@ function buildMicroDetails(
     spoke.castShadow = true;
     wheel.add(spoke);
   }
-  const wx = -12.6;
-  const wz = -6.4;
+  const wx = -6.4;
+  const wz = 22.6;
   wheel.position.set(wx, groundHeightAt(wx, wz) + 0.26, wz);
   wheel.rotation.set(1.18, 0.42, -0.3);
   details.add(wheel);
 
   // 4. Scattered broken weathered oak planks near the cart wheel & eastern slope
   const plankSpecs: [number, number, number, number, number, number][] = [
-    [-11.8, -5.7, 1.45, 0.16, 0.05, 0.4],
-    [-12.2, -5.2, 1.05, 0.14, 0.045, 1.15],
+    [-5.6, 22.0, 1.45, 0.16, 0.05, 0.4],
+    [-6.0, 22.5, 1.05, 0.14, 0.045, 1.15],
     [9.8, 8.6, 1.65, 0.18, 0.055, -0.55],
     [10.4, 9.2, 1.15, 0.15, 0.05, 0.72],
     [9.4, 9.5, 0.9, 0.14, 0.045, 1.9],
@@ -844,6 +844,7 @@ function buildMedievalParisPanorama(
   const houseRoofGeo = trackGeo(new THREE.ConeGeometry(0.85, 1, 4));
   houseRoofGeo.rotateY(Math.PI / 4);
 
+  const chimneys: THREE.Vector3[] = [];
   for (let h = 0; h < 68; h++) {
     const a = THREE.MathUtils.lerp(startAngle + 0.04, endAngle - 0.04, rand());
     const r = wallRadius + 5 + rand() * 24;
@@ -867,7 +868,18 @@ function buildMedievalParisPanorama(
     roof.position.set(hx, -11.0 + hh + roof.scale.y / 2, hz);
     roof.rotation.y = box.rotation.y;
     paris.add(roof);
+    // Every other house keeps a hearth burning: remember the chimney top for the smoke plumes
+    if (h % 2 === 0) {
+      chimneys.push(
+        new THREE.Vector3(
+          hx + Math.cos(box.rotation.y) * w * 0.18,
+          -11.0 + hh + roof.scale.y * 0.78,
+          hz - Math.sin(box.rotation.y) * w * 0.18,
+        ),
+      );
+    }
   }
+  paris.userData.chimneys = chimneys;
 
   // Iconic Notre-Dame de Paris cathedral rising unmistakably on the horizon!
   // Positioned & angled in 3/4 profile so BOTH the twin flat-topped West Towers + Great Rose Window
@@ -1441,6 +1453,18 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
         return val;
       }
 
+      // Cheaper 3-octave variant for the sun-ward light probes
+      float fbmLite(vec2 p) {
+        float val = 0.0;
+        float amp = 0.52;
+        for (int i = 0; i < 3; i++) {
+          val += amp * noise(p);
+          p = p * 2.04 + vec2(13.7, 7.3);
+          amp *= 0.5;
+        }
+        return val * 1.32;
+      }
+
       void main() {
         vec3 dir = normalize(vWorldDir);
         float elev = clamp(dir.y, 0.0, 1.0);
@@ -1469,7 +1493,17 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
 
           // Richer filmic cloud self-shading + luminous Mie silver lining on sun-facing cloud edges
           float rimLift = smoothstep(0.32, 0.82, c2 * 0.85 + c3 * 0.3 + pow(sunAmt, 3.0) * 0.42);
-          vec3 cloudCol = mix(uCloudDark, uCloudLight, rimLift);
+          // Volumetric-style lighting: probe the cloud layer toward the sun. Thick cloud between a
+          // point and the sun shades it (dark bases, dense cores); thin sun-facing edges glow.
+          vec2 sunStep = normalize(uSunDir.xz + vec2(1e-4)) * 0.075;
+          vec2 baseUv = uv + drift;
+          float dSelf = smoothstep(0.28, 0.78, fbmLite(baseUv));
+          float dSun = 0.5 * (smoothstep(0.28, 0.78, fbmLite(baseUv + sunStep)) + smoothstep(0.28, 0.78, fbmLite(baseUv + sunStep * 2.4)));
+          float sunLight = exp(-max(dSun - dSelf, 0.0) * 2.8);
+          float sunRim = smoothstep(0.02, 0.38, dSelf - dSun) * (1.0 - dSelf * 0.55);
+          float powder = 1.0 - 0.34 * cloudDensity * (1.0 - sunLight);
+          vec3 cloudCol = mix(uCloudDark, uCloudLight, clamp(rimLift * 0.6 + sunLight * 0.4, 0.0, 1.0)) * powder;
+          cloudCol += uSunGlowColor * sunRim * (0.2 + uSunGlowStrength * 0.95) * (0.35 + pow(sunAmt, 1.5));
           float cloudEdge = cloudDensity * (1.0 - cloudDensity) * 4.0;
           float silverLining = (pow(sunAmt, 10.0) * 0.55 + pow(sunAmt, 42.0) * 0.95) * (0.28 + cloudEdge * 0.95);
           cloudCol += uSunGlowColor * silverLining * (0.35 + uSunGlowStrength * 1.15);
@@ -1520,18 +1554,20 @@ export function buildSurroundings(
 
   // 2. Gothic Wayside Stone Cross at the Paris-Meaux road fork
   const cross = buildWaysideCross(materials, trackGeo);
-  const crossX = -11.5;
-  const crossZ = -9.5;
+  // Per Viollet-le-Duc / Lacoste Jeune and the 1408 calvary "sur le chemin à proximité de l'entrée":
+  // beside the approach road a little below the entrance stair, on the Paris (+Z) side.
+  const crossX = 3.6;
+  const crossZ = 20.5;
   cross.position.set(crossX, groundHeightAt(crossX, crossZ) - 0.04, crossZ);
-  cross.rotation.y = 0.48;
+  cross.rotation.y = -0.2;
   group.add(cross);
 
   // 3. Subtle medieval travelers walking along the road past the cross toward Paris,
   // plus a 4th standalone Easter-egg monk up on the stone courtyard beside the entrance stairs
   const travelerSpecs: [number, number, number, number, string?, number?][] = [
-    [-9.8, -11.6, -2.26, 0x3b3025],
-    [-13.8, -12.5, 0.58, 0x453b2f],
-    [-6.4, -10.6, 0.35, 0x35312c],
+    [-4.0, 24.5, 0.58, 0x3b3025],
+    [-5.6, 29.0, -2.26, 0x453b2f],
+    [-6.0, 33.0, 0.35, 0x35312c],
     [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
   ];
   const roadsideTravelers: THREE.Group[] = [];
@@ -1542,6 +1578,17 @@ export function buildSurroundings(
     group.add(traveler);
     if (!faceTex) roadsideTravelers.push(traveler);
   }
+  // Road travelers pace slowly back and forth along their heading (cloaked: no leg rig needed)
+  const walkers = roadsideTravelers.map((t, i) => ({
+    obj: t,
+    baseX: t.position.x,
+    baseZ: t.position.z,
+    heading: t.rotation.y,
+    amp: 2.6 + i * 0.7,
+    speed: 0.17 - i * 0.02,
+    phase: i * 1.9,
+    yaw: t.rotation.y,
+  }));
 
   // Keep procedural hooded medieval travelers with staffs (traveler.glb cleared & hid them)
 
@@ -1553,8 +1600,78 @@ export function buildSurroundings(
   // Seat the distant city down in the Seine valley, far below the hilltop
   paris.position.y = -12.0;
   // ~700 static houses, towers, ramparts and cathedral parts -> a few draw calls per material
+  const parisChimneys = (paris.userData.chimneys as THREE.Vector3[]) ?? [];
   ownedGeos.push(...mergeStaticByMaterial(paris));
   group.add(paris);
+
+  // Chimney smoke: one Points draw call, plumes rise, widen, drift with the wind and fade
+  const PUFFS = 7;
+  const smokeCount = parisChimneys.length * PUFFS;
+  const smokePos = new Float32Array(smokeCount * 3);
+  const smokePhase = new Float32Array(smokeCount);
+  const smokeSeed = new Float32Array(smokeCount);
+  const smokeRand = mulberry32(8812);
+  parisChimneys.forEach((c, ci) => {
+    const base = smokeRand();
+    for (let k = 0; k < PUFFS; k++) {
+      const i = ci * PUFFS + k;
+      smokePos[i * 3] = c.x;
+      smokePos[i * 3 + 1] = c.y;
+      smokePos[i * 3 + 2] = c.z;
+      smokePhase[i] = (k / PUFFS + base) % 1;
+      smokeSeed[i] = smokeRand();
+    }
+  });
+  const smokeGeo = new THREE.BufferGeometry();
+  smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+  smokeGeo.setAttribute('aPhase', new THREE.BufferAttribute(smokePhase, 1));
+  smokeGeo.setAttribute('aSeed', new THREE.BufferAttribute(smokeSeed, 1));
+  ownedGeos.push(smokeGeo);
+  const smokeMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uWind: { value: 0.55 },
+      uViewH: { value: 900 },
+      uColor: { value: new THREE.Color('#bfc2c4') },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uWind;
+      uniform float uViewH;
+      varying float vLife;
+      void main() {
+        float life = fract(uTime * 0.055 + aPhase);
+        vLife = life;
+        vec3 p = position;
+        p.y += life * 15.0;
+        p.x += (0.35 + uWind * 1.0) * life * life * 26.0 + sin(life * 6.0 + aSeed * 20.0) * life * 1.6;
+        p.z += cos(life * 5.0 + aSeed * 15.0) * life * 1.3;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        float worldSize = 1.8 + life * 7.5;
+        gl_PointSize = clamp(worldSize * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 1.0), 1.0, 90.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      varying float vLife;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.1, d);
+        a *= smoothstep(0.0, 0.1, vLife) * (1.0 - smoothstep(0.5, 1.0, vLife));
+        gl_FragColor = vec4(uColor, a * 0.3);
+      }
+    `,
+  });
+  ownedMats.push(smokeMat);
+  const smoke = new THREE.Points(smokeGeo, smokeMat);
+  smoke.position.copy(paris.position);
+  smoke.frustumCulled = false;
+  group.add(smoke);
 
   // 4b. Hôpital Saint-Louis pavilion & walled garden in the southwestern valley plain
   const hospital = buildHopitalSaintLouis(materials, trackGeo, ownedMats);
@@ -1748,6 +1865,26 @@ export function buildSurroundings(
     },
     update: (elapsed: number, delta: number, windStrength: number) => {
       sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
+
+      smokeMat.uniforms.uTime.value = elapsed;
+      smokeMat.uniforms.uWind.value = windStrength;
+      smokeMat.uniforms.uViewH.value = window.innerHeight * Math.min(window.devicePixelRatio, 1.5);
+
+      for (const w of walkers) {
+        const t = elapsed * w.speed + w.phase;
+        const s = Math.sin(t) * w.amp;
+        const dirSign = Math.cos(t) >= 0 ? 0 : Math.PI;
+        const x = w.baseX + Math.sin(w.heading) * s;
+        const z = w.baseZ + Math.cos(w.heading) * s;
+        // Smoothly turn around at the ends of the beat
+        const targetYaw = w.heading + dirSign;
+        let diff = targetYaw - w.yaw;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+        w.yaw += diff * (1 - Math.exp(-4 * delta));
+        const step = Math.abs(Math.sin(elapsed * 3.3 + w.phase));
+        w.obj.position.set(x, groundHeightAt(x, z) + step * 0.035, z);
+        w.obj.rotation.set(0, w.yaw, Math.sin(elapsed * 3.3 + w.phase) * 0.03);
+      }
 
       if (!birdsGroup.visible) return;
 

@@ -71,6 +71,73 @@ const CinematicGradeShader = {
   `,
 };
 
+/**
+ * Light depth-of-field for the distance: blurs only far geometry (Paris, far hills) by up to a
+ * couple of pixels using GTAO's depth buffer, so the skyline sits softly like a photograph.
+ * Near/mid ground and the sky dome are skipped entirely (zero cost there).
+ */
+const DistanceBlurShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+    tDepth: { value: null as THREE.Texture | null },
+    uNear: { value: 0.35 },
+    uFar: { value: 360 },
+    uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
+    uFocusStart: { value: 55 },
+    uFocusEnd: { value: 140 },
+    uSkyDist: { value: 215 },
+    uMaxBlur: { value: 2.6 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform float uNear;
+    uniform float uFar;
+    uniform vec2 uTexel;
+    uniform float uFocusStart;
+    uniform float uFocusEnd;
+    uniform float uSkyDist;
+    uniform float uMaxBlur;
+    varying vec2 vUv;
+
+    float linearDist(float d) {
+      return (uNear * uFar) / (uFar - (uFar - uNear) * d);
+    }
+
+    void main() {
+      vec4 base = texture2D(tDiffuse, vUv);
+      float dist = linearDist(texture2D(tDepth, vUv).x);
+      // Skip the sky dome (written at ~235 m by the depth pre-pass) and everything in focus
+      float coc = smoothstep(uFocusStart, uFocusEnd, dist) * uMaxBlur;
+      if (dist > uSkyDist || coc < 0.4) {
+        gl_FragColor = base;
+        return;
+      }
+      vec3 acc = base.rgb;
+      float wsum = 1.0;
+      for (int i = 0; i < 9; i++) {
+        float fi = float(i);
+        float a = fi * 2.399963;
+        float r = sqrt((fi + 0.5) / 9.0) * coc;
+        vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uTexel;
+        float sd = linearDist(texture2D(tDepth, uv).x);
+        // Do not let nearer objects (the tower) bleed into the blurred distance
+        float w = sd < dist * 0.6 ? 0.0 : 1.0;
+        acc += texture2D(tDiffuse, uv).rgb * w;
+        wsum += w;
+      }
+      gl_FragColor = vec4(acc / wsum, base.a);
+    }
+  `,
+};
+
 const FULLSCREEN_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -253,6 +320,7 @@ export interface PostProcessingRig {
   bloomPass: UnrealBloomPass;
   gtaoPass: GTAOPass;
   gradePass: ShaderPass;
+  dofPass: ShaderPass;
   sunShaftsPass: SunShaftsPass;
   setSize: (width: number, height: number) => void;
   update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => void;
@@ -320,6 +388,14 @@ export function createPostProcessingRig(
   );
   composer.addPass(sunShaftsPass);
 
+  // Gentle distance blur (uses GTAO's depth pre-pass; skipped together with GTAO while orbiting)
+  const dofPass = new ShaderPass(DistanceBlurShader);
+  dofPass.uniforms.tDepth.value = gtaoPass.depthTexture;
+  dofPass.uniforms.uNear.value = (camera as THREE.PerspectiveCamera).near;
+  dofPass.uniforms.uFar.value = (camera as THREE.PerspectiveCamera).far;
+  dofPass.uniforms.uTexel.value.set(1 / Math.max(1, width * pixelRatio), 1 / Math.max(1, height * pixelRatio));
+  composer.addPass(dofPass);
+
   // Restrained bloom at half resolution (4x faster & softer natural halo)
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
@@ -346,9 +422,11 @@ export function createPostProcessingRig(
     bloomPass,
     gtaoPass,
     gradePass,
+    dofPass,
     sunShaftsPass,
     setSize: (w: number, h: number) => {
       composer.setSize(w, h);
+      dofPass.uniforms.uTexel.value.set(1 / Math.max(1, w * pixelRatio), 1 / Math.max(1, h * pixelRatio));
       const [gw, gh] = gtaoDimensions(w, h);
       gtaoPass.setSize(gw, gh);
       bloomPass.setSize(
@@ -365,6 +443,7 @@ export function createPostProcessingRig(
       bloomPass.enabled = bloomStrength > 0.005;
 
       gtaoPass.enabled = !lowQuality;
+      dofPass.enabled = !lowQuality;
 
       sunShaftsPass.uniforms.uTime.value = elapsed;
       if (!lowQuality && sunShafts && sunShafts.intensity > 0.005) {
@@ -385,6 +464,7 @@ export function createPostProcessingRig(
       bloomPass.dispose();
       sunShaftsPass.dispose();
       gradePass.dispose();
+      dofPass.dispose();
       composer.dispose();
     },
   };

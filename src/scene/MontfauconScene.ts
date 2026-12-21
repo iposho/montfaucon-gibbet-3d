@@ -31,6 +31,7 @@ import {
   type SunShaftsState,
 } from './postProcessing';
 import { PerfOverlay } from './perfStats';
+import { applyWindSway, windUniforms } from './windSway';
 import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
 
 export interface ProjectedHotspot {
@@ -62,6 +63,8 @@ export interface SceneCallbacks {
   onWebglUnavailable?: () => void;
   onManualCameraControl?: () => void;
   onLoadProgress?: (progress: LoadProgress) => void;
+  /** Camera pose for the spatial audio listener (called every few frames). */
+  onListenerUpdate?: (px: number, py: number, pz: number, fx: number, fy: number, fz: number) => void;
 }
 
 /**
@@ -89,6 +92,7 @@ const _rimColorTarget = new THREE.Color();
 const _fogColorTarget = new THREE.Color();
 const _sunGlowTarget = new THREE.Color();
 const _grassLight = new THREE.Color();
+const _listenerFwd = new THREE.Vector3();
 const _sunPosTarget = new THREE.Vector3();
 const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
@@ -137,6 +141,7 @@ export class MontfauconSceneController {
   private perf: PerfOverlay | null = null;
   private benchSink: number[] | null = null;
   private benchRunning = false;
+  private listenerTick = 0;
   // Oak & iron materials whose clearcoat tracks rain wetness (wet sheen)
   private wetSheenMats: THREE.MeshPhysicalMaterial[] = [];
   private sunShaftsState: SunShaftsState = {
@@ -602,6 +607,16 @@ export class MontfauconSceneController {
     // Apply valley height-fog seamlessly to remaining foliage, travelers & distant structures
     applyHeightFogToObjectTree(this.terrain.group, fog);
     applyHeightFogToObjectTree(this.surroundings.group, fog);
+
+    // GPU wind sway for tree limbs and foliage (after the fog patch so cache keys stay unique)
+    this.terrain.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      if (mesh.material === this.materials.treeBark) applyWindSway(mesh.material, 'bark');
+      else if ((mesh as THREE.InstancedMesh).isInstancedMesh && mesh.material.userData.windLeaf) {
+        applyWindSway(mesh.material, 'leaf');
+      }
+    });
   }
 
   private applyExternalTextureBundle(bundle: ExternalTextureBundle): void {
@@ -851,6 +866,11 @@ export class MontfauconSceneController {
     console.info(`[Montfaucon] benchmark\n${report}`);
     this.perf.showReport(report);
     return report;
+  }
+
+  /** World positions of the hanging chains/ropes, used as spatial audio sources. */
+  public getChainPositions(): { x: number; y: number; z: number }[] {
+    return this.monument ? this.monument.swayingChains.map((c) => c.pivot.position) : [];
   }
 
   public togglePerfOverlay(): boolean {
@@ -1208,6 +1228,8 @@ export class MontfauconSceneController {
       this.cutawayEnabled ? 1 : 0,
       currentAtmo.torchIntensity,
     );
+    windUniforms.uWindTime.value = this.elapsed;
+    windUniforms.uWindAmp.value = 0.025 + this.windStrength * 0.13;
     this.surroundings.update(this.elapsed, delta, this.windStrength);
     this.atmoEffects?.update(
       this.elapsed,
@@ -1234,6 +1256,12 @@ export class MontfauconSceneController {
     }
     this.perf?.endFrame(rawDelta);
     this.projectHotspots();
+
+    if (this.callbacks.onListenerUpdate && (this.listenerTick++ & 3) === 0) {
+      this.camera.getWorldDirection(_listenerFwd);
+      const p = this.camera.position;
+      this.callbacks.onListenerUpdate(p.x, p.y, p.z, _listenerFwd.x, _listenerFwd.y, _listenerFwd.z);
+    }
 
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);

@@ -161,9 +161,11 @@ export default function App() {
           setAutoOrbit(false);
           setActiveCamera(null);
         },
+        onListenerUpdate: (px, py, pz, fx, fy, fz) => audio.setListener(px, py, pz, fx, fy, fz),
         onLoadProgress: (progress) => {
           setLoadProgress(progress);
           if (progress.stage === 'ready') {
+            audio.setEmitters(controller?.getChainPositions() ?? []);
             window.setTimeout(() => setLoaderDismissed(true), 320);
           }
         },

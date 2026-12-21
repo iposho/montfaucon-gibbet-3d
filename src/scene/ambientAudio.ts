@@ -13,6 +13,76 @@ export class MontfauconAmbientAudio {
   private birdsEnabled = true;
   private windStrength = 0.55;
   private cawTimer: number | null = null;
+  private gustTimer: number | null = null;
+  private emitters: { x: number; y: number; z: number }[] = [];
+
+  /** Chain / rope positions (world space) used as spatial sources for creaks and clinks. */
+  public setEmitters(points: { x: number; y: number; z: number }[]): void {
+    this.emitters = points;
+  }
+
+  /** Keeps the Web Audio listener glued to the camera so sources are heard from where they are. */
+  public setListener(
+    px: number, py: number, pz: number,
+    fx: number, fy: number, fz: number,
+  ): void {
+    if (!this.ctx || !this.enabled) return;
+    const l = this.ctx.listener;
+    if (l.positionX) {
+      const t = this.ctx.currentTime;
+      l.positionX.setValueAtTime(px, t);
+      l.positionY.setValueAtTime(py, t);
+      l.positionZ.setValueAtTime(pz, t);
+      l.forwardX.setValueAtTime(fx, t);
+      l.forwardY.setValueAtTime(fy, t);
+      l.forwardZ.setValueAtTime(fz, t);
+      l.upX.setValueAtTime(0, t);
+      l.upY.setValueAtTime(1, t);
+      l.upZ.setValueAtTime(0, t);
+    } else {
+      (l as unknown as { setPosition: (x: number, y: number, z: number) => void }).setPosition(px, py, pz);
+      (l as unknown as { setOrientation: (...a: number[]) => void }).setOrientation(fx, fy, fz, 0, 1, 0);
+    }
+  }
+
+  private makePanner(x: number, y: number, z: number): PannerNode | null {
+    if (!this.ctx || !this.masterGain) return null;
+    const p = this.ctx.createPanner();
+    p.panningModel = 'HRTF';
+    p.distanceModel = 'inverse';
+    p.refDistance = 7;
+    p.rolloffFactor = 1.15;
+    p.maxDistance = 160;
+    if (p.positionX) {
+      p.positionX.value = x;
+      p.positionY.value = y;
+      p.positionZ.value = z;
+    } else {
+      (p as unknown as { setPosition: (x: number, y: number, z: number) => void }).setPosition(x, y, z);
+    }
+    p.connect(this.masterGain);
+    return p;
+  }
+
+  /** Slow wind gusts: the roar swells and the filter opens for a few seconds, then relaxes. */
+  private scheduleGust(): void {
+    if (!this.enabled) return;
+    const wait = (4500 + Math.random() * 7500) / (0.6 + this.windStrength);
+    this.gustTimer = window.setTimeout(() => {
+      if (!this.enabled || !this.ctx || !this.windGain || !this.windFilter) return;
+      const now = this.ctx.currentTime;
+      const base = 0.1 + this.windStrength * 0.16;
+      const peak = base * (1.7 + Math.random() * 0.9);
+      const baseF = 240 + this.windStrength * 460;
+      this.windGain.gain.cancelScheduledValues(now);
+      this.windGain.gain.setTargetAtTime(peak, now, 0.7);
+      this.windGain.gain.setTargetAtTime(base, now + 1.8, 1.3);
+      this.windFilter.frequency.cancelScheduledValues(now);
+      this.windFilter.frequency.setTargetAtTime(baseF * 1.9, now, 0.7);
+      this.windFilter.frequency.setTargetAtTime(baseF, now + 1.8, 1.3);
+      this.scheduleGust();
+    }, wait);
+  }
 
   public isEnabled(): boolean {
     return this.enabled;
@@ -104,17 +174,18 @@ export class MontfauconAmbientAudio {
       this.masterGain.gain.setTargetAtTime(0.65, this.ctx.currentTime, 0.4);
     }
     this.scheduleNextCue();
+    this.scheduleGust();
   }
 
   private scheduleNextCue(): void {
     if (!this.enabled) return;
-    const delayMs = 3800 + Math.random() * 6800;
+    const delayMs = (3800 + Math.random() * 6800) / (0.7 + this.windStrength * 0.6);
     this.cawTimer = window.setTimeout(() => {
       if (!this.enabled) return;
       if (this.birdsEnabled && Math.random() > 0.35) {
         this.playDistantRavenCaw();
       } else {
-        this.playChainClink();
+        this.playChainCreak();
       }
       this.scheduleNextCue();
     }, delayMs);
@@ -122,6 +193,11 @@ export class MontfauconAmbientAudio {
 
   private playDistantRavenCaw(): void {
     if (!this.ctx || !this.masterGain) return;
+    // A raven somewhere around the tower, perched or soaring 7–20 m up
+    const ang = Math.random() * Math.PI * 2;
+    const rad = 8 + Math.random() * 30;
+    const out = this.makePanner(Math.cos(ang) * rad, 7 + Math.random() * 13, Math.sin(ang) * rad);
+    if (!out) return;
     const now = this.ctx.currentTime;
     const calls = Math.random() > 0.45 ? 2 : 1;
 
@@ -140,35 +216,64 @@ export class MontfauconAmbientAudio {
 
       const gain = this.ctx.createGain();
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.linearRampToValueAtTime(0.045, start + 0.04);
+      gain.gain.linearRampToValueAtTime(0.11, start + 0.04);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.25);
 
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(out);
 
       osc.start(start);
       osc.stop(start + 0.27);
     }
   }
 
-  private playChainClink(): void {
+  /** Rusty chain creak + clink positioned at one of the hanging chains / ropes. */
+  private playChainCreak(): void {
     if (!this.ctx || !this.masterGain) return;
+    const e = this.emitters.length
+      ? this.emitters[Math.floor(Math.random() * this.emitters.length)]
+      : { x: (Math.random() - 0.5) * 10, y: 6, z: (Math.random() - 0.5) * 10 };
+    const out = this.makePanner(e.x, e.y, e.z);
+    if (!out) return;
     const now = this.ctx.currentTime;
+    const strength = 0.4 + this.windStrength;
+
+    // Creak: saw glide through a wobbling resonant band (metal on metal)
     const osc = this.ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(1480 + Math.random() * 520, now);
-    osc.frequency.exponentialRampToValueAtTime(920, now + 0.14);
-
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.022 * (0.4 + this.windStrength), now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-
-    osc.connect(gain);
-    gain.connect(this.masterGain);
+    osc.type = 'sawtooth';
+    const f0 = 210 + Math.random() * 160;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.linearRampToValueAtTime(f0 * (0.7 + Math.random() * 0.8), now + 0.5);
+    const band = this.ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.setValueAtTime(900, now);
+    band.frequency.linearRampToValueAtTime(1500 + Math.random() * 500, now + 0.5);
+    band.Q.value = 7;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.05 * strength, now + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    osc.connect(band);
+    band.connect(g);
+    g.connect(out);
     osc.start(now);
-    osc.stop(now + 0.18);
+    osc.stop(now + 0.6);
+
+    // Metallic clink as the links settle
+    const clink = this.ctx.createOscillator();
+    clink.type = 'triangle';
+    const t = now + 0.18 + Math.random() * 0.2;
+    clink.frequency.setValueAtTime(1480 + Math.random() * 520, t);
+    clink.frequency.exponentialRampToValueAtTime(920, t + 0.14);
+    const cg = this.ctx.createGain();
+    cg.gain.setValueAtTime(0.0001, t);
+    cg.gain.linearRampToValueAtTime(0.05 * strength, t + 0.01);
+    cg.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    clink.connect(cg);
+    cg.connect(out);
+    clink.start(t);
+    clink.stop(t + 0.18);
   }
 
   public stop(): void {
@@ -176,6 +281,10 @@ export class MontfauconAmbientAudio {
     if (this.cawTimer !== null) {
       window.clearTimeout(this.cawTimer);
       this.cawTimer = null;
+    }
+    if (this.gustTimer !== null) {
+      window.clearTimeout(this.gustTimer);
+      this.gustTimer = null;
     }
     if (this.ctx && this.masterGain) {
       this.masterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.2);

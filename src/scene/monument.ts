@@ -11,6 +11,9 @@ export interface SwayingChainRef {
   amp: number;
   axisZ: boolean;
   hasFigure?: boolean;
+  /** Hanged figure object and its resting yaw, slowly twisted on the rope by the wind. */
+  figure?: THREE.Object3D;
+  figYaw?: number;
 }
 
 export interface MonumentBuildResult {
@@ -184,18 +187,36 @@ function syncAoUv1(geo: THREE.BufferGeometry): void {
   }
 }
 
-function createContactShadowTexture(): THREE.CanvasTexture {
-  const size = 256;
+function createContactShadowTexture(
+  footW: number,
+  footD: number,
+  planeW: number,
+  planeD: number,
+  footShiftZ: number,
+): THREE.CanvasTexture {
+  const ppm = 24; // pixels per metre
+  const cw = Math.round(planeW * ppm);
+  const ch = Math.round(planeD * ppm);
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = cw;
+  canvas.height = ch;
   const ctx = canvas.getContext('2d')!;
-  const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.16, size / 2, size / 2, size * 0.5);
-  grad.addColorStop(0, 'rgba(8, 8, 6, 0.72)');
-  grad.addColorStop(0.65, 'rgba(10, 10, 8, 0.36)');
-  grad.addColorStop(1, 'rgba(10, 10, 8, 0.0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
+  const cx = cw / 2;
+  const cy = ch / 2 - footShiftZ * ppm; // plane is shifted south; canvas up = world -Z
+  const reach = 3.4; // metres of soft falloff beyond the plinth
+  const steps = 34;
+  // Concentric rounded rectangles hugging the real footprint: alpha accumulates toward the wall,
+  // giving a tight dark contact line that fades smoothly instead of a round blob.
+  for (let i = steps; i >= 0; i--) {
+    const e = (i / steps) * reach;
+    const w = (footW + e * 2) * ppm;
+    const h = (footD + e * 2) * ppm;
+    const r = Math.min(w, h) * 0.5 * Math.min(1, (0.04 + e * 0.22));
+    ctx.fillStyle = 'rgba(9, 8, 6, 0.034)';
+    ctx.beginPath();
+    ctx.roundRect(cx - w / 2, cy - h / 2, w, h, r);
+    ctx.fill();
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -301,7 +322,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   ownedMats.push(mortarCoreMat);
 
   // Subtle ground contact ambient occlusion plane under podium perimeter
-  const contactTex = createContactShadowTexture();
+  const contactTex = createContactShadowTexture(W + 2 * PLINTH_OUT, D + 2 * PLINTH_OUT, W + 8.4, D + 10.4, -1.4);
   ownedTex.push(contactTex);
   const contactMat = new THREE.MeshBasicMaterial({
     map: contactTex,
@@ -1862,6 +1883,32 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     ownedMats.push(mat);
     return mat;
   });
+  // Woven-cloth micro relief shared by all garments (twill diagonal + slub noise)
+  const clothCanvas = document.createElement('canvas');
+  clothCanvas.width = 128;
+  clothCanvas.height = 128;
+  const cctx = clothCanvas.getContext('2d')!;
+  const clothImg = cctx.createImageData(128, 128);
+  const clothRand = mulberry32(5150);
+  for (let y = 0; y < 128; y++) {
+    for (let x = 0; x < 128; x++) {
+      const twill = Math.sin((x + y) * 1.2) * 0.5 + Math.sin((x - y) * 0.45) * 0.25;
+      const v = Math.max(0, Math.min(255, 128 + twill * 55 + (clothRand() - 0.5) * 46));
+      const i = (y * 128 + x) * 4;
+      clothImg.data[i] = clothImg.data[i + 1] = clothImg.data[i + 2] = v;
+      clothImg.data[i + 3] = 255;
+    }
+  }
+  cctx.putImageData(clothImg, 0, 0);
+  const clothBump = new THREE.CanvasTexture(clothCanvas);
+  clothBump.wrapS = clothBump.wrapT = THREE.RepeatWrapping;
+  clothBump.repeat.set(3, 3);
+  ownedTex.push(clothBump);
+  for (const mat of figureClothMats) {
+    mat.bumpMap = clothBump;
+    mat.bumpScale = 1.6;
+  }
+
   const figureLeatherMat = new THREE.MeshStandardMaterial({
     color: 0x26211c,
     roughness: 0.88,
@@ -2143,6 +2190,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       amp: 0.045 + rand() * 0.04,
       axisZ,
       hasFigure: carriesFigure,
+      figure: carriesFigure ? hangedFigures[hangedFigures.length - 1] : undefined,
+      figYaw: carriesFigure ? hangedFigures[hangedFigures.length - 1].rotation.y : 0,
     });
   }
 
@@ -2364,6 +2413,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
         const primary = Math.sin(elapsed * freq + c.phase) * amp * windFactor;
         const gust = Math.sin(elapsed * (freq * 0.43) + c.phase * 1.7) * amp * 0.55 * windFactor;
         const angle = primary + gust;
+        if (c.figure) {
+          // Slow rope twist: the body winds up and unwinds with the gusts
+          c.figure.rotation.y = (c.figYaw ?? 0) + Math.sin(elapsed * freq * 0.37 + c.phase * 2.1) * (0.25 + windFactor * 0.55);
+        }
         if (c.axisZ) {
           c.pivot.rotation.z = angle;
           c.pivot.rotation.x = gust * 0.4;

@@ -12,8 +12,8 @@ export function roadInfluenceAt(x: number, z: number): number {
   const ringR = 15.6 + Math.sin(ang * 4 + 0.7) * 1.3;
   const distRing = Math.abs(r - ringR);
 
-  // Branch road descending from the ring toward the foreground south-west
-  const branchAng = -1.25;
+  // Approach road from Paris: climbs the butte from the south-west to the foot of the entrance stair (+Z)
+  const branchAng = 1.75;
   const bdx = Math.cos(branchAng);
   const bdz = Math.sin(branchAng);
   const along = x * bdx + z * bdz;
@@ -658,8 +658,8 @@ function buildRoadRibbonGeometry(): THREE.BufferGeometry {
   }
   pushStrip(ringCenters, 3.2, Math.max(1, Math.round(ringLen / 3.2)));
 
-  // 2. Approach road descending toward the foreground south-west
-  const branchAng = -1.25;
+  // 2. Approach road from Paris (south-west, towards +Z) reaching the entrance stair; calvary stands beside it
+  const branchAng = 1.75;
   const dx = Math.cos(branchAng);
   const dz = Math.sin(branchAng);
   const branchStart = ringRadiusAt(branchAng) - 0.6;
@@ -961,6 +961,7 @@ export function buildHilltopTerrain(
   }
 
   // Render ALL tree canopies & hillside shrubs in a single ultra-fast InstancedMesh!
+  leafCardMat.userData.windLeaf = true;
   const foliageInst = new THREE.InstancedMesh(leafClusterGeo, leafCardMat, leafPlacements.length);
   foliageInst.castShadow = true;
   foliageInst.receiveShadow = true;
