@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AtmospherePreset } from '../data/montfauconData';
 import type { MaterialLibrary } from './textures';
 import { groundHeightAt } from './terrain';
@@ -1467,6 +1468,7 @@ export function buildSurroundings(
   for (let i = 0; i < perchPoints.length && selectedPerches.length < 16; i += step) {
     selectedPerches.push(perchPoints[i]);
   }
+  const perchedGroups: THREE.Group[] = [];
   for (let i = 0; i < selectedPerches.length; i++) {
     const p = selectedPerches[i];
     const bird = new THREE.Group();
@@ -1486,8 +1488,44 @@ export function buildSurroundings(
     bird.add(head);
 
     birdsGroup.add(bird);
+    perchedGroups.push(bird);
     perchedRavens.push({ head, phase: rand() * Math.PI * 2 });
   }
+
+  // Asynchronously upgrade perched ravens with the 39 KB Poly Pizza GLB model (/models/raven.glb)
+  new GLTFLoader().load(
+    '/models/raven.glb',
+    (gltf) => {
+      const src = gltf.scene;
+      const box = new THREE.Box3().setFromObject(src);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const targetH = 0.44;
+      const s = targetH / Math.max(0.01, size.y);
+
+      src.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.material = ravenMat;
+          o.castShadow = true;
+        }
+      });
+
+      for (const bird of perchedGroups) {
+        bird.clear();
+        const clone = src.clone(true);
+        clone.scale.setScalar(s);
+        clone.position.set(-center.x * s, -box.min.y * s - 0.12, -center.z * s);
+        bird.add(clone);
+      }
+      perchedRavens.length = 0;
+    },
+    undefined,
+    () => {
+      // Keep procedural perched ravens if GLB fails to load
+    },
+  );
 
   // Pre-allocated color targets for smooth atmospheric blending
   const targetZenith = new THREE.Color(initialAtmosphere.skyZenith);
