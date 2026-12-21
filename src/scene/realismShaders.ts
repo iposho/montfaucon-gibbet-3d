@@ -293,7 +293,15 @@ export function applyRealismShaderPatch(
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.87, 0.80), mfNorthMask * 0.32 * uMfGroundDamp);
             // Global rain-wetness darkening (stronger in Overcast / Fog)
             float mfRainDark = uMfWetness * smoothstep(0.15, 0.85, mfNoise3(vMfWorldPos * 0.28));
-            diffuseColor.rgb *= (1.0 - mfRainDark * 0.14 * uMfGroundDamp);`
+            diffuseColor.rgb *= (1.0 - mfRainDark * 0.14 * uMfGroundDamp);
+            // Moss: patchy growth on shaded/north faces, densest near the ground and after rain
+            float mfMossNoise = mfNoise3(vMfWorldPos * 1.05 + vec3(8.1, 1.3, 3.7));
+            float mfMossFine = mfNoise3(vMfWorldPos * 6.0);
+            float mfMossMask = smoothstep(0.58, 0.8, mfMossNoise + (mfMossFine - 0.5) * 0.18);
+            float mfMossLow = mix(0.25, 1.0, 1.0 - smoothstep(0.4, 3.6, vMfWorldPos.y));
+            float mfMossDamp = mix(0.35, 1.0, mfNorthMask) * (0.35 + uMfWetness * 0.9);
+            float mfMoss = clamp(mfMossMask * mfMossLow * mfMossDamp * uMfGroundDamp * 0.85, 0.0, 0.7);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.30, 0.11) * (0.7 + 0.6 * mfMossFine), mfMoss);`
           : ''
       }
 

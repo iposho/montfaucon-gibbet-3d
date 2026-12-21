@@ -15,14 +15,20 @@ This reconstruction draws primarily on two classic primary/reference sources:
 | **Oak beam tiers** | 3 tiers of horizontal crossbeams mortised directly into pillars (45 bays) | 3 equal-height tiers at `+3.10 / +6.32 / +9.54 m` above the deck (no diagonal braces) |
 | **Capacity** | 45–60 condemned prisoners simultaneously | 45 bays with centered chains, hooks, and toggleable silhouettes |
 
-## Ossuary Vault (`B`) & Central Charnel Well (`C`)
+## Ossuary Vault (`B`), Orifice (`C`) & Drain Door (`D`)
 
-In Viollet-le-Duc’s section and plan (Plate 1, `public/assets/aistudio/image_e290122c.png`), the massive masonry podium encloses an underground ossuary (*charnier / caveau*):
+Primary text — Viollet-le-Duc, *Dictionnaire raisonné*, “Fourches patibulaires” ([Wikisource](https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle/Fourches_patibulaires)): “On voit, en B, sur le plan A, le caveau indiqué en pointillé, avec son orifice C, destiné à jeter les corps et débris, et sa porte de vidange D. En E est tracée la coupe faite sur ab montrant le degré, avec les murs d’échiffre réparés en 1425, et la porte, munie de vantaux, dont parle Sauval.” Sauval (quoted by [Maillard](https://www.gutenberg.org/ebooks/62106)): “Au milieu de la masse… une cave disposée pour recevoir les corps des suppliciés, qui devaient y rester jusqu’à destruction entière du squelette.”
 
-- **Vaulted chamber (`B`):** Pointed barrel vault (*voûte en berceau brisé*) spanning `~5.4 m` wide and `~8.8 m` long, reinforced with transverse stone ribs. Revealed interactively via **Cutaway** mode (`Разрез`).
-- **Central charnel hatch (`C`):** Square `~1.4 × 1.4 m` opening in the center of the upper stone courtyard, sealed with a heavy limestone slab and forged iron lifting ring. Remains were dropped through it when chains on the upper beams were cleared for new executions. Marked in the 3D scene as **Pin #8**.
-- **Podium articulation (Plate 1):** A projecting plinth course at grade, regular coursed ashlar walls, and an overhanging top cornice. On the western face (`-X`, marker `D` on the plan), a double-order pointed arch with a recessed reveal holds a closed arched plank-and-batten oak door, with a heap of bones and skulls spilling out at its foot.
-- **Entrance staircase (`a`):** On the southern face (`+Z`), a straight 3.2 m slot is cut into the masonry between the two front corner piers. Twenty monolithic stone steps climb inside it to the upper deck, flanked outside by two high coped parapets ending in square newel piers with moulded caps. A matching wooden door on the 2D reference engraving by Lacoste Jeune was reinterpreted as the open stair seen in Viollet-le-Duc's plate.
+What is read off Plate 1 and implemented in `monument.ts` (plan scale ≈ 0.035 m/px, ±0.3 m):
+
+- **Cellar `B`:** dotted rectangle ≈ 8.7 × 4.8 m, long axis west–east, centred on the podium in X and shifted ≈ 1.1 m north (−Z) of the centre line to leave room for the south stair. Model: vault 8.8 m long centred at `x = 0`, `z = CZ = −1.1`.
+- **Orifice `C`:** exactly at the centre of `B` (`x = 0`, `z = CZ`). It is only called an *orifice* in the text; the stone slab and iron ring are our invention.
+- **Drain door `D`:** on the west face, ≈ 2.2 m north of the centre line (`z = −2.2`), ≈ 1 m wide × 2 m high with a low arched lintel — a service door for the periodic clearing of the cellar (“vidange”), not a public entrance.
+- **West face (section `E`):** a very large pointed arch (≈ 3.8 m wide, ≈ 4 m tall, nearly to the cornice) filled with flush ashlar, the small door set inside it and off-centre towards the north; only a thin strip of stones, skulls and bones lies at its foot.
+- **Interior:** the plan shows only a dotted outline. The pointed barrel vault, ribs, shrouded bodies and skeleton GLBs are our reconstruction, consistent with Sauval (bodies left to decay in the cave).
+- **Stair (`a` / `G`):** the section shows the stair with its side walls (*murs d’échiffre*, repaired 1425) and a door with leaves, matching Sauval’s ramp “que fermait une porte solide”. The model currently leaves the stair open.
+
+Other podium notes: a projecting plinth course at grade, regular coursed ashlar and an overhanging cornice; the southern stair slot is flanked by two coped parapets ending in newel piers. Pillar height: Viollet-le-Duc ≥ 10 m, Sauval 32–33 *pieds* (≈ 10.4–10.7 m); the model uses 9.8 m.
 
 ## Archival Plates in Repository (`public/assets/aistudio/`)
 

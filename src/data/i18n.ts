@@ -168,7 +168,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Вместимость', value: 'до 45–60 казнённых в три яруса' },
         { label: 'Подвал-оссуарий (B)', value: 'Стрельчатый свод внутри цоколя, пролёт ~5,4 м' },
         { label: 'Колодец-люк (C)', value: 'Центральный квадратный люк ~1,4 × 1,4 м в полу площадки' },
-        { label: 'Вентиляция и доступ', value: 'Стрельчатая арка с дубовой дверью (D) + открытая лестница (a) с парапетами' },
+        { label: 'Вентиляция и доступ', value: 'Большая стрельчатая арка с малой дубовой дверью-вычисткой (D) + открытая лестница (a) с парапетами' },
         { label: 'Расположение', value: 'Холм Монфокон, дорога на Мо (ныне X округ)' },
       ],
       timelineTitle: 'Хронология',
@@ -258,7 +258,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Каменный цоколь и сводчатый склеп',
         subtitle: 'Подземная костница (charnier)',
         description:
-          'Монументальный каменный массив (около 14 × 10–12 м и 4,6 м в высоту) с выступающим цокольным поясом и карнизом защищал площадку от зверей и подкопов. С западной стороны в него вела стрельчатая арка с дубовой дверью (D на плане Виолле-ле-Дюка), у основания которой грудились кости; внутри находился стрельчатый сводчатый склеп-костница и центральный люк в полу верхней площадки (C на плане), описанный Виктором Гюго в финале «Собора Парижской Богоматери».',
+          'Монументальный каменный массив (около 14 × 10–12 м и 4,6 м в высоту) с выступающим цокольным поясом и карнизом защищал площадку от зверей и подкопов. С западной стороны, ближе к северному краю, в кладке выбита огромная стрельчатая арка, заполненная тёсаным камнем; в ней — небольшая дубовая «дверь для вычистки» склепа (porte de vidange, D на плане Виолле-ле-Дюка), у порога которой лежит россыпь костей. Под площадкой, по центру массива, находился склеп B (у Соваля — «cave» для тел, остающихся там «до полного разрушения скелета»); тела и обломки сбрасывали в него через отверстие C в полу верхней площадки. Внутренний облик склепа (свод, рёбра) — реконструкция: на плане он обозначен лишь пунктиром.',
         dimensions: '14 × 12 м · высота цоколя 4,6 м',
       },
       stairs: {
@@ -398,7 +398,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Capacity', value: '45–60 suspended bodies across 3 tiers' },
         { label: 'Ossuary Cellar (B)', value: 'Pointed Gothic barrel vault inside podium (~5.4 m span)' },
         { label: 'Charnel Well (C)', value: 'Central ~1.4 × 1.4 m stone trapdoor in upper courtyard' },
-        { label: 'Access & Grate', value: 'Pointed arch with an oak door (D) + open stair flanked by parapets and newels (a)' },
+        { label: 'Access & Grate', value: 'Large pointed arch with a small oak emptying door (D) + open stair flanked by parapets and newels (a)' },
         { label: 'Location', value: 'Butte de Montfaucon, road to Meaux (10th arr.)' },
       ],
       timelineTitle: 'Historical Timeline',
@@ -488,7 +488,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Stone Podium & Charnel Vault',
         subtitle: 'Subterranean ossuary pit (charnier)',
         description:
-          'The thick masonry base (about 14 × 10–12 m and 4.6 m tall) with a projecting plinth course and cornice protected the platform from animals and interference. On its west side a pointed stone arch with an oak door (D on Viollet-le-Duc’s plan) opened into the charnel house, with a heap of bones at its foot; beneath the terrace lay a pointed vaulted charnel cellar with a central trapdoor (C)—immortalized in the ending of Victor Hugo’s Notre-Dame de Paris.',
+          'The thick masonry base (about 14 × 10–12 m and 4.6 m tall) with a projecting plinth course and cornice protected the platform from animals and interference. On its west side, towards the northern end, a huge pointed arch filled with dressed stone holds a small oak “emptying door” (porte de vidange, D on Viollet-le-Duc’s plan), with a scatter of bones at its threshold. Beneath the platform, at the centre of the mass, lay the cellar B (Sauval’s “cave” where bodies stayed “until the skeleton was entirely destroyed”); bodies and debris were thrown in through the orifice C in the platform floor. The cellar’s interior form (vault, ribs) is a reconstruction: the plan shows it only as a dotted outline.',
         dimensions: '14 × 12 m · podium height 4.6 m',
       },
       stairs: {
@@ -628,7 +628,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { label: 'Capacité', value: '45 à 60 corps exposés sur 3 étages' },
         { label: 'Caveau-ossuaire (B)', value: 'Voûte en berceau brisé dans le massif (portée ~5,4 m)' },
         { label: 'Puits-trappe (C)', value: 'Trappe centrale en pierre (~1,4 × 1,4 m) sur la terrasse' },
-        { label: 'Accès et grille', value: 'Arc brisé à porte en chêne (D) + escalier ouvert à parapets et piliers (a)' },
+        { label: 'Accès et grille', value: 'Grande arcade brisée à petite porte de vidange en chêne (D) + escalier ouvert à parapets et piliers (a)' },
         { label: 'Emplacement', value: 'Butte de Montfaucon, route de Meaux (10e arr.)' },
       ],
       timelineTitle: 'Repères chronologiques',
@@ -718,7 +718,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Massif de pierre et caveau-charnier',
         subtitle: 'Fosse sépulcrale souterraine',
         description:
-          'L’épais massif maçonné (env. 14 × 10–12 m pour 4,6 m de haut), souligné d’un socle saillant et d’une corniche, protégeait l’esplanade des bêtes et des intrusions. À l’ouest, une arcade brisée fermée d’une porte en chêne (repère D chez Viollet-le-Duc) ouvrait sur le charnier, avec un tas d’ossements à son pied ; sous la terrasse se trouvait le caveau en voûte brisée percé d’une trappe centrale (repère C), rendu célèbre par le dénouement de Notre-Dame de Paris de Victor Hugo.',
+          'L’épais massif maçonné (env. 14 × 10–12 m pour 4,6 m de haut), souligné d’un socle saillant et d’une corniche, protégeait l’esplanade des bêtes et des intrusions. À l’ouest, vers l’extrémité nord, une grande arcade brisée remplie de pierre de taille abrite une petite porte de chêne, la « porte de vidange » (repère D chez Viollet-le-Duc), avec quelques ossements au seuil. Sous la plate-forme, au milieu du massif, se trouvait le caveau B (la « cave » de Sauval où les corps restaient « jusqu’à destruction entière du squelette ») ; on y jetait corps et débris par l’orifice C du sol. L’aspect intérieur (voûte, nervures) est une restitution : le plan ne le montre qu’en pointillé.',
         dimensions: '14 × 12 m · hauteur du massif 4,6 m',
       },
       stairs: {

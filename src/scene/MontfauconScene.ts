@@ -135,6 +135,8 @@ export class MontfauconSceneController {
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
   private postFx: PostProcessingRig | null = null;
   private perf: PerfOverlay | null = null;
+  // Oak & iron materials whose clearcoat tracks rain wetness (wet sheen)
+  private wetSheenMats: THREE.MeshPhysicalMaterial[] = [];
   private sunShaftsState: SunShaftsState = {
     intensity: 0,
     sunX: 0.5,
@@ -553,6 +555,11 @@ export class MontfauconSceneController {
       weatheredWood: 0.5,
       heightFog: fog,
     });
+    this.wetSheenMats = [
+      this.materials.agedOak,
+      this.materials.gateOak,
+      this.materials.wroughtIron,
+    ].filter((m): m is THREE.MeshPhysicalMaterial => m instanceof THREE.MeshPhysicalMaterial);
     applyRealismShaderPatch(this.materials.wroughtIron, {
       macroScale: 0.45,
       macroStrength: 0.08,
@@ -923,6 +930,11 @@ export class MontfauconSceneController {
       targetWetness,
       alpha,
     );
+    // Wet sheen on oak & iron follows the weather (kept > 0 so shaders never recompile)
+    const sheen = 0.02 + this.realismUniforms.uWetness.value * 0.34;
+    for (let i = 0; i < this.wetSheenMats.length; i++) {
+      this.wetSheenMats[i].clearcoat = sheen;
+    }
 
     this.surroundings.updateAtmosphere(atmo, delta);
   }
@@ -930,8 +942,8 @@ export class MontfauconSceneController {
   private computeGrassLight(): THREE.Color {
     const sun = this.sunLight;
     const hemi = this.hemiLight;
-    const k = sun.intensity * 0.22;
-    const h = hemi.intensity * 0.55;
+    const k = sun.intensity * 0.15;
+    const h = hemi.intensity * 0.4;
     _grassLight.setRGB(
       Math.min(1.25, hemi.color.r * h + sun.color.r * k),
       Math.min(1.25, hemi.color.g * h + sun.color.g * k),

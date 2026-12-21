@@ -1234,7 +1234,10 @@ export function createMaterialLibrary(
     side: THREE.DoubleSide,
   });
 
-  const agedOak = new THREE.MeshStandardMaterial({
+  const agedOak = new THREE.MeshPhysicalMaterial({
+    // Wet-sheen clearcoat is driven per frame by the active weather (never exactly 0: no recompiles)
+    clearcoat: 0.02,
+    clearcoatRoughness: 0.28,
     map: oakPBR.map,
     normalMap: oakPBR.normalMap,
     normalScale: new THREE.Vector2(1.55, 1.55),
@@ -1253,7 +1256,10 @@ export function createMaterialLibrary(
     isWood: true,
   });
 
-  const gateOak = new THREE.MeshStandardMaterial({
+  const gateOak = new THREE.MeshPhysicalMaterial({
+    // Wet-sheen clearcoat is driven per frame by the active weather (never exactly 0: no recompiles)
+    clearcoat: 0.02,
+    clearcoatRoughness: 0.28,
     map: gateOakPBR.map,
     normalMap: gateOakPBR.normalMap,
     normalScale: new THREE.Vector2(1.55, 1.55),
@@ -1265,7 +1271,10 @@ export function createMaterialLibrary(
     envMapIntensity: 0.38,
   });
 
-  const wroughtIron = new THREE.MeshStandardMaterial({
+  const wroughtIron = new THREE.MeshPhysicalMaterial({
+    // Wet-sheen clearcoat is driven per frame by the active weather (never exactly 0: no recompiles)
+    clearcoat: 0.02,
+    clearcoatRoughness: 0.28,
     map: ironPBR.map,
     normalMap: ironPBR.normalMap,
     normalScale: new THREE.Vector2(1.2, 1.2),
