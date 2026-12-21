@@ -1860,6 +1860,43 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     buildBaySpan([xCoords[xCoords.length - 1], zCoords[i]], [xCoords[xCoords.length - 1], zCoords[i + 1]], 20 + i);
   }
 
+  // Asynchronously upgrade hanging historical silhouettes with the Poly Pizza GLB (/models/hanged_1.glb)
+  gltfLoader.load(
+    '/models/hanged_1.glb',
+    (gltf) => {
+      const src = gltf.scene;
+      const box = new THREE.Box3().setFromObject(src);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const targetH = 1.66;
+      const s = targetH / Math.max(0.01, size.y);
+
+      for (let i = 0; i < hangedFigures.length; i++) {
+        const fig = hangedFigures[i];
+        const mat = figureClothMats[i % figureClothMats.length];
+        fig.clear();
+        const clone = src.clone(true);
+        clone.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.material = mat;
+            o.castShadow = true;
+            o.receiveShadow = false;
+          }
+        });
+        clone.scale.setScalar(s);
+        // Anchor top of head at y = 0.04 so it meets the chain/rope cleanly
+        clone.position.set(-center.x * s, -box.max.y * s + 0.04, -center.z * s);
+        fig.add(clone);
+      }
+    },
+    undefined,
+    () => {
+      // Keep procedural silhouettes if GLB fails to load
+    },
+  );
+
   function addWoodenLadder(
     basePos: [number, number, number],
     height: number,
