@@ -48,9 +48,9 @@ async function loadMapSet(
     });
 
   const [map, normalMap, armMap] = await Promise.all([
-    track(`${base}_diff.jpg`),
-    track(`${base}_nor_gl.jpg`),
-    track(`${base}_arm.jpg`),
+    track(`${base}_diff.webp`),
+    track(`${base}_nor_gl.webp`),
+    track(`${base}_arm.webp`),
   ]);
 
   configureTexture(map, THREE.SRGBColorSpace, anisotropy);

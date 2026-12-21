@@ -66,7 +66,7 @@ describe('Montfaucon data & localization integrity', () => {
 
     for (const folder of ['limestone', 'ground', 'road', 'wood', 'iron']) {
       for (const suffix of ['diff', 'nor_gl', 'arm']) {
-        const texPath = path.join(PUBLIC_DIR, 'textures', folder, `${folder}_${suffix}.jpg`);
+        const texPath = path.join(PUBLIC_DIR, 'textures', folder, `${folder}_${suffix}.webp`);
         assert.ok(fs.existsSync(texPath), `Missing PBR texture: ${texPath}`);
       }
     }
