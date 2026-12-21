@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
 export interface SwayingChainRef {
@@ -858,6 +859,62 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   innerRing.rotation.y = Math.PI / 2;
   innerRing.position.set(3.2, 1.05, -0.12);
   vaultGroup.add(innerRing);
+
+  // Asynchronously replace the interior ossuary door with the scanned PBR medieval door FBX
+  new FBXLoader().load(
+    '/models/door/anim_door.fbx',
+    (fbx) => {
+      const tLoader = new THREE.TextureLoader();
+      const map = tLoader.load('/models/door/DefaultMaterial_albedo.jpg');
+      map.colorSpace = THREE.SRGBColorSpace;
+      const normalMap = tLoader.load('/models/door/DefaultMaterial_normal.jpg');
+      const roughnessMap = tLoader.load('/models/door/DefaultMaterial_roughness.jpg');
+      const metalnessMap = tLoader.load('/models/door/DefaultMaterial_metallic.jpg');
+      const aoMap = tLoader.load('/models/door/DefaultMaterial_AO.jpg');
+
+      const doorMat = new THREE.MeshStandardMaterial({
+        map,
+        normalMap,
+        roughnessMap,
+        metalnessMap,
+        aoMap,
+        roughness: 1.0,
+        metalness: 1.0,
+      });
+      ownedMats.push(doorMat);
+
+      const box = new THREE.Box3().setFromObject(fbx);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      const s = 2.15 / Math.max(0.01, size.y);
+
+      fbx.traverse((o) => {
+        if (o instanceof THREE.Mesh) {
+          o.material = doorMat;
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+
+      const wrap = new THREE.Group();
+      fbx.scale.setScalar(s);
+      fbx.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+      wrap.add(fbx);
+      wrap.rotation.y = -Math.PI / 2;
+      wrap.position.set(3.32, 0.16, -0.4);
+      vaultGroup.add(wrap);
+
+      innerDoor.visible = false;
+      innerBolt.visible = false;
+      innerRing.visible = false;
+    },
+    undefined,
+    () => {
+      // Keep procedural interior door on load failure
+    },
+  );
 
   const vaultFillLight = new THREE.PointLight(0xd9b382, 1.4, 13, 1.8);
   vaultFillLight.position.set(-0.5, 2.6, -0.4);
