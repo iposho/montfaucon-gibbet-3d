@@ -10,6 +10,7 @@ export interface AtmosphereEffectsResult {
     fogColor: THREE.Color,
     fogDensity: number,
     rainIntensity: number,
+    lightColor: THREE.Color,
   ) => void;
   dispose: () => void;
 }
@@ -26,33 +27,44 @@ function mulberry32(seed: number): () => number {
 }
 
 /**
- * Builds a single lightweight 6-triangle crossed grass tuft geometry (3 tapered blades)
- * with vertex attribute `vTip` encoded in UV.y for root-to-tip darkening & GPU wind bend.
+ * Builds one grass tuft: 7 curved blades fanned around the root. Each blade has a wide base,
+ * a bent mid-section and a single pointed tip (5 vertices / 3 triangles). UV.y carries the
+ * height fraction (0 root → 1 tip) for root AO, tip colour and the GPU wind bend.
  */
 function createGrassTuftGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
-  const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+  const blades = 7;
+  const rnd = mulberry32(7741);
 
-  for (let b = 0; b < 3; b++) {
-    const a = angles[b];
+  for (let b = 0; b < blades; b++) {
+    const a = (b / blades) * Math.PI * 2 + rnd() * 0.5;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const halfW = 0.055;
-    const h = 0.38 + (b % 2) * 0.09;
-    const lean = (b - 1) * 0.06;
-    const baseIdx = b * 4;
+    const radius = 0.03 + rnd() * 0.07; // root offset from tuft centre
+    const ox = c * radius;
+    const oz = s * radius;
+    // tangent (blade width direction) and outward lean direction
+    const tx = -s;
+    const tz = c;
+    const h = 0.3 + rnd() * 0.32;
+    const halfW = 0.026 + rnd() * 0.014;
+    const lean = 0.07 + rnd() * 0.14;
+    const base = positions.length / 3;
 
-    // Bottom-left, bottom-right, mid-top-right, mid-top-left (tapered tip)
-    positions.push(
-      -halfW * c, 0, -halfW * s,
-      halfW * c, 0, halfW * s,
-      halfW * 0.22 * c + lean * s, h, halfW * 0.22 * s - lean * c,
-      -halfW * 0.22 * c + lean * s, h, -halfW * 0.22 * s - lean * c,
-    );
-    uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
-    indices.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx, baseIdx + 2, baseIdx + 3);
+    // Base pair
+    positions.push(ox - tx * halfW, 0, oz - tz * halfW, ox + tx * halfW, 0, oz + tz * halfW);
+    // Mid pair (bent outward, slightly narrower)
+    const mx = ox + c * lean * 0.45;
+    const mz = oz + s * lean * 0.45;
+    positions.push(mx - tx * halfW * 0.78, h * 0.55, mz - tz * halfW * 0.78);
+    positions.push(mx + tx * halfW * 0.78, h * 0.55, mz + tz * halfW * 0.78);
+    // Tip (drooping further out)
+    positions.push(ox + c * lean, h, oz + s * lean);
+
+    uvs.push(0, 0, 1, 0, 0, 0.55, 1, 0.55, 0.5, 1);
+    indices.push(base, base + 1, base + 3, base, base + 3, base + 2, base + 2, base + 3, base + 4);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -91,6 +103,7 @@ export function buildAtmosphereEffects(
       uWind: { value: 0.55 },
       uFogColor: { value: new THREE.Color('#d2d6d9') },
       uFogDensity: { value: 0.005 },
+      uLight: { value: new THREE.Color(1, 1, 1) },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
@@ -124,15 +137,17 @@ export function buildAtmosphereEffects(
     fragmentShader: /* glsl */ `
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform vec3 uLight;
       varying float vTip;
       varying vec3 vColor;
       varying float vFogDepth;
 
       void main() {
-        // Natural root AO darkening & sun-dried straw tip brightening
-        vec3 rootCol = vColor * 0.42;
-        vec3 tipCol = vColor * vec3(1.18, 1.14, 0.96);
-        vec3 col = mix(rootCol, tipCol, smoothstep(0.0, 0.92, vTip));
+        // Soft root AO and sun-lit, slightly yellower tips; tinted by the scene's current light
+        vec3 rootCol = vColor * 0.72;
+        vec3 tipCol = vColor * vec3(1.22, 1.2, 1.02);
+        vec3 col = mix(rootCol, tipCol, smoothstep(0.0, 0.9, vTip));
+        col *= uLight;
 
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
@@ -149,7 +164,7 @@ export function buildAtmosphereEffects(
 
   const dummy = new THREE.Object3D();
   const cTmp = new THREE.Color();
-  const palette = [0x4c5035, 0x5d5a3b, 0x6b6242, 0x434830, 0x746848];
+  const palette = [0x6b7a3e, 0x7a8445, 0x8a8a4e, 0x5f6e38, 0x938c55, 0x72803f];
 
   let placed = 0;
   let attempts = 0;
@@ -195,8 +210,8 @@ export function buildAtmosphereEffects(
     if (roadInfluenceAt(gx, gz) > 0.22) continue;
 
     const gy = groundHeightAt(gx, gz);
-    const scaleXZ = 0.75 + rand() * 1.15;
-    const scaleY = 0.65 + rand() * 1.25;
+    const scaleXZ = 0.8 + rand() * 0.9;
+    const scaleY = 0.6 + rand() * 0.9;
     dummy.position.set(gx, gy - 0.02, gz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
     dummy.scale.set(scaleXZ, scaleY, scaleXZ);
@@ -453,7 +468,8 @@ export function buildAtmosphereEffects(
 
   return {
     group,
-    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity) => {
+    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity, lightColor) => {
+      grassMat.uniforms.uLight.value.copy(lightColor);
       // Ease rain in/out when switching presets (frame-rate independent enough for a fade)
       rainSmooth += (rainIntensity - rainSmooth) * 0.03;
       rain.visible = rainSmooth > 0.01;

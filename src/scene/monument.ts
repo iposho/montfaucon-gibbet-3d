@@ -1505,13 +1505,56 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     const newelZ = parapetEndZ;
     const newelShaftTop = 5.08;
     const newelShaft = new THREE.Mesh(
-      trackGeo(createMetricBox(0.9, newelShaftTop - CORE_BOTTOM_Y, 0.9, PODIUM_TILE_U, PODIUM_TILE_V)),
+      trackGeo(createMetricBox(0.78, newelShaftTop - CORE_BOTTOM_Y, 0.78, PODIUM_TILE_U, PODIUM_TILE_V)),
       materials.podiumStone,
     );
     newelShaft.position.set(wallCenterX, (newelShaftTop + CORE_BOTTOM_Y) / 2, newelZ);
     newelShaft.castShadow = true;
     newelShaft.receiveShadow = true;
     entranceGroup.add(newelShaft);
+
+    // Dress the pier and both parapet faces with the same physical ashlar blocks as the podium
+    // walls, so the stair foot no longer reads as a flat-textured box with different banding.
+    const pierHalf = 0.45;
+    const pierRows = Math.round((newelShaftTop - CORE_BOTTOM_Y) / 0.37);
+    for (const nz of [-1, 1] as const) {
+      addWallAshlarCourses(solidBlocks, {
+        axis: 'x',
+        start: wallCenterX - pierHalf - 0.03,
+        end: wallCenterX + pierHalf + 0.03,
+        fixedCoord: newelZ + nz * pierHalf,
+        normalSign: nz,
+        yStart: CORE_BOTTOM_Y,
+        yEnd: newelShaftTop,
+        rows: pierRows,
+        thickness: 0.3,
+      });
+    }
+    for (const nx of [-1, 1] as const) {
+      addWallAshlarCourses(solidBlocks, {
+        axis: 'z',
+        start: newelZ - pierHalf + 0.12,
+        end: newelZ + pierHalf - 0.12,
+        fixedCoord: wallCenterX + nx * pierHalf,
+        normalSign: nx,
+        yStart: CORE_BOTTOM_Y,
+        yEnd: newelShaftTop,
+        rows: pierRows,
+        thickness: 0.3,
+      });
+      // Long parapet flanks (outer and stair-side), stopping at the pier
+      addWallAshlarCourses(solidBlocks, {
+        axis: 'z',
+        start: coreStartZ,
+        end: newelZ - pierHalf,
+        fixedCoord: wallCenterX + nx * (parapetT / 2 - 0.03),
+        normalSign: nx,
+        yStart: CORE_BOTTOM_Y,
+        yEnd: parapetTopY,
+        rows: Math.max(1, Math.round((parapetTopY - CORE_BOTTOM_Y) / 0.37)),
+        thickness: 0.2,
+      });
+    }
 
     const newelNeck = new THREE.Mesh(
       trackGeo(createMetricBox(1.02, 0.14, 1.02, CORNICE_TILE, CORNICE_TILE)),

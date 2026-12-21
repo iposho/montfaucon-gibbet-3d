@@ -88,6 +88,7 @@ const _hemiGroundTarget = new THREE.Color();
 const _rimColorTarget = new THREE.Color();
 const _fogColorTarget = new THREE.Color();
 const _sunGlowTarget = new THREE.Color();
+const _grassLight = new THREE.Color();
 const _sunPosTarget = new THREE.Vector3();
 const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
@@ -925,6 +926,19 @@ export class MontfauconSceneController {
     this.surroundings.updateAtmosphere(atmo, delta);
   }
 
+  private computeGrassLight(): THREE.Color {
+    const sun = this.sunLight;
+    const hemi = this.hemiLight;
+    const k = sun.intensity * 0.22;
+    const h = hemi.intensity * 0.55;
+    _grassLight.setRGB(
+      Math.min(1.25, hemi.color.r * h + sun.color.r * k),
+      Math.min(1.25, hemi.color.g * h + sun.color.g * k),
+      Math.min(1.25, hemi.color.b * h + sun.color.b * k),
+    );
+    return _grassLight;
+  }
+
   private updateSunShafts(atmo: AtmospherePreset): SunShaftsState {
     const state = this.sunShaftsState;
     this.camera.updateMatrixWorld();
@@ -1097,6 +1111,8 @@ export class MontfauconSceneController {
       this.fog.color,
       this.fog.density,
       currentAtmo.rainIntensity,
+      // Unlit grass shader: approximate the scene's hemisphere + sun light so it tracks the preset
+      this.computeGrassLight(),
     );
 
     // 3. Render & project 3D architectural hotspots
