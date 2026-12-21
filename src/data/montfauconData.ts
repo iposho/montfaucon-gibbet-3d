@@ -40,6 +40,10 @@ export interface AtmospherePreset {
   torchIntensity: number;
   sunGlowColor: string;
   sunGlowStrength: number;
+  /** Screen-space sun shaft strength (0 disables the volumetric light pass). */
+  godRayIntensity: number;
+  /** Linear luminance threshold above which sky pixels feed the sun shafts. */
+  godRayThreshold: number;
 }
 
 export interface ArchitecturalHotspot {
@@ -152,6 +156,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     torchIntensity: 0,
     sunGlowColor: '#fffaf1',
     sunGlowStrength: 0.1,
+    godRayIntensity: 0.12,
+    godRayThreshold: 0.5,
   },
   dusk: {
     id: 'dusk',
@@ -174,6 +180,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     torchIntensity: 2.6,
     sunGlowColor: '#ffad69',
     sunGlowStrength: 0.72,
+    godRayIntensity: 0.4,
+    godRayThreshold: 0.34,
   },
   fog: {
     id: 'fog',
@@ -196,6 +204,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     torchIntensity: 0.5,
     sunGlowColor: '#f2f6f9',
     sunGlowStrength: 0.18,
+    godRayIntensity: 0.65,
+    godRayThreshold: 0.44,
   },
   night: {
     id: 'night',
@@ -218,6 +228,8 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     torchIntensity: 5.5,
     sunGlowColor: '#cadcf7',
     sunGlowStrength: 0.42,
+    godRayIntensity: 0.2,
+    godRayThreshold: 0.07,
   },
 };
 

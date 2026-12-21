@@ -5,6 +5,7 @@ import {
   ATMOSPHERE_PRESETS,
   CAMERA_PRESETS,
   type AtmosphereId,
+  type AtmospherePreset,
   type CameraPresetId,
 } from '../data/montfauconData';
 import { createMaterialLibrary } from './textures';
@@ -24,7 +25,11 @@ import {
   createSharedRealismUniforms,
   type SharedRealismUniforms,
 } from './realismShaders';
-import { createPostProcessingRig, type PostProcessingRig } from './postProcessing';
+import {
+  createPostProcessingRig,
+  type PostProcessingRig,
+  type SunShaftsState,
+} from './postProcessing';
 import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
 
 export interface ProjectedHotspot {
@@ -70,6 +75,9 @@ const _hemiGroundTarget = new THREE.Color();
 const _rimColorTarget = new THREE.Color();
 const _fogColorTarget = new THREE.Color();
 const _sunPosTarget = new THREE.Vector3();
+const _shaftSunDir = new THREE.Vector3();
+const _shaftCamForward = new THREE.Vector3();
+const _shaftSunProjected = new THREE.Vector3();
 
 function detectSoftwareGl(): boolean {
   try {
@@ -109,6 +117,12 @@ export class MontfauconSceneController {
   private externalPbr: ExternalTextureBundle | null = null;
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
   private postFx: PostProcessingRig | null = null;
+  private sunShaftsState: SunShaftsState = {
+    intensity: 0,
+    sunX: 0.5,
+    sunY: 0.75,
+    threshold: 0.45,
+  };
 
   private frameId = 0;
   private frameCounter = 0;
@@ -195,7 +209,8 @@ export class MontfauconSceneController {
     );
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // r187 unified filter: 5-sample Vogel-disk PCF with hardware bilinear compare
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     // Throttle 4096² shadow map re-renders to every 4th frame (~15 Hz) to cut shadow GPU load by 75%
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
@@ -287,8 +302,9 @@ export class MontfauconSceneController {
     this.sunLight.shadow.camera.top = shadowBound;
     this.sunLight.shadow.camera.bottom = -shadowBound;
     this.sunLight.shadow.bias = -0.00025;
-    this.sunLight.shadow.normalBias = 0.015;
-    this.sunLight.shadow.radius = 2.2;
+    this.sunLight.shadow.normalBias = 0.012;
+    // Tighter PCF kernel keeps thin chain/ring/hook shadows crisp at ~1 cm/texel
+    this.sunLight.shadow.radius = 1.35;
     this.scene.add(this.sunLight);
 
     this.rimLight = new THREE.DirectionalLight(initialAtmo.rimColor, initialAtmo.rimIntensity);
@@ -336,10 +352,14 @@ export class MontfauconSceneController {
     if (this.disposed) return;
     this.applyRealismShaders();
 
-    // Post-processing (GTAO, restrained Bloom, subtle film vignette/grain) on desktop hardware GPUs
+    // Post-processing (MSAA, full-res GTAO, sun shafts, restrained Bloom, film vignette/grain) on desktop hardware GPUs
     if (!this.isSoftwareGl && !this.isMobileDevice) {
       try {
-        this.postFx = createPostProcessingRig(this.renderer, this.scene, this.camera, width, height);
+        this.postFx = createPostProcessingRig(this.renderer, this.scene, this.camera, width, height, {
+          msaaSamples: 4,
+          gtaoScale: 1.0,
+          gtaoSamples: 16,
+        });
       } catch (err) {
         console.warn('[Montfaucon] Post-processing unavailable — falling back to direct render.', err);
         this.postFx = null;
@@ -716,6 +736,32 @@ export class MontfauconSceneController {
     this.surroundings.updateAtmosphere(atmo, delta);
   }
 
+  private updateSunShafts(atmo: AtmospherePreset): SunShaftsState {
+    const state = this.sunShaftsState;
+    this.camera.updateMatrixWorld();
+    _shaftSunDir.copy(this.sunLight.position).normalize();
+    this.camera.getWorldDirection(_shaftCamForward);
+    const facing = _shaftCamForward.dot(_shaftSunDir);
+
+    let intensity = 0;
+    if (facing > 0.02 && _shaftSunDir.y > 0.015) {
+      _shaftSunProjected
+        .copy(this.camera.position)
+        .addScaledVector(_shaftSunDir, 120)
+        .project(this.camera);
+      const edge = Math.max(Math.abs(_shaftSunProjected.x), Math.abs(_shaftSunProjected.y));
+      const edgeFade = 1 - THREE.MathUtils.smoothstep(edge, 0.9, 1.55);
+      const facingFade = THREE.MathUtils.smoothstep(facing, 0.02, 0.35);
+      intensity = atmo.godRayIntensity * edgeFade * facingFade;
+      state.sunX = _shaftSunProjected.x * 0.5 + 0.5;
+      state.sunY = _shaftSunProjected.y * 0.5 + 0.5;
+    }
+
+    state.intensity = intensity;
+    state.threshold = atmo.godRayThreshold;
+    return state;
+  }
+
   private projectHotspots(): void {
     if (!this.showHotspots || !this.callbacks.onHotspotsProjected) return;
 
@@ -818,7 +864,7 @@ export class MontfauconSceneController {
     if (this.postFx) {
       const bloomStrength =
         currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0.11;
-      this.postFx.update(this.elapsed, bloomStrength);
+      this.postFx.update(this.elapsed, bloomStrength, this.updateSunShafts(currentAtmo));
       this.postFx.render();
     } else {
       this.renderer.render(this.scene, this.camera);
