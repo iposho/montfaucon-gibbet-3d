@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticByMaterial } from './mergeStatic';
 import type { MaterialLibrary } from './textures';
 
 /**
@@ -929,6 +930,8 @@ export function buildHilltopTerrain(
       materials.treeBark,
       leafPlacements,
     );
+    // Trunk, roots, limbs and twigs share one bark material: collapse ~30–75 draw calls into 1
+    ownedGeos.push(...mergeStaticByMaterial(tree));
     group.add(tree);
   });
 

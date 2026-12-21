@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticByMaterial } from './mergeStatic';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
@@ -1411,6 +1412,11 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     vaultGroup.add(ray);
   }
 
+  // Static vault shell, ribs, bone heaps and shrouded silhouettes -> a few draw calls. The GLB
+  // ossuary group is filled asynchronously and must stay untouched.
+  glbOssuaryGroup.userData.noMerge = true;
+  ownedGeos.push(...mergeStaticByMaterial(vaultGroup));
+
   // Central courtyard stone hatch (C) with iron lifting ring
   const hatchFrame = new THREE.Mesh(
     trackGeo(createMetricBox(1.75, 0.14, 1.75, CORNICE_TILE, CORNICE_TILE)),
@@ -1644,6 +1650,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     leaf.add(ring);
     entranceGroup.add(leaf);
   }
+
+  // Portal ashlar details, parapets, piers, threshold: merge per material
+  ownedGeos.push(...mergeStaticByMaterial(entranceGroup));
 
   // =========================================================================
   // 4. SIXTEEN MONUMENTAL PILLARS BUILT FROM PHYSICAL STACKED STONE COURSES
@@ -2046,6 +2055,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     fig.scale.set(stature * (0.96 + seedRand() * 0.08), stature, stature);
     fig.rotation.y = (seedRand() - 0.5) * 1.8;
     fig.visible = figuresVisible;
+    // Collapse the ~15 parts per figure; the group stays intact so it can still be toggled
+    ownedGeos.push(...mergeStaticByMaterial(fig));
+    fig.userData.noMerge = true;
     return fig;
   }
 
@@ -2116,6 +2128,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       hangedFigures.push(fig);
     }
 
+    // Chain links, collars, rope coils: one mesh per material while the pivot keeps swaying
+    ownedGeos.push(...mergeStaticByMaterial(pivot));
+    pivot.userData.noMerge = true;
     beamsGroup.add(pivot);
     swayingChains.push({
       pivot,
@@ -2259,6 +2274,10 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   addWoodenLadder([4.3, H_PODIUM, 2.12], 9.6, 0, -0.21, Math.PI / 2);
   // Left row (x = -6.3): positive tiltZ leans the ladder toward -X.
   addWoodenLadder([-4.97, H_PODIUM, 0.0], 6.4, 0, 0.21, Math.PI / 2);
+
+  // Static crossbeams, corbels, bands, ladders: merge per material (sway pivots and figures are
+  // flagged noMerge and stay separate objects)
+  ownedGeos.push(...mergeStaticByMaterial(beamsGroup));
 
   // =========================================================================
   // 6. WROUGHT-IRON WALL TORCHES

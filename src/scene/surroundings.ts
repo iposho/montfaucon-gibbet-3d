@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticByMaterial } from './mergeStatic';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AtmospherePreset } from '../data/montfauconData';
 import type { MaterialLibrary } from './textures';
@@ -1551,6 +1552,8 @@ export function buildSurroundings(
   const paris = buildMedievalParisPanorama(materials, trackGeo, ownedMats);
   // Seat the distant city down in the Seine valley, far below the hilltop
   paris.position.y = -12.0;
+  // ~700 static houses, towers, ramparts and cathedral parts -> a few draw calls per material
+  ownedGeos.push(...mergeStaticByMaterial(paris));
   group.add(paris);
 
   // 4b. Hôpital Saint-Louis pavilion & walled garden in the southwestern valley plain
@@ -1560,10 +1563,12 @@ export function buildSurroundings(
   hospital.position.set(hx, groundHeightAt(hx, hz) - 0.35, hz);
   hospital.rotation.y = -0.35;
   hospital.scale.setScalar(0.82);
+  ownedGeos.push(...mergeStaticByMaterial(hospital));
   group.add(hospital);
 
   // 4c. Distant suburb villages & church spires (La Villette / Belleville) behind the mound
   const villages = buildDistantVillages(materials, trackGeo, ownedMats);
+  ownedGeos.push(...mergeStaticByMaterial(villages));
   group.add(villages);
 
   // 5. Flock of animated circling & perched ravens/crows

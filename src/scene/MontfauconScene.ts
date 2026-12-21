@@ -269,6 +269,7 @@ export class MontfauconSceneController {
     canvas.style.height = '100%';
     this.container.appendChild(canvas);
     this.perf = new PerfOverlay(this.container, this.renderer);
+    if (import.meta.env.DEV) (window as unknown as { __mf?: unknown }).__mf = this;
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
