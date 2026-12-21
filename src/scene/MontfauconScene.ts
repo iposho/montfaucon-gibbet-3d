@@ -135,6 +135,8 @@ export class MontfauconSceneController {
   private realismUniforms: SharedRealismUniforms = createSharedRealismUniforms();
   private postFx: PostProcessingRig | null = null;
   private perf: PerfOverlay | null = null;
+  private benchSink: number[] | null = null;
+  private benchRunning = false;
   // Oak & iron materials whose clearcoat tracks rain wetness (wet sheen)
   private wetSheenMats: THREE.MeshPhysicalMaterial[] = [];
   private sunShaftsState: SunShaftsState = {
@@ -762,6 +764,94 @@ export class MontfauconSceneController {
     this.postFx?.setSize(width, height);
   };
 
+  /**
+   * Automated frame-time benchmark: every camera preset in the overcast preset, then the
+   * remaining weather presets from the panorama view. ~4 s per row. Prints a table to the
+   * console and into the overlay; restores camera and weather afterwards.
+   */
+  public async runBenchmark(): Promise<string> {
+    if (this.benchRunning || !this.camera || !this.perf) return '';
+    this.benchRunning = true;
+    const savedPos = this.camera.position.clone();
+    const savedTarget = this.controls.target.clone();
+    const savedFov = this.camera.fov;
+    const savedAtmo = this.atmosphereId;
+    const wasAutoOrbit = this.autoOrbit;
+    this.autoOrbit = false;
+    if (!this.perf.isEnabled) this.perf.toggle();
+
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+    const rows: string[] = [];
+    const sample = async (label: string, warmupMs: number): Promise<void> => {
+      this.perf?.showReport(`benchmark… ${label}`, 120000);
+      await wait(warmupMs);
+      this.benchSink = [];
+      await wait(3000);
+      const frames = this.benchSink ?? [];
+      this.benchSink = null;
+      if (frames.length === 0) {
+        rows.push(`${label.padEnd(22)} no frames (tab hidden?)`);
+        return;
+      }
+      const sorted = [...frames].sort((a, b) => a - b);
+      const avg = frames.reduce((a, b) => a + b, 0) / frames.length;
+      const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+      const info = this.renderer.info.render;
+      rows.push(
+        `${label.padEnd(22)} ${(1000 / avg).toFixed(0).padStart(3)} fps  avg ${avg.toFixed(1)} ms  p95 ${p95.toFixed(1)} ms  calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k`,
+      );
+    };
+    const snapTo = (preset: (typeof CAMERA_PRESETS)[number]): void => {
+      this.isTransitioning = false;
+      this.camera.position.set(...preset.position);
+      this.controls.target.set(...preset.target);
+      this.camera.fov = preset.fov ?? 44;
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      this.hasLastCam = false;
+    };
+
+    try {
+      this.setAtmosphere('overcast');
+      for (const preset of CAMERA_PRESETS) {
+        snapTo(preset);
+        await sample(preset.shortLabel, 1500);
+      }
+      snapTo(CAMERA_PRESETS[0]);
+      for (const id of ['dusk', 'fog', 'night'] as AtmosphereId[]) {
+        this.setAtmosphere(id);
+        // The sun glides toward the new preset for several seconds and re-renders shadows each
+        // frame meanwhile, so wait it out to measure the settled state
+        await sample(`Панорама / ${id}`, 7000);
+      }
+    } finally {
+      this.camera.position.copy(savedPos);
+      this.controls.target.copy(savedTarget);
+      this.camera.fov = savedFov;
+      this.camera.updateProjectionMatrix();
+      this.controls.update();
+      this.setAtmosphere(savedAtmo);
+      this.autoOrbit = wasAutoOrbit;
+      this.benchRunning = false;
+    }
+
+    let meshCount = 0;
+    let instancedCount = 0;
+    let shadowCasters = 0;
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh && !(o as THREE.Points).isPoints && !(o as THREE.Line).isLine) return;
+      meshCount++;
+      if ((m as THREE.InstancedMesh).isInstancedMesh) instancedCount++;
+      if (m.castShadow) shadowCasters++;
+    });
+    const header = `scene objects ${meshCount} (instanced ${instancedCount}, shadow casters ${shadowCasters})\nGPU/renderer: ${this.isSoftwareGl ? 'SOFTWARE (numbers not representative)' : 'hardware'}  ${this.viewportWidth}x${this.viewportHeight}  dpr ${this.renderer.getPixelRatio()}  post-fx ${this.postFx ? 'on' : 'off'}`;
+    const report = [header, ...rows].join('\n');
+    console.info(`[Montfaucon] benchmark\n${report}`);
+    this.perf.showReport(report);
+    return report;
+  }
+
   public togglePerfOverlay(): boolean {
     return this.perf?.toggle() ?? false;
   }
@@ -1064,6 +1154,7 @@ export class MontfauconSceneController {
 
     const rawDelta = this.clock.getDelta();
     const delta = Math.min(rawDelta, 0.1);
+    this.benchSink?.push(rawDelta * 1000);
     this.elapsed += delta;
 
     // 1. Smooth scripted camera flight with exponential damping

@@ -528,10 +528,13 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   // so the door sits off-centre (towards the north) inside the arch, as drawn in the section.
   const doorZ = CZ - 1.1;
   const archCenterZ = doorZ + 0.8;
-  // Large pointed relieving arch of the west face (~3.8 m wide, ~4 m tall, plate 1) filled with flush ashlar
-  const archR = 1.9;
+  // Large pointed relieving arch of the west face filled with flush ashlar. The plate's outline (~3.8 m wide,
+  // ~4 m tall, ≈ 31 % of the face width, ≈ 86 % of the podium height) already includes the 0.42 m archivolt
+  // ring, so the open (inner) arch is that outline minus the ring on each side.
+  const ARCH_RING_W = 0.42;
+  const archR = 1.9 - ARCH_RING_W;
   const archSpringY = 1.6;
-  const archApexY = 3.95;
+  const archApexY = 3.95 - ARCH_RING_W;
   // Small drain door D set inside that arch (~1 x 2 m)
   const doorR = 0.56;
   const doorSpringY = 1.72;
@@ -789,8 +792,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   });
 
   // Moulded pointed archivolt ring projecting from the west face (plate 1)
-  const outerArchR = archR + 0.42;
-  const outerArchApex = archApexY + 0.42;
+  const outerArchR = archR + ARCH_RING_W;
+  const outerArchApex = archApexY + ARCH_RING_W;
   const outerArchRise = outerArchApex - archSpringY;
   const archRingShape = new THREE.Shape();
   archRingShape.moveTo(shapeArchX - outerArchR, 0);
@@ -1593,6 +1596,53 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     newelPyramid.castShadow = true;
     newelPyramid.receiveShadow = true;
     entranceGroup.add(newelPyramid);
+  }
+
+  // Double-leaf oak gate (vantaux) closing the stair foot between the newel piers — Sauval's ramp
+  // "que fermait une porte solide", Viollet-le-Duc's "porte, munie de vantaux". Leaves stand ajar
+  // (swung outward) so the stair stays readable.
+  const gateHingeX = stairSlotHalfW - 0.115;
+  const gateLeafL = gateHingeX - 0.02;
+  const gateH = 2.85;
+  const gateBaseY = 0.16;
+  const gateT = 0.08;
+  const gatePlankN = 6;
+  const gatePlankGeo = trackGeo(new THREE.BoxGeometry(gateLeafL / gatePlankN - 0.012, gateH, gateT));
+  syncAoUv1(gatePlankGeo);
+  const gateStrapGeo = trackGeo(new THREE.BoxGeometry(gateLeafL * 0.96, 0.11, 0.022));
+  syncAoUv1(gateStrapGeo);
+  const gateBraceLen = Math.hypot(gateLeafL * 0.9, gateH * 0.62);
+  const gateBraceGeo = trackGeo(new THREE.BoxGeometry(gateBraceLen, 0.13, 0.05));
+  syncAoUv1(gateBraceGeo);
+  const gateRingGeo = trackGeo(new THREE.TorusGeometry(0.09, 0.018, 6, 14));
+  syncAoUv1(gateRingGeo);
+  for (const side of [-1, 1] as const) {
+    const dir = -side; // leaf extends from the hinge towards the stair axis
+    const leaf = new THREE.Group();
+    leaf.position.set(side * gateHingeX, gateBaseY, parapetEndZ);
+    leaf.rotation.y = side * (Math.PI * 0.42);
+    for (let i = 0; i < gatePlankN; i++) {
+      const plank = new THREE.Mesh(gatePlankGeo, materials.gateOak);
+      plank.position.set(dir * (0.02 + (i + 0.5) * (gateLeafL / gatePlankN)), gateH / 2, 0);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      leaf.add(plank);
+    }
+    for (const sy of [0.4, gateH * 0.5, gateH - 0.4]) {
+      const strap = new THREE.Mesh(gateStrapGeo, materials.wroughtIron);
+      strap.position.set(dir * (0.02 + gateLeafL / 2), sy, gateT / 2 + 0.008);
+      strap.castShadow = true;
+      leaf.add(strap);
+    }
+    const brace = new THREE.Mesh(gateBraceGeo, materials.gateOak);
+    brace.position.set(dir * (0.02 + gateLeafL / 2), gateH / 2, -gateT / 2 - 0.02);
+    brace.rotation.z = Math.atan2(gateH * 0.62, dir * gateLeafL * 0.9);
+    brace.castShadow = true;
+    leaf.add(brace);
+    const ring = new THREE.Mesh(gateRingGeo, materials.wroughtIron);
+    ring.position.set(dir * (gateLeafL - 0.18), 1.2, gateT / 2 + 0.02);
+    leaf.add(ring);
+    entranceGroup.add(leaf);
   }
 
   // =========================================================================

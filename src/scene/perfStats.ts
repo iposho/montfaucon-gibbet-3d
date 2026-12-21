@@ -11,6 +11,7 @@ export class PerfOverlay {
   private accum = 0;
   private worst = 0;
   private lastPaint = 0;
+  private reportUntil = 0;
 
   constructor(
     container: HTMLElement,
@@ -65,7 +66,7 @@ export class PerfOverlay {
     this.worst = Math.max(this.worst, ms);
 
     const now = performance.now();
-    if (now - this.lastPaint < 500) return;
+    if (now < this.reportUntil || now - this.lastPaint < 500) return;
 
     const avg = this.accum / this.frames;
     const { render, memory } = this.renderer.info;
@@ -77,6 +78,13 @@ export class PerfOverlay {
     this.accum = 0;
     this.worst = 0;
     this.lastPaint = now;
+  }
+
+  /** Replaces the live readout with a static report (e.g. benchmark results) for `ms` milliseconds. */
+  public showReport(text: string, ms = 90000): void {
+    if (!this.enabled) this.toggle();
+    this.el.textContent = text;
+    this.reportUntil = performance.now() + ms;
   }
 
   public dispose(): void {

@@ -264,6 +264,8 @@ export default function App() {
         setDockCollapsed((prev) => !prev);
       } else if (e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') {
         controllerRef.current?.togglePerfOverlay();
+      } else if (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И') {
+        void controllerRef.current?.runBenchmark();
       } else if (e.key === 'Escape') {
         setSelectedHotspot(null);
       } else if (e.key >= '1' && e.key <= '7') {
