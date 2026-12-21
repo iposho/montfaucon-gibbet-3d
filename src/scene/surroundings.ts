@@ -507,6 +507,241 @@ function buildMicroDetails(
 }
 
 /**
+ * Procedural West-facade elevation of Notre-Dame de Paris (15.2 m x 27.8 m in scene units):
+ * three pointed portals with archivolts and gables, Gallery of Kings, Great Rose, paired lancets,
+ * Grand Gallery arcade and louvered belfry openings. Transparent (alpha-tested) between the towers
+ * above the Grand Gallery, where the real facade is open to the nave roof.
+ */
+function createNotreDameFacadeTexture(): THREE.CanvasTexture {
+  const S = 64; // px per metre
+  const W = Math.round(15.2 * S);
+  const H = Math.round(27.8 * S);
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d')!;
+  const rnd = mulberry32(1163);
+  const X = (m: number) => (m + 7.6) * S;
+  const Y = (m: number) => (27.8 - m) * S;
+
+  // --- Weathered limestone ground with soot gradient ---
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#bdb5a3');
+  g.addColorStop(0.55, '#b0a896');
+  g.addColorStop(1, '#8f8777');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 3200; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(40,34,26,0.06)' : 'rgba(255,248,230,0.05)';
+    ctx.fillRect(rnd() * W, rnd() * H, 6 + rnd() * 30, 3 + rnd() * 10);
+  }
+  // Ashlar courses
+  ctx.strokeStyle = 'rgba(50,44,36,0.16)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < 27.8; y += 0.46) {
+    ctx.beginPath();
+    ctx.moveTo(0, Y(y));
+    ctx.lineTo(W, Y(y));
+    ctx.stroke();
+    for (let x = -7.6 + rnd() * 0.9; x < 7.6; x += 0.7 + rnd() * 0.9) {
+      ctx.beginPath();
+      ctx.moveTo(X(x), Y(y));
+      ctx.lineTo(X(x), Y(y + 0.46));
+      ctx.stroke();
+    }
+  }
+  // Vertical soot streaks under ledges
+  for (let i = 0; i < 70; i++) {
+    const x = rnd() * W;
+    const y = rnd() * H * 0.8;
+    const grd = ctx.createLinearGradient(0, y, 0, y + 160 + rnd() * 260);
+    grd.addColorStop(0, 'rgba(30,26,20,0.16)');
+    grd.addColorStop(1, 'rgba(30,26,20,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(x, y, 3 + rnd() * 9, 420);
+  }
+
+  // --- Vertical buttress strips ---
+  for (const bx of [-7.15, -2.2, 2.2, 7.15]) {
+    ctx.fillStyle = 'rgba(214,206,188,0.55)';
+    ctx.fillRect(X(bx - 0.45), 0, 0.9 * S, H);
+    ctx.fillStyle = 'rgba(30,26,20,0.28)';
+    ctx.fillRect(X(bx - 0.45), 0, 3, H);
+    ctx.fillRect(X(bx + 0.45) - 3, 0, 3, H);
+  }
+
+  // Helper: pointed (lancet) arch path
+  const pointedArch = (cx: number, w: number, baseY: number, springY: number, apexY: number) => {
+    const l = X(cx - w / 2);
+    const r = X(cx + w / 2);
+    const rise = springY - apexY; // canvas px (apex is above spring => smaller y)
+    ctx.beginPath();
+    ctx.moveTo(l, baseY);
+    ctx.lineTo(l, springY);
+    ctx.bezierCurveTo(l, springY + rise * 0.62, X(cx - w * 0.1), apexY - rise * 0.05 + 0, X(cx), apexY);
+    ctx.bezierCurveTo(X(cx + w * 0.1), apexY - rise * 0.05, r, springY + rise * 0.62, r, springY);
+    ctx.lineTo(r, baseY);
+    ctx.closePath();
+  };
+
+  // --- Three portals with archivolts + gables ---
+  const portals: [number, number, number][] = [
+    [-4.9, 2.7, 4.6],
+    [0, 3.2, 5.2],
+    [4.9, 2.7, 4.6],
+  ];
+  for (const [px, pw, ph] of portals) {
+    const base = Y(0.4);
+    const spring = Y(0.4 + ph * 0.62);
+    const apex = Y(0.4 + ph);
+    // Gable
+    ctx.fillStyle = 'rgba(205,197,178,0.9)';
+    ctx.beginPath();
+    ctx.moveTo(X(px - pw * 0.78), Y(0.4 + ph * 0.55));
+    ctx.lineTo(X(px), Y(0.4 + ph + 2.2));
+    ctx.lineTo(X(px + pw * 0.78), Y(0.4 + ph * 0.55));
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,54,44,0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // Archivolts (outer to inner)
+    for (let k = 3; k >= 0; k--) {
+      const grow = k * 0.16;
+      pointedArch(px, pw + grow * 2, base, spring - grow * S * 0.2, apex - grow * S);
+      ctx.fillStyle = k % 2 ? '#a69e8b' : '#c6bea9';
+      ctx.fill();
+    }
+    pointedArch(px, pw - 0.1, base, spring, apex + 0.05 * S);
+    ctx.fillStyle = '#1b1d22';
+    ctx.fill();
+    // Tympanum band and door leaves
+    ctx.fillStyle = 'rgba(150,142,126,0.55)';
+    ctx.fillRect(X(px - pw / 2 + 0.1), Y(0.4 + ph * 0.5), (pw - 0.2) * S, 0.12 * S);
+    ctx.fillStyle = '#4a4033';
+    ctx.fillRect(X(px - pw / 2 + 0.18), Y(0.4 + ph * 0.48), (pw / 2 - 0.2) * S, (ph * 0.48) * S);
+    ctx.fillRect(X(px + 0.02), Y(0.4 + ph * 0.48), (pw / 2 - 0.2) * S, (ph * 0.48) * S);
+    ctx.fillStyle = '#8c8574';
+    ctx.fillRect(X(px - 0.06), Y(0.4 + ph * 0.5), 0.12 * S, ph * 0.5 * S);
+  }
+
+  // --- Gallery of Kings: 28 niches with statues ---
+  for (let i = 0; i < 28; i++) {
+    const kx = -7.0 + i * (14.0 / 27);
+    ctx.fillStyle = '#403b33';
+    pointedArch(kx, 0.34, Y(9.75), Y(10.95), Y(11.35));
+    ctx.fill();
+    ctx.fillStyle = '#cfc7b3';
+    ctx.beginPath();
+    ctx.ellipse(X(kx), Y(10.45), 0.1 * S, 0.5 * S, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(X(kx), Y(11.05), 0.07 * S, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // --- Great Rose window ---
+  const rcx = X(0);
+  const rcy = Y(13.8);
+  ctx.fillStyle = '#cfc7b3';
+  ctx.beginPath();
+  ctx.arc(rcx, rcy, 2.65 * S, 0, Math.PI * 2);
+  ctx.fill();
+  const glass = ctx.createRadialGradient(rcx, rcy, 0, rcx, rcy, 2.2 * S);
+  glass.addColorStop(0, '#3b2a3f');
+  glass.addColorStop(0.5, '#1f2a45');
+  glass.addColorStop(1, '#16192a');
+  ctx.fillStyle = glass;
+  ctx.beginPath();
+  ctx.arc(rcx, rcy, 2.2 * S, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#cdc5b0';
+  ctx.lineWidth = 0.1 * S;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(rcx + Math.cos(a) * 0.5 * S, rcy + Math.sin(a) * 0.5 * S);
+    ctx.lineTo(rcx + Math.cos(a) * 2.2 * S, rcy + Math.sin(a) * 2.2 * S);
+    ctx.stroke();
+  }
+  for (const rr of [0.5, 1.25, 1.75]) {
+    ctx.beginPath();
+    ctx.arc(rcx, rcy, rr * S, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#c8c0ab';
+  ctx.beginPath();
+  ctx.arc(rcx, rcy, 0.42 * S, 0, Math.PI * 2);
+  ctx.fill();
+  // Coloured glass glints
+  for (let i = 0; i < 24; i++) {
+    const a = ((i + 0.5) / 24) * Math.PI * 2;
+    ctx.fillStyle = i % 2 ? 'rgba(150,50,60,0.55)' : 'rgba(55,90,170,0.55)';
+    ctx.beginPath();
+    ctx.arc(rcx + Math.cos(a) * 1.5 * S, rcy + Math.sin(a) * 1.5 * S, 0.17 * S, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // --- Paired lancets flanking the rose (inside each tower) ---
+  for (const tx of [-4.9, 4.9]) {
+    for (const dx of [-0.62, 0.62]) {
+      pointedArch(tx + dx, 0.82, Y(11.4), Y(14.2), Y(15.7));
+      ctx.fillStyle = '#c4bca7';
+      ctx.fill();
+      pointedArch(tx + dx, 0.58, Y(11.5), Y(14.1), Y(15.45));
+      ctx.fillStyle = '#1d2230';
+      ctx.fill();
+    }
+  }
+
+  // --- Grand Gallery arcade (Galerie des Chimères) ---
+  ctx.fillStyle = '#2a2824';
+  ctx.fillRect(0, Y(19.4), W, 1.35 * S);
+  ctx.fillStyle = '#b9b19d';
+  for (let x = -7.5; x < 7.5; x += 0.3) {
+    ctx.fillRect(X(x), Y(19.4), 0.09 * S, 1.35 * S);
+  }
+
+  // --- Belfry louvered lancets (towers only) ---
+  for (const tx of [-4.9, 4.9]) {
+    for (const dx of [-1.05, 1.05]) {
+      pointedArch(tx + dx, 1.55, Y(19.9), Y(24.9), Y(26.5));
+      ctx.fillStyle = '#c4bca7';
+      ctx.fill();
+      pointedArch(tx + dx, 1.2, Y(20.0), Y(24.8), Y(26.3));
+      ctx.fillStyle = '#23252b';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(120,115,100,0.75)';
+      ctx.lineWidth = 2;
+      for (let y = 20.3; y < 25.2; y += 0.34) {
+        ctx.beginPath();
+        ctx.moveTo(X(tx + dx - 0.55), Y(y));
+        ctx.lineTo(X(tx + dx + 0.55), Y(y + 0.14));
+        ctx.stroke();
+      }
+    }
+  }
+
+  // --- Crown parapet band with small arcature ---
+  ctx.fillStyle = '#c6bea9';
+  ctx.fillRect(0, 0, W, 0.6 * S);
+  ctx.fillStyle = '#4a453c';
+  for (let x = -7.5; x < 7.5; x += 0.42) {
+    ctx.fillRect(X(x), 0.12 * S, 0.16 * S, 0.34 * S);
+  }
+
+  // --- Open air between the towers above the Grand Gallery (alpha-tested away) ---
+  ctx.clearRect(X(-2.2), 0, 4.4 * S, Y(19.9));
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  return tex;
+}
+
+/**
  * Builds the distant panorama of medieval Paris on the valley horizon:
  * Wall of Charles V with crenellated watchtowers, twin-towered Notre-Dame de Paris,
  * Gothic abbey spires, and clustered medieval rooftops.
@@ -794,24 +1029,6 @@ function buildMedievalParisPanorama(
     crown.position.set(tx, towerH + 0.35, facadeZ);
     notreDame.add(crown);
 
-    // Paired tall dark Gothic belfry lancet arches on the upper tower faces (front & sides!)
-    for (const lx of [-1.05, 1.05]) {
-      const frontLancet = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.25, 6.2, 0.36)),
-        archDarkMat,
-      );
-      frontLancet.position.set(tx + lx, 22.8, facadeZ - towerD / 2 - 0.08);
-      notreDame.add(frontLancet);
-
-      const lancetPeak = new THREE.Mesh(
-        trackGeo(new THREE.ConeGeometry(0.88, 1.5, 4)),
-        archDarkMat,
-      );
-      lancetPeak.rotation.y = Math.PI / 4;
-      lancetPeak.scale.set(1, 1, 0.35);
-      lancetPeak.position.set(tx + lx, 26.3, facadeZ - towerD / 2 - 0.08);
-      notreDame.add(lancetPeak);
-    }
     // Side tower belfry lancets (visible in 3/4 view!)
     for (const lz of [-1.1, 1.1]) {
       const sideLancet = new THREE.Mesh(
@@ -822,22 +1039,15 @@ function buildMedievalParisPanorama(
       notreDame.add(sideLancet);
     }
 
-    // Mid-level paired lancet windows flanking the rose window
-    const midWin = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(2.4, 4.4, 0.35)),
-      archDarkMat,
-    );
-    midWin.position.set(tx, 13.5, facadeZ - towerD / 2 - 0.08);
-    notreDame.add(midWin);
   }
 
   // Central West Facade Wall uniting the two towers
   const centerFacadeW = towerOffsetX * 2 - towerW + 0.6;
   const centerWall = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(centerFacadeW, 19.8, towerD - 0.6)),
+    trackGeo(new THREE.BoxGeometry(centerFacadeW, 19.8, towerD - 0.02)),
     cathedralStone,
   );
-  centerWall.position.set(0, 9.9, facadeZ + 0.2);
+  centerWall.position.set(0, 9.9, facadeZ);
   notreDame.add(centerWall);
 
   // Horizontal Gallery of Kings (Galerie des Rois) & Grand Gallery (Galerie des Chimères) stringcourses
@@ -850,62 +1060,25 @@ function buildMedievalParisPanorama(
     galleryBand.position.set(0, gy, facadeZ);
     notreDame.add(galleryBand);
   }
-  // Open dark colonnade arcade strip right below the towers (Grand Gallery)
-  const grandArcade = new THREE.Mesh(
-    trackGeo(new THREE.BoxGeometry(totalFacadeW - 0.4, 1.85, 0.42)),
-    archDarkMat,
-  );
-  grandArcade.position.set(0, 18.7, facadeZ - towerD / 2 - 0.08);
-  notreDame.add(grandArcade);
-
-  // Iconic Great West Rose Window centered between the twin towers!
-  const roseOuter = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(2.55, 2.55, 0.42, 20)),
-    galleryAccentMat,
-  );
-  roseOuter.rotation.x = Math.PI / 2;
-  roseOuter.position.set(0, 13.8, facadeZ - towerD / 2 + 0.04);
-  notreDame.add(roseOuter);
-
-  const roseDark = new THREE.Mesh(
-    trackGeo(new THREE.CylinderGeometry(2.1, 2.1, 0.48, 20)),
-    archDarkMat,
-  );
-  roseDark.rotation.x = Math.PI / 2;
-  roseDark.position.set(0, 13.8, facadeZ - towerD / 2 - 0.02);
-  notreDame.add(roseDark);
-
-  // Stone rose-window tracery spokes
-  for (let sp = 0; sp < 4; sp++) {
-    const spoke = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(4.0, 0.16, 0.52)),
-      galleryAccentMat,
-    );
-    spoke.rotation.z = (sp / 4) * Math.PI;
-    spoke.position.set(0, 13.8, facadeZ - towerD / 2 - 0.04);
-    notreDame.add(spoke);
-  }
-
-  // Triple Recessed Gothic West Portals at the base
-  for (const px of [-4.9, 0, 4.9]) {
-    const portalW = px === 0 ? 3.2 : 2.7;
-    const portalH = px === 0 ? 5.2 : 4.6;
-    const portal = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(portalW, portalH, 0.45)),
-      archDarkMat,
-    );
-    portal.position.set(px, portalH / 2 + 0.4, facadeZ - towerD / 2 - 0.08);
-    notreDame.add(portal);
-
-    const gable = new THREE.Mesh(
-      trackGeo(new THREE.ConeGeometry(portalW * 0.72, 2.6, 4)),
-      galleryAccentMat,
-    );
-    gable.rotation.y = Math.PI / 4;
-    gable.scale.set(1, 1, 0.35);
-    gable.position.set(px, portalH + 1.5, facadeZ - towerD / 2 - 0.08);
-    notreDame.add(gable);
-  }
+  // Painted West facade: portals with archivolts, Gallery of Kings, Great Rose, belfry lancets.
+  // One flush plane with a procedural canvas replaces ~25 crude boxes (cheaper and far more detailed).
+  const facadeTex = createNotreDameFacadeTexture();
+  const facadeMat = new THREE.MeshStandardMaterial({
+    map: facadeTex,
+    roughness: 0.9,
+    metalness: 0.02,
+    alphaTest: 0.5,
+  });
+  const baseDispose = facadeMat.dispose.bind(facadeMat);
+  facadeMat.dispose = () => {
+    facadeTex.dispose();
+    baseDispose();
+  };
+  ownedMats.push(facadeMat);
+  const facadePlane = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(15.2, 27.8)), facadeMat);
+  facadePlane.rotation.y = Math.PI; // local +Z -> world -Z (towards Montfaucon)
+  facadePlane.position.set(0, 13.9, facadeZ - towerD / 2 - 0.03);
+  notreDame.add(facadePlane);
 
   // 5. Iconic Slender Crossing Flèche Spire rising above the transept intersection
   const flecheBase = new THREE.Mesh(
