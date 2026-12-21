@@ -525,10 +525,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     }
   }
 
-  // Drain door D: ~2.2 m north of the centre line (plan). The big relieving arch is centred ~0.8 m south of it,
-  // so the door sits off-centre (towards the north) inside the arch, as drawn in the section.
+  // Drain door D: ~2.2 m north of the centre line (plan), centred in its relieving arch.
   const doorZ = CZ - 1.1;
-  const archCenterZ = doorZ + 0.4;
+  const archCenterZ = doorZ;
   // Pointed relieving arch of the west face filled with flush ashlar. Outer outline (incl. archivolt ring)
   // is ~2.8 m wide and ~3.2 m tall — deliberately well below the plate's ~3.8 x 4 m so it does not dominate
   // the 12.4 m face; the open (inner) arch is that outline minus the ring on each side.
