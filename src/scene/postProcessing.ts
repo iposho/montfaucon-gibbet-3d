@@ -315,6 +315,13 @@ export interface PostProcessingOptions {
   gtaoSamples?: number;
 }
 
+export interface PostFxFeatures {
+  dof: boolean;
+  gtao: boolean;
+  shafts: boolean;
+  bloom: boolean;
+}
+
 export interface PostProcessingRig {
   composer: EffectComposer;
   bloomPass: UnrealBloomPass;
@@ -323,6 +330,11 @@ export interface PostProcessingRig {
   dofPass: ShaderPass;
   sunShaftsPass: SunShaftsPass;
   setSize: (width: number, height: number) => void;
+  /** Changes the internal render resolution (device-pixel ratio) at runtime. */
+  setPixelRatio: (ratio: number, width: number, height: number) => void;
+  /** Changes hardware MSAA sample count of the HDR targets (0 disables). */
+  setMsaa: (samples: number) => void;
+  setFeatures: (next: Partial<PostFxFeatures>) => void;
   update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => void;
   /** Temporarily disables the two most expensive full-scene passes (GTAO & sun shafts). */
   setLowQuality: (active: boolean) => void;
@@ -342,7 +354,9 @@ export function createPostProcessingRig(
   const gtaoScale = options.gtaoScale ?? 0.65;
   const gtaoSamples = options.gtaoSamples ?? 8;
   // Cap DPR at 1.5 to cut Retina fragment load by ~44% while keeping crisp visuals
-  const pixelRatio = Math.min(renderer.getPixelRatio(), 1.5);
+  let pixelRatio = Math.min(renderer.getPixelRatio(), 1.5);
+  // Quality-tier switches (see MontfauconSceneController quality governor)
+  const features: PostFxFeatures = { dof: true, gtao: true, shafts: true, bloom: true };
 
   // Multisampled HDR buffers restore hardware MSAA that EffectComposer's default target drops
   const composerTarget = new THREE.WebGLRenderTarget(width, height, {
@@ -417,6 +431,17 @@ export function createPostProcessingRig(
   // and sun shafts are skipped to keep interaction at a high frame rate.
   let lowQuality = false;
 
+  const resizeAll = (w: number, h: number): void => {
+    composer.setSize(w, h);
+    dofPass.uniforms.uTexel.value.set(1 / Math.max(1, w * pixelRatio), 1 / Math.max(1, h * pixelRatio));
+    const [gw, gh] = gtaoDimensions(w, h);
+    gtaoPass.setSize(gw, gh);
+    bloomPass.setSize(
+      Math.max(1, Math.floor(w * pixelRatio * 0.5)),
+      Math.max(1, Math.floor(h * pixelRatio * 0.5)),
+    );
+  };
+
   return {
     composer,
     bloomPass,
@@ -424,15 +449,22 @@ export function createPostProcessingRig(
     gradePass,
     dofPass,
     sunShaftsPass,
-    setSize: (w: number, h: number) => {
-      composer.setSize(w, h);
-      dofPass.uniforms.uTexel.value.set(1 / Math.max(1, w * pixelRatio), 1 / Math.max(1, h * pixelRatio));
-      const [gw, gh] = gtaoDimensions(w, h);
-      gtaoPass.setSize(gw, gh);
-      bloomPass.setSize(
-        Math.max(1, Math.floor(w * pixelRatio * 0.5)),
-        Math.max(1, Math.floor(h * pixelRatio * 0.5)),
-      );
+    setSize: (w: number, h: number) => resizeAll(w, h),
+    setPixelRatio: (ratio: number, w: number, h: number) => {
+      pixelRatio = ratio;
+      composer.setPixelRatio(ratio);
+      resizeAll(w, h);
+    },
+    setMsaa: (samples: number) => {
+      const n = Math.min(samples, renderer.capabilities.maxSamples ?? 0);
+      for (const target of [composer.renderTarget1, composer.renderTarget2]) {
+        if (target.samples === n) continue;
+        target.samples = n;
+        target.dispose(); // re-allocated with the new sample count on next use
+      }
+    },
+    setFeatures: (next: Partial<PostFxFeatures>) => {
+      Object.assign(features, next);
     },
     setLowQuality: (active: boolean) => {
       lowQuality = active;
@@ -440,13 +472,14 @@ export function createPostProcessingRig(
     update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => {
       gradePass.uniforms.uTime.value = elapsed;
       bloomPass.strength = bloomStrength;
-      bloomPass.enabled = bloomStrength > 0.005;
+      bloomPass.enabled = features.bloom && bloomStrength > 0.005;
 
-      gtaoPass.enabled = !lowQuality;
-      dofPass.enabled = !lowQuality;
+      gtaoPass.enabled = !lowQuality && features.gtao;
+      // The distance blur reads GTAO's depth pre-pass, so it needs GTAO running as well
+      dofPass.enabled = !lowQuality && features.gtao && features.dof;
 
       sunShaftsPass.uniforms.uTime.value = elapsed;
-      if (!lowQuality && sunShafts && sunShafts.intensity > 0.005) {
+      if (!lowQuality && features.shafts && sunShafts && sunShafts.intensity > 0.005) {
         sunShaftsPass.enabled = true;
         sunShaftsPass.uniforms.uIntensity.value = sunShafts.intensity;
         sunShaftsPass.uniforms.uThreshold.value = sunShafts.threshold;

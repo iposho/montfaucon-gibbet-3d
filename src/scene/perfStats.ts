@@ -12,6 +12,7 @@ export class PerfOverlay {
   private worst = 0;
   private lastPaint = 0;
   private reportUntil = 0;
+  private extra = '';
 
   constructor(
     container: HTMLElement,
@@ -34,6 +35,11 @@ export class PerfOverlay {
       whiteSpace: 'pre',
     } satisfies Partial<CSSStyleDeclaration>);
     container.appendChild(this.el);
+  }
+
+  /** Extra status line (e.g. the active quality tier) shown under the live readout. */
+  public setExtra(text: string): void {
+    this.extra = text;
   }
 
   public get isEnabled(): boolean {
@@ -73,7 +79,8 @@ export class PerfOverlay {
     this.el.textContent =
       `${(1000 / avg).toFixed(0)} fps  ${avg.toFixed(1)} ms (worst ${this.worst.toFixed(1)})\n` +
       `calls ${render.calls}  tris ${(render.triangles / 1000).toFixed(0)}k\n` +
-      `geo ${memory.geometries}  tex ${memory.textures}`;
+      `geo ${memory.geometries}  tex ${memory.textures}` +
+      (this.extra ? `\n${this.extra}` : '');
     this.frames = 0;
     this.accum = 0;
     this.worst = 0;

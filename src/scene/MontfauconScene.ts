@@ -34,6 +34,26 @@ import { PerfOverlay } from './perfStats';
 import { applyWindSway, windUniforms } from './windSway';
 import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
 
+/**
+ * Desktop quality tiers, from richest (0) to cheapest (4). The governor steps down while the
+ * frame time stays above budget and back up when there is plenty of headroom.
+ */
+interface QualityTier {
+  dpr: number;
+  msaa: number;
+  dof: boolean;
+  gtao: boolean;
+  shafts: boolean;
+  bloom: boolean;
+}
+const QUALITY_TIERS: QualityTier[] = [
+  { dpr: 1.5, msaa: 4, dof: true, gtao: true, shafts: true, bloom: true },
+  { dpr: 1.25, msaa: 4, dof: false, gtao: true, shafts: true, bloom: true },
+  { dpr: 1.0, msaa: 2, dof: false, gtao: true, shafts: true, bloom: true },
+  { dpr: 1.0, msaa: 2, dof: false, gtao: false, shafts: false, bloom: true },
+  { dpr: 0.8, msaa: 0, dof: false, gtao: false, shafts: false, bloom: false },
+];
+
 export interface ProjectedHotspot {
   id: string;
   x: number;
@@ -142,6 +162,13 @@ export class MontfauconSceneController {
   private benchSink: number[] | null = null;
   private benchRunning = false;
   private listenerTick = 0;
+  // Quality governor state
+  private qualityTier = 0;
+  private qualityAuto = true;
+  private qualityAcc = 0;
+  private qualityFrames = 0;
+  private qualityIgnoreWindows = 3; // skip start-up shader compilation
+  private qualityNoUpgradeUntil = 0;
   // Oak & iron materials whose clearcoat tracks rain wetness (wet sheen)
   private wetSheenMats: THREE.MeshPhysicalMaterial[] = [];
   private sunShaftsState: SunShaftsState = {
@@ -861,7 +888,7 @@ export class MontfauconSceneController {
       if ((m as THREE.InstancedMesh).isInstancedMesh) instancedCount++;
       if (m.castShadow) shadowCasters++;
     });
-    const header = `scene objects ${meshCount} (instanced ${instancedCount}, shadow casters ${shadowCasters})\nGPU/renderer: ${this.isSoftwareGl ? 'SOFTWARE (numbers not representative)' : 'hardware'}  ${this.viewportWidth}x${this.viewportHeight}  dpr ${this.renderer.getPixelRatio()}  post-fx ${this.postFx ? 'on' : 'off'}`;
+    const header = `scene objects ${meshCount} (instanced ${instancedCount}, shadow casters ${shadowCasters})\nGPU/renderer: ${this.isSoftwareGl ? 'SOFTWARE (numbers not representative)' : 'hardware'}  ${this.viewportWidth}x${this.viewportHeight}  dpr ${this.renderer.getPixelRatio()}  post-fx ${this.postFx ? 'on' : 'off'}  quality tier ${this.qualityTier}${this.qualityAuto ? ' (auto, paused during run)' : ''}`;
     const report = [header, ...rows].join('\n');
     console.info(`[Montfaucon] benchmark\n${report}`);
     this.perf.showReport(report);
@@ -871,6 +898,80 @@ export class MontfauconSceneController {
   /** World positions of the hanging chains/ropes, used as spatial audio sources. */
   public getChainPositions(): { x: number; y: number; z: number }[] {
     return this.monument ? this.monument.swayingChains.map((c) => c.pivot.position) : [];
+  }
+
+  /** Applies a quality tier: render resolution, MSAA and the optional post effects. */
+  private applyQualityTier(tier: number): void {
+    if (!this.postFx || !this.renderer) return;
+    const t = QUALITY_TIERS[Math.max(0, Math.min(QUALITY_TIERS.length - 1, tier))];
+    this.qualityTier = QUALITY_TIERS.indexOf(t);
+    const dpr = Math.min(window.devicePixelRatio, t.dpr);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(this.viewportWidth, this.viewportHeight);
+    this.postFx.setPixelRatio(dpr, this.viewportWidth, this.viewportHeight);
+    this.postFx.setMsaa(t.msaa);
+    this.postFx.setFeatures({ dof: t.dof, gtao: t.gtao, shafts: t.shafts, bloom: t.bloom });
+    this.hasLastCam = false;
+    this.shadowDirty = true;
+    this.qualityFrames = 0;
+    this.qualityAcc = 0;
+    this.qualityIgnoreWindows = 1; // first window after a change includes reallocation hitches
+    this.perf?.setExtra(`quality ${this.qualityAuto ? 'auto' : 'fixed'} tier ${this.qualityTier}/${QUALITY_TIERS.length - 1} (dpr ${dpr})`);
+  }
+
+  /**
+   * Adaptive quality: averages frame time over ~45-frame windows and drops a tier when the
+   * average is above ~21 ms (below ~48 fps), or climbs back when it is comfortably under 10.5 ms.
+   */
+  private governQuality(rawDelta: number): void {
+    if (!this.postFx || !this.qualityAuto || this.benchRunning || document.hidden) return;
+    if (this.pointerInteracting || this.isTransitioning || rawDelta > 0.5) {
+      this.qualityFrames = 0;
+      this.qualityAcc = 0;
+      return;
+    }
+    this.qualityAcc += rawDelta;
+    if (++this.qualityFrames < 45) return;
+    const avgMs = (this.qualityAcc / this.qualityFrames) * 1000;
+    this.qualityAcc = 0;
+    this.qualityFrames = 0;
+    if (this.qualityIgnoreWindows > 0) {
+      this.qualityIgnoreWindows--;
+      return;
+    }
+    const now = performance.now();
+    if (avgMs > 21 && this.qualityTier < QUALITY_TIERS.length - 1) {
+      console.info(`[Montfaucon] quality ${this.qualityTier} -> ${this.qualityTier + 1} (avg ${avgMs.toFixed(1)} ms)`);
+      this.qualityNoUpgradeUntil = now + 45000;
+      this.applyQualityTier(this.qualityTier + 1);
+    } else if (avgMs < 10.5 && this.qualityTier > 0 && now > this.qualityNoUpgradeUntil) {
+      console.info(`[Montfaucon] quality ${this.qualityTier} -> ${this.qualityTier - 1} (avg ${avgMs.toFixed(1)} ms)`);
+      this.qualityNoUpgradeUntil = now + 20000;
+      this.applyQualityTier(this.qualityTier - 1);
+    }
+  }
+
+  /** Cycles auto -> high -> medium -> low; returns the label of the new mode. */
+  public cycleQuality(): string {
+    if (!this.postFx) return 'n/a';
+    let label: string;
+    if (this.qualityAuto) {
+      this.qualityAuto = false;
+      this.applyQualityTier(0);
+      label = 'high (tier 0)';
+    } else if (this.qualityTier === 0) {
+      this.applyQualityTier(2);
+      label = 'medium (tier 2)';
+    } else if (this.qualityTier === 2) {
+      this.applyQualityTier(4);
+      label = 'low (tier 4)';
+    } else {
+      this.qualityAuto = true;
+      this.applyQualityTier(this.qualityTier);
+      label = 'auto';
+    }
+    this.perf?.setExtra(`quality ${label}`);
+    return label;
   }
 
   public togglePerfOverlay(): boolean {
@@ -1176,6 +1277,7 @@ export class MontfauconSceneController {
     const rawDelta = this.clock.getDelta();
     const delta = Math.min(rawDelta, 0.1);
     this.benchSink?.push(rawDelta * 1000);
+    this.governQuality(rawDelta);
     this.elapsed += delta;
 
     // 1. Smooth scripted camera flight with exponential damping

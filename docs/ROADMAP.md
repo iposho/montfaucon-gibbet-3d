@@ -21,6 +21,7 @@
 
 - [x] Draw-call reduction: static meshes merged per material (`mergeStatic.ts`) for trees, Paris, chains, beams, vault and entrance — ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls per frame
 - [x] Stage 3 materials: patchy moss on shaded damp stone, wet clearcoat on oak and iron (tracks weather)
-- [ ] **Perf baseline:** `P` toggles the FPS / draw-call overlay, `B` runs an automated benchmark over all presets (done); record the numbers on a real GPU before each realism stage
+- [x] Adaptive quality governor (5 tiers: render scale, MSAA, DoF, GTAO, shafts, bloom); `Q` cycles auto/high/medium/low, `P` overlay, `B` benchmark
+- [ ] **Perf baseline:** record `B` tables on a real GPU for tier 0 (press `Q` once for fixed high) before each realism stage
 - [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI
 - [ ] **Interactive audio cues:** Subtle footsteps / creaking gate audio when flying to the Entrance or Road presets
