@@ -269,6 +269,17 @@ export function applyRealismShaderPatch(
         }
       }
 
+      ${
+        heightFog
+          ? `if (uMfWetRuts > 0.001) {
+        // Standing water: darker, only on near-flat ground and growing with the weather's wetness
+        float mfPudN = mfNoise3(vMfWorldPos * 0.32);
+        float mfPud = smoothstep(0.6 - uMfWetness * 0.18, 0.84 - uMfWetness * 0.1, mfPudN) * smoothstep(0.82, 0.97, vMfWorldNormal.y) * uMfWetness;
+        diffuseColor.rgb *= 1.0 - mfPud * 0.42 * uMfWetRuts;
+      }`
+          : ''
+      }
+
       if (uMfEdgeWear > 0.001) {
         // Subtle weathered pale limestone edge highlight & porous micro-pitting contrast
         float pore = (mfDist < 24.0 && uMfDetail > 0.75) ? (mfNoise3(vMfWorldPos * 14.0) - 0.5) * (1.0 - smoothstep(14.0, 24.0, mfDist)) : 0.0;
@@ -390,8 +401,14 @@ export function applyRealismShaderPatch(
         roughnessFactor = clamp(roughnessFactor + rustR * 0.34 * uMfLayeredRust, 0.28, 1.0);
       }
       if (uMfWetRuts > 0.001) {
-        float puddle = smoothstep(0.56, 0.82, mfNoise3(vMfWorldPos * 0.32));
-        roughnessFactor = clamp(roughnessFactor - puddle * uMfWetRuts * 0.42, 0.16, 1.0);
+${
+          heightFog
+            ? `float puddle = smoothstep(0.6 - uMfWetness * 0.18, 0.84 - uMfWetness * 0.1, mfNoise3(vMfWorldPos * 0.32)) * smoothstep(0.82, 0.97, vMfWorldNormal.y) * uMfWetness;
+          // Water surface: almost mirror-smooth, so the sky-driven IBL reflects in it
+          roughnessFactor = mix(roughnessFactor, 0.035, clamp(puddle * uMfWetRuts * 1.25, 0.0, 0.95));`
+            : `float puddle = smoothstep(0.56, 0.82, mfNoise3(vMfWorldPos * 0.32));
+          roughnessFactor = clamp(roughnessFactor - puddle * uMfWetRuts * 0.42, 0.16, 1.0);`
+        }
       }`,
     );
 

@@ -23,5 +23,6 @@
 - [x] Stage 3 materials: patchy moss on shaded damp stone, wet clearcoat on oak and iron (tracks weather)
 - [x] Adaptive quality governor (5 tiers: render scale, MSAA, DoF, GTAO, shafts, bloom); `Q` cycles auto/high/medium/low, `P` overlay, `B` benchmark
 - [ ] **Perf baseline:** record `B` tables on a real GPU for tier 0 (press `Q` once for fixed high) before each realism stage
+- [x] Thunderstorm preset (heavy rain, lightning bolts + sky flash, delayed thunder), continuous time-of-day slider, sky-reflecting puddles
 - [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI
 - [ ] **Interactive audio cues:** Subtle footsteps / creaking gate audio when flying to the Entrance or Road presets

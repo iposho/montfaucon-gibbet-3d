@@ -64,6 +64,42 @@ export class MontfauconAmbientAudio {
     return p;
   }
 
+  /** Distant thunder: a delayed low rumble with a few rolling swells (and a crack when near). */
+  public playThunder(delaySec: number, loudness: number): void {
+    if (!this.ctx || !this.masterGain || !this.enabled) return;
+    const ctx = this.ctx;
+    const start = ctx.currentTime + Math.max(0, delaySec);
+    const dur = 3.6 + Math.random() * 2.2;
+    const len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let brown = 0;
+    for (let i = 0; i < len; i++) {
+      brown = (brown + (Math.random() * 2 - 1) * 0.04) / 1.02; // brown noise
+      data[i] = brown * 6;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(260, start);
+    low.frequency.exponentialRampToValueAtTime(70, start + dur);
+    const gain = ctx.createGain();
+    const peak = 0.55 * loudness;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(peak, start + 0.18);
+    // Rolling swells as the sound bounces between cloud layers and the hills
+    gain.gain.linearRampToValueAtTime(peak * 0.4, start + dur * 0.3);
+    gain.gain.linearRampToValueAtTime(peak * 0.75, start + dur * 0.45);
+    gain.gain.linearRampToValueAtTime(peak * 0.25, start + dur * 0.7);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(low);
+    low.connect(gain);
+    gain.connect(this.masterGain);
+    src.start(start);
+    src.stop(start + dur);
+  }
+
   /** Slow wind gusts: the roar swells and the filter opens for a few seconds, then relaxes. */
   private scheduleGust(): void {
     if (!this.enabled) return;

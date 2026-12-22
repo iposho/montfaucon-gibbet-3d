@@ -30,6 +30,8 @@ export interface SurroundingsBuildResult {
   group: THREE.Group;
   skyMaterial: THREE.ShaderMaterial;
   setBirdsVisible: (visible: boolean) => void;
+  /** Lightning flash level 0..1 that lights up the sky dome. */
+  setFlash: (value: number) => void;
   updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate?: boolean) => void;
   update: (elapsed: number, delta: number, windStrength: number) => void;
   dispose: () => void;
@@ -1406,6 +1408,7 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
       uSunDir: { value: new THREE.Vector3(...initial.sunPosition).normalize() },
       uSunGlowColor: { value: new THREE.Color(initial.sunGlowColor) },
       uSunGlowStrength: { value: initial.sunGlowStrength },
+      uFlash: { value: 0 },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -1424,6 +1427,7 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
       uniform vec3 uSunDir;
       uniform vec3 uSunGlowColor;
       uniform float uSunGlowStrength;
+      uniform float uFlash;
 
       varying vec3 vWorldDir;
 
@@ -1511,6 +1515,11 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
           float horizonFade = smoothstep(0.012, 0.20, dir.y);
           col = mix(col, mix(uHorizonColor, uCloudLight, 0.7), highCirrus * horizonFade);
           col = mix(col, cloudCol, cloudDensity * horizonFade * 0.9);
+        }
+
+        // Lightning: the whole cloud deck briefly lights up from inside
+        if (dir.y > 0.0) {
+          col = mix(col, vec3(0.66, 0.74, 0.95) * (0.65 + 0.5 * fbmLite(dir.xz / (dir.y + 0.19) * 1.6)), uFlash * 0.62);
         }
 
         // Below horizon blends smoothly into horizon fog
@@ -1841,6 +1850,9 @@ export function buildSurroundings(
     skyMaterial: sky.material,
     setBirdsVisible: (visible: boolean) => {
       birdsGroup.visible = visible;
+    },
+    setFlash: (value: number) => {
+      sky.material.uniforms.uFlash.value = value;
     },
     updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate = false) => {
       targetZenith.set(preset.skyZenith);

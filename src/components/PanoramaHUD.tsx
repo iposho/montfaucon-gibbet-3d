@@ -6,6 +6,8 @@ import {
   ChevronUp,
   Cloud,
   CloudFog,
+  CloudLightning,
+  Sun,
   Compass,
   ExternalLink,
   Eye,
@@ -45,6 +47,7 @@ interface PanoramaHUDProps {
   showBirds: boolean;
   showFigures: boolean;
   windStrength: number;
+  timeOfDay: number | null;
   audioEnabled: boolean;
   selectedHotspot: ArchitecturalHotspot | null;
   dockCollapsed: boolean;
@@ -58,6 +61,7 @@ interface PanoramaHUDProps {
   onToggleBirds: () => void;
   onToggleFigures: () => void;
   onWindChange: (val: number) => void;
+  onTimeChange: (val: number) => void;
   onToggleAudio: () => void;
   onCloseHotspot: () => void;
   onToggleDock: () => void;
@@ -70,9 +74,10 @@ const ATMOSPHERE_ICONS: Record<AtmosphereId, React.ReactNode> = {
   dusk: <Sunset className="w-3.5 h-3.5" />,
   fog: <CloudFog className="w-3.5 h-3.5" />,
   night: <Moon className="w-3.5 h-3.5" />,
+  storm: <CloudLightning className="w-3.5 h-3.5" />,
 };
 
-const ATMOSPHERE_IDS: AtmosphereId[] = ['overcast', 'dusk', 'fog', 'night'];
+const ATMOSPHERE_IDS: AtmosphereId[] = ['overcast', 'dusk', 'fog', 'night', 'storm'];
 
 function GitHubIcon({ className = 'w-3.5 h-3.5' }: { className?: string }) {
   return (
@@ -97,6 +102,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   showBirds,
   showFigures,
   windStrength,
+  timeOfDay,
   audioEnabled,
   selectedHotspot,
   dockCollapsed,
@@ -110,6 +116,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   onToggleBirds,
   onToggleFigures,
   onWindChange,
+  onTimeChange,
   onToggleAudio,
   onCloseHotspot,
   onToggleDock,
@@ -475,6 +482,24 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                 </button>
 
                 <div className="hidden h-5 w-px bg-white/10 sm:block shrink-0 mx-0.5" />
+
+                {/* Continuous time of day (night -> dawn -> day -> dusk -> night) */}
+                <label
+                  className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1"
+                  title={t.dock.timeTooltip}
+                >
+                  <Sun className="w-3.5 h-3.5 text-[#a9a296] shrink-0" />
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.005}
+                    value={timeOfDay ?? 0.5}
+                    onChange={(e) => onTimeChange(parseFloat(e.target.value))}
+                    className="studio-slider w-16"
+                    aria-label={t.dock.timeLabel}
+                  />
+                </label>
 
                 {/* Subtle Wind Slider */}
                 <label

@@ -68,6 +68,8 @@ export interface LocaleBundle {
     figuresTooltip: string;
     windLabel: string;
     windTooltip: string;
+    timeLabel: string;
+    timeTooltip: string;
     audioOnTooltip: string;
     audioOffTooltip: string;
     audioAriaLabel: string;
@@ -135,6 +137,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       figuresTooltip: 'Показать или скрыть исторические силуэты в пролётах виселицы',
       windLabel: 'Сила ветра',
       windTooltip: 'Сила ветра на холме',
+      timeLabel: 'Время суток',
+      timeTooltip: 'Время суток: ночь, рассвет, день, закат',
       audioOnTooltip: 'Выключить звуки холма и ветра',
       audioOffTooltip: 'Включить звуки ветра и воронов',
       audioAriaLabel: 'Переключить звук',
@@ -238,6 +242,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       dusk: { label: 'Багровый закат', shortLabel: 'Закат' },
       fog: { label: 'Утренний туман', shortLabel: 'Туман' },
       night: { label: 'Лунная ночь', shortLabel: 'Ночь' },
+      storm: { label: 'Гроза с ливнем', shortLabel: 'Гроза' },
     },
     hotspots: {
       pillars: {
@@ -365,6 +370,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       figuresTooltip: 'Toggle historical shrouded silhouettes suspended in the gallows bays',
       windLabel: 'Wind strength',
       windTooltip: 'Hilltop wind intensity',
+      timeLabel: 'Time of day',
+      timeTooltip: 'Time of day: night, dawn, day, dusk',
       audioOnTooltip: 'Mute hilltop wind and ambient sounds',
       audioOffTooltip: 'Enable hilltop wind and raven ambience',
       audioAriaLabel: 'Toggle ambient audio',
@@ -468,6 +475,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       dusk: { label: 'Crimson Dusk', shortLabel: 'Dusk' },
       fog: { label: 'Morning Fog', shortLabel: 'Fog' },
       night: { label: 'Moonlit Night', shortLabel: 'Night' },
+      storm: { label: 'Thunderstorm', shortLabel: 'Storm' },
     },
     hotspots: {
       pillars: {
@@ -595,6 +603,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       figuresTooltip: 'Afficher ou masquer les silhouettes historiques dans les travées du gibet',
       windLabel: 'Force du vent',
       windTooltip: 'Intensité du vent sur la butte',
+      timeLabel: 'Heure du jour',
+      timeTooltip: "Heure du jour : nuit, aube, jour, crépuscule",
       audioOnTooltip: 'Couper les sons ambiants du vent et des corbeaux',
       audioOffTooltip: 'Activer l’ambiance sonore du vent et des corbeaux',
       audioAriaLabel: 'Activer ou couper le son ambiant',
@@ -698,6 +708,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       dusk: { label: 'Crépuscule pourpre', shortLabel: 'Crépuscule' },
       fog: { label: 'Brouillard matinal', shortLabel: 'Brouillard' },
       night: { label: 'Nuit de lune', shortLabel: 'Nuit' },
+      storm: { label: 'Orage', shortLabel: 'Orage' },
     },
     hotspots: {
       pillars: {

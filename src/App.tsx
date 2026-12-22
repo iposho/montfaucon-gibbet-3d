@@ -98,6 +98,8 @@ export default function App() {
   const [showBirds, setShowBirds] = useState(saved.showBirds ?? true);
   const [showFigures, setShowFigures] = useState(saved.showFigures ?? true);
   const [windStrength, setWindStrength] = useState(saved.windStrength ?? 0.55);
+  // Continuous time of day (null = one of the discrete weather presets is in charge)
+  const [timeOfDay, setTimeOfDay] = useState<number | null>(null);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(saved.dockCollapsed ?? false);
@@ -161,6 +163,7 @@ export default function App() {
           setAutoOrbit(false);
           setActiveCamera(null);
         },
+        onThunder: (delay, loudness) => audio.playThunder(delay, loudness),
         onListenerUpdate: (px, py, pz, fx, fy, fz) => audio.setListener(px, py, pz, fx, fy, fz),
         onLoadProgress: (progress) => {
           setLoadProgress(progress);
@@ -434,7 +437,16 @@ export default function App() {
         engravingOpacity={engravingOpacity}
         onChangeLanguage={setLanguage}
         onSelectCamera={handleSelectCamera}
-        onSelectAtmosphere={setAtmosphere}
+        onSelectAtmosphere={(id) => {
+          setTimeOfDay(null);
+          setAtmosphere(id);
+          controllerRef.current?.setAtmosphere(id);
+        }}
+        timeOfDay={timeOfDay}
+        onTimeChange={(t) => {
+          setTimeOfDay(t);
+          controllerRef.current?.setTimeOfDay(t);
+        }}
         onToggleCutaway={() => setCutaway((prev) => !prev)}
         onToggleAutoOrbit={() => setAutoOrbit((prev) => !prev)}
         onToggleHotspots={() => {

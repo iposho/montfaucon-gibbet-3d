@@ -85,6 +85,8 @@ export interface SceneCallbacks {
   onWebglUnavailable?: () => void;
   onManualCameraControl?: () => void;
   onLoadProgress?: (progress: LoadProgress) => void;
+  /** A lightning strike happened: play thunder after `delaySec` (louder = closer). */
+  onThunder?: (delaySec: number, loudness: number) => void;
   /** Camera pose for the spatial audio listener (called every few frames). */
   onListenerUpdate?: (px: number, py: number, pz: number, fx: number, fy: number, fz: number) => void;
 }
@@ -115,6 +117,20 @@ const _fogColorTarget = new THREE.Color();
 const _sunGlowTarget = new THREE.Color();
 const _grassLight = new THREE.Color();
 const _listenerFwd = new THREE.Vector3();
+const _blendA = new THREE.Color();
+const _blendB = new THREE.Color();
+
+const BLEND_COLOR_KEYS = [
+  'skyZenith', 'skyHorizon', 'cloudDark', 'cloudLight', 'fogColor', 'sunColor',
+  'hemiSky', 'hemiGround', 'rimColor', 'sunGlowColor',
+] as const;
+const BLEND_NUMBER_KEYS = [
+  'fogDensity', 'sunIntensity', 'hemiIntensity', 'rimIntensity', 'exposure', 'torchIntensity',
+  'sunGlowStrength', 'godRayIntensity', 'godRayThreshold', 'rainIntensity', 'cloudShadow', 'lightning',
+] as const;
+/** Time of day 0..1 runs: night -> dawn -> day -> dusk -> night (dawn reuses the dusk look). */
+const TIME_ANCHORS: AtmosphereId[] = ['night', 'dusk', 'overcast', 'dusk', 'night'];
+const BASE_ENV_INTENSITY = 0.58;
 const _sunPosTarget = new THREE.Vector3();
 const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
@@ -164,6 +180,18 @@ export class MontfauconSceneController {
   private benchSink: number[] | null = null;
   private benchRunning = false;
   private listenerTick = 0;
+  // Continuous time of day (null = a discrete weather preset is active)
+  private timeOfDay: number | null = null;
+  private blended: AtmospherePreset = {
+    ...ATMOSPHERE_PRESETS.overcast,
+    sunPosition: [...ATMOSPHERE_PRESETS.overcast.sunPosition],
+  };
+  // Lightning state
+  private lightningTimer = 5;
+  private flash = 0;
+  private flashAge = -1;
+  private exposureBoost = 1;
+  private bolt: THREE.LineSegments | null = null;
   // Quality governor state
   private qualityTier = 0;
   private qualityAuto = true;
@@ -317,7 +345,7 @@ export class MontfauconSceneController {
 
     // Outdoor sky-driven PMREM environment map (cached per preset) for authentic IBL reflections
     this.scene.environment = this.getSkyEnvironment(this.atmosphereId).texture;
-    this.scene.environmentIntensity = 0.58;
+    this.scene.environmentIntensity = BASE_ENV_INTENSITY;
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
     const startPreset = CAMERA_PRESETS[0];
@@ -622,6 +650,7 @@ export class MontfauconSceneController {
     applyRealismShaderPatch(this.terrain.groundMaterial, {
       macroScale: 0.065,
       macroStrength: 0.16,
+      wetRuts: 0.5,
       cloudShadows: true,
       heightFog: fog,
     });
@@ -1056,7 +1085,38 @@ export class MontfauconSceneController {
     this.isTransitioning = true;
   }
 
+  /** Picks one of the discrete weather presets (leaves the continuous time-of-day mode). */
   public setAtmosphere(id: AtmosphereId): void {
+    this.timeOfDay = null;
+    this.setAtmosphereId(id);
+  }
+
+  /** Continuous time of day, 0..1: night, dawn, day, dusk, night. Blends the neighbouring looks. */
+  public setTimeOfDay(t: number): void {
+    this.timeOfDay = THREE.MathUtils.clamp(t, 0, 1);
+    const x = this.timeOfDay * (TIME_ANCHORS.length - 1);
+    const seg = Math.min(TIME_ANCHORS.length - 2, Math.floor(x));
+    const f = x - seg;
+    const a = ATMOSPHERE_PRESETS[TIME_ANCHORS[seg]];
+    const b = ATMOSPHERE_PRESETS[TIME_ANCHORS[seg + 1]];
+    const out = this.blended as unknown as Record<string, unknown>;
+    for (const k of BLEND_COLOR_KEYS) {
+      _blendA.set(a[k]);
+      _blendB.set(b[k]);
+      out[k] = `#${_blendA.lerp(_blendB, f).getHexString()}`;
+    }
+    for (const k of BLEND_NUMBER_KEYS) out[k] = a[k] + (b[k] - a[k]) * f;
+    for (let i = 0; i < 3; i++) this.blended.sunPosition[i] = a.sunPosition[i] + (b.sunPosition[i] - a.sunPosition[i]) * f;
+    const nearest = f < 0.5 ? a.id : b.id;
+    this.blended.id = nearest;
+    this.setAtmosphereId(nearest);
+  }
+
+  private currentPreset(): AtmospherePreset {
+    return this.timeOfDay === null ? ATMOSPHERE_PRESETS[this.atmosphereId] : this.blended;
+  }
+
+  private setAtmosphereId(id: AtmosphereId): void {
     if (this.atmosphereId === id) return;
     this.atmosphereId = id;
     if (this.renderer && this.scene && !this.disposed) {
@@ -1066,9 +1126,113 @@ export class MontfauconSceneController {
     }
   }
 
+  /** Thunderstorm lightning: random strikes with a jagged bolt, a sky flash and delayed thunder. */
+  private updateLightning(delta: number, atmo: AtmospherePreset): void {
+    if (atmo.lightning > 0.05) {
+      this.lightningTimer -= delta;
+      if (this.lightningTimer <= 0) {
+        this.triggerLightning();
+        this.lightningTimer = (5 + Math.random() * 11) / atmo.lightning;
+      }
+    }
+    if (this.flashAge >= 0) {
+      this.flashAge += delta;
+      const t = this.flashAge;
+      const bump = (t0: number, w: number) => Math.exp(-(((t - t0) / w) ** 2));
+      // Double strike with a fading afterglow
+      this.flash = Math.max(bump(0.05, 0.03), bump(0.19, 0.045) * 0.8, bump(0.33, 0.09) * 0.35);
+      if (t > 0.85) {
+        this.flashAge = -1;
+        this.flash = 0;
+        if (this.bolt) this.bolt.visible = false;
+      }
+    }
+    this.scene.environmentIntensity = BASE_ENV_INTENSITY + this.flash * 2.6;
+    // Exposure kick on top of the IBL burst; divide out last frame's kick so it never compounds
+    const boost = 1 + this.flash * 0.45;
+    this.renderer.toneMappingExposure *= boost / this.exposureBoost;
+    this.exposureBoost = boost;
+    this.surroundings?.setFlash(this.flash);
+    if (this.bolt?.visible) {
+      (this.bolt.material as THREE.LineBasicMaterial).opacity = Math.min(1, this.flash * 1.3);
+    }
+  }
+
+  private triggerLightning(): void {
+    this.flashAge = 0;
+    const MAX_SEGS = 24 * 3;
+    if (!this.bolt) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEGS * 2 * 3), 3));
+      const mat = new THREE.LineBasicMaterial({
+        color: 0xdce8ff,
+        transparent: true,
+        opacity: 0,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      this.bolt = new THREE.LineSegments(geo, mat);
+      this.bolt.frustumCulled = false;
+      this.scene.add(this.bolt);
+    }
+    const pos = this.bolt.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const az = Math.random() * Math.PI * 2;
+    const dist = 80 + Math.random() * 55;
+    const cx = Math.cos(az) * dist;
+    const cz = Math.sin(az) * dist;
+    let n = 0;
+    const seg = (ax: number, ay: number, az2: number, bx: number, by: number, bz: number) => {
+      // Three slightly offset copies make the 1 px line read as a thicker, glowing bolt
+      for (const o of [0, 0.35, -0.35]) {
+        if (n >= MAX_SEGS) return;
+        pos.setXYZ(n * 2, ax + o, ay, az2);
+        pos.setXYZ(n * 2 + 1, bx + o, by, bz);
+        n++;
+      }
+    };
+    let px = cx;
+    let py = 85;
+    let pz = cz;
+    const steps = 12;
+    let branchFrom: [number, number, number] | null = null;
+    for (let i = 1; i <= steps; i++) {
+      const spread = 5.5 * (1 - i / (steps + 2));
+      const nx = px + (Math.random() - 0.5) * spread * 2;
+      const nz = pz + (Math.random() - 0.5) * spread * 2;
+      const ny = 85 - (i / steps) * 92;
+      seg(px, py, pz, nx, ny, nz);
+      if (i === 5) branchFrom = [nx, ny, nz];
+      px = nx;
+      py = ny;
+      pz = nz;
+    }
+    if (branchFrom) {
+      let bx = branchFrom[0];
+      let by = branchFrom[1];
+      let bz = branchFrom[2];
+      const dir = Math.random() > 0.5 ? 1 : -1;
+      for (let i = 0; i < 4; i++) {
+        const nx = bx + dir * (2 + Math.random() * 4);
+        const nz = bz + (Math.random() - 0.5) * 4;
+        const ny = by - 6 - Math.random() * 4;
+        seg(bx, by, bz, nx, ny, nz);
+        bx = nx;
+        by = ny;
+        bz = nz;
+      }
+    }
+    pos.needsUpdate = true;
+    this.bolt.geometry.setDrawRange(0, n * 2);
+    this.bolt.visible = true;
+    // Thunder arrives later the farther the strike (stylised: 0.5 .. 3.7 s)
+    const far = Math.random();
+    this.callbacks.onThunder?.(0.5 + far * 3.2, 0.95 - far * 0.45);
+  }
+
   private applyTorchLightVisibility(): void {
     if (!this.monument || !this.scene) return;
-    const active = ATMOSPHERE_PRESETS[this.atmosphereId].torchIntensity > 0.05;
+    const active = this.currentPreset().torchIntensity > 0.05;
     if (active === this.torchesActive) return;
     this.torchesActive = active;
     this.monument.setTorchesActive(active);
@@ -1142,7 +1306,7 @@ export class MontfauconSceneController {
   }
 
   private updateLighting(delta: number): void {
-    const atmo = ATMOSPHERE_PRESETS[this.atmosphereId];
+    const atmo = this.currentPreset();
     const alpha = 1 - Math.exp(-3.2 * delta);
 
     _sunColorTarget.set(atmo.sunColor);
@@ -1166,7 +1330,13 @@ export class MontfauconSceneController {
     this.fog.color.lerp(_fogColorTarget, alpha);
     // Remove heavy fog during clear daytime presets; keep atmospheric haze for fog/dusk/night
     const targetFogDensity =
-      atmo.id === 'fog' ? atmo.fogDensity * 0.85 : atmo.id === 'night' || atmo.id === 'dusk' ? atmo.fogDensity * 0.45 : atmo.fogDensity * 0.12;
+      atmo.id === 'fog'
+        ? atmo.fogDensity * 0.85
+        : atmo.id === 'storm'
+          ? atmo.fogDensity * 0.7
+          : atmo.id === 'night' || atmo.id === 'dusk'
+            ? atmo.fogDensity * 0.45
+            : atmo.fogDensity * 0.12;
     this.fog.density = THREE.MathUtils.lerp(this.fog.density, targetFogDensity, alpha);
     if (this.scene.background instanceof THREE.Color) {
       this.scene.background.copy(this.fog.color);
@@ -1179,7 +1349,7 @@ export class MontfauconSceneController {
     );
 
     const targetValleyFog =
-      atmo.id === 'fog' ? 0.048 : atmo.id === 'night' ? 0.022 : atmo.id === 'dusk' ? 0.014 : 0.0;
+      atmo.id === 'fog' ? 0.048 : atmo.id === 'storm' ? 0.03 : atmo.id === 'night' ? 0.022 : atmo.id === 'dusk' ? 0.014 : 0.0;
     this.realismUniforms.uHeightFogDensity.value = THREE.MathUtils.lerp(
       this.realismUniforms.uHeightFogDensity.value,
       targetValleyFog,
@@ -1201,7 +1371,7 @@ export class MontfauconSceneController {
       alpha,
     );
     const targetWetness =
-      atmo.id === 'fog' ? 0.88 : atmo.id === 'overcast' ? 0.65 : atmo.id === 'dusk' ? 0.32 : 0.25;
+      atmo.id === 'storm' ? 1.0 : atmo.id === 'fog' ? 0.88 : atmo.id === 'overcast' ? 0.65 : atmo.id === 'dusk' ? 0.32 : 0.25;
     this.realismUniforms.uWetness.value = THREE.MathUtils.lerp(
       this.realismUniforms.uWetness.value,
       targetWetness,
@@ -1387,7 +1557,8 @@ export class MontfauconSceneController {
 
     // 2. Update lighting, sky, monument animations & soaring ravens
     this.updateLighting(delta);
-    const currentAtmo = ATMOSPHERE_PRESETS[this.atmosphereId];
+    this.updateLightning(delta, this.currentPreset());
+    const currentAtmo = this.currentPreset();
     this.monument.update(
       this.elapsed,
       delta,
@@ -1471,6 +1642,12 @@ export class MontfauconSceneController {
     this.postFx = null;
     this.perf?.dispose();
     this.perf = null;
+    if (this.bolt) {
+      this.scene?.remove(this.bolt);
+      this.bolt.geometry.dispose();
+      (this.bolt.material as THREE.Material).dispose();
+      this.bolt = null;
+    }
     if (this.envPrebuildHandle) {
       if (this.envPrebuildIsIdle) {
         if (typeof window.cancelIdleCallback === 'function') {

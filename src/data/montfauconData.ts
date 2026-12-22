@@ -1,4 +1,4 @@
-export type AtmosphereId = 'overcast' | 'dusk' | 'fog' | 'night';
+export type AtmosphereId = 'overcast' | 'dusk' | 'fog' | 'night' | 'storm';
 
 export type CameraPresetId =
   | 'panorama'
@@ -48,6 +48,8 @@ export interface AtmospherePreset {
   rainIntensity: number;
   /** 0..1 darkening of terrain under drifting cloud shadows. */
   cloudShadow: number;
+  /** 0..1 thunderstorm intensity: scales lightning frequency (0 = no lightning). */
+  lightning: number;
 }
 
 export interface ArchitecturalHotspot {
@@ -164,6 +166,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     godRayThreshold: 0.5,
     rainIntensity: 0,
     cloudShadow: 0.1,
+    lightning: 0,
   },
   dusk: {
     id: 'dusk',
@@ -190,6 +193,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     godRayThreshold: 0.34,
     rainIntensity: 0,
     cloudShadow: 0.22,
+    lightning: 0,
   },
   fog: {
     id: 'fog',
@@ -216,6 +220,7 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     godRayThreshold: 0.44,
     rainIntensity: 0.55,
     cloudShadow: 0,
+    lightning: 0,
   },
   night: {
     id: 'night',
@@ -242,6 +247,34 @@ export const ATMOSPHERE_PRESETS: Record<AtmosphereId, AtmospherePreset> = {
     godRayThreshold: 0.07,
     rainIntensity: 0,
     cloudShadow: 0,
+    lightning: 0,
+  },
+  storm: {
+    id: 'storm',
+    label: 'Гроза',
+    skyZenith: '#2a3037',
+    skyHorizon: '#6c767e',
+    cloudDark: '#252b32',
+    cloudLight: '#86929c',
+    fogColor: '#68727a',
+    fogDensity: 0.0115,
+    sunColor: '#a9b6c3',
+    sunIntensity: 0.7,
+    sunPosition: [30, 30, -24],
+    hemiSky: '#8896a2',
+    hemiGround: '#3a3935',
+    hemiIntensity: 0.85,
+    rimColor: '#7b8c9c',
+    rimIntensity: 0.3,
+    exposure: 1.0,
+    torchIntensity: 1.6,
+    sunGlowColor: '#cdd7df',
+    sunGlowStrength: 0.04,
+    godRayIntensity: 0,
+    godRayThreshold: 0.5,
+    rainIntensity: 1,
+    cloudShadow: 0,
+    lightning: 1,
   },
 };
 
