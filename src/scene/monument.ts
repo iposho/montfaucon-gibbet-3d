@@ -2359,7 +2359,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     group.add(flame);
     torchFlames.push(flame);
 
-    const light = new THREE.PointLight(0xff9438, 0, 18, 1.7);
+    // Softer warm white than the flame itself: Neutral tone mapping keeps saturation, so a deep
+    // orange light turned the whole tower brick-red at night
+    const light = new THREE.PointLight(0xffc08a, 0, 18, 1.7);
     light.position.set(tx, ty + 0.45, tz + (tz > 0 ? 0.35 : -0.35));
     group.add(light);
     torchLights.push(light);
