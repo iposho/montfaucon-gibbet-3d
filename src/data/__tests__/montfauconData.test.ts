@@ -64,9 +64,12 @@ describe('Montfaucon data & localization integrity', () => {
       assert.ok(fs.existsSync(fullPath), `Missing archival plate asset: ${plate.imagePath}`);
     }
 
-    for (const folder of ['limestone', 'ground', 'road', 'wood', 'iron']) {
+    // Ground and road ship only as 1K sets; the rest also have a 2K set.
+    const sets = ['limestone', 'wood', 'iron', '1k/ground', '1k/road'];
+    for (const dir of sets) {
+      const folder = dir.split('/').pop()!;
       for (const suffix of ['diff', 'nor_gl', 'arm']) {
-        const texPath = path.join(PUBLIC_DIR, 'textures', folder, `${folder}_${suffix}.webp`);
+        const texPath = path.join(PUBLIC_DIR, 'textures', dir, `${folder}_${suffix}.webp`);
         assert.ok(fs.existsSync(texPath), `Missing PBR texture: ${texPath}`);
       }
     }

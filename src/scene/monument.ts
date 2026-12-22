@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeStaticByMaterial } from './mergeStatic';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
 export interface SwayingChainRef {
