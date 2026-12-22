@@ -13,16 +13,21 @@
 - [x] Living surroundings (`atmosphereEffects.ts`, `surroundings.ts`): 1850/750 GPU-swayed instanced grass tufts, wind dust, torch embers/glow halos, ravens perched across all 3 beam tiers, rubble, roadside stakes, cart wheel, and monk easter egg
 - [x] **Engraving Comparison Overlay** with opacity slider and automatic camera flight
 - [x] Performance & production: staged trilingual loader with parallel texture downloads, reactive 2048² shadows, `visibilitychange` background pause, viewport/hotspot caching, Vite code-splitting (`three-core` / `react-vendor`), Vercel HTTP caching (`vercel.json`), `localStorage` settings persistence, mobile adaptation (`dvh`, safe-area, scrollable chips, mobile GPU profile), logo/favicon/OG-image, and deployment to Vercel + Cloudflare (`https://monfaucon.kuzyak.in`)
-- [x] 7 camera presets, 4 atmosphere presets, 8 interactive markers (`RU` / `EN` / `FR`), archive modal, unit tests (`npm test`), and English documentation
+- [x] 7 camera presets, 5 atmosphere presets (plus a continuous time of day), 8 interactive markers (`RU` / `EN` / `FR`), archive modal, unit tests (`npm test`), and English documentation
+- [x] Realism pass: Khronos Neutral tone mapping with split-toning and chromatic aberration, patchy moss on shaded damp stone, wet clearcoat on oak and iron, sun in-scattering fog, drifting cloud shadows, sky-reflecting puddles, volumetric-style cloud lighting
+- [x] Living scene: GPU wind in tree limbs and foliage, chimney smoke over Paris, walking road travelers, instanced pebbles and mud patches, rope-twisting hanged figures in five archetypes with cloth relief, painted Notre-Dame west facade
+- [x] Weather: *Thunderstorm* preset (heavy rain, lightning bolts, sky flash, delayed synthesized thunder) and a continuous time-of-day slider (night → dawn → day → dusk → night)
+- [x] Spatial Web Audio: HRTF raven caws and chain creaks, random wind gusts, thunder
+- [x] Performance: static meshes merged per material (`mergeStatic.ts`) — ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls; adaptive 5-tier quality governor; quarter-res bloom; stone-shader distance LOD; distance-only depth-of-field
+- [x] Profiling tools: `P` overlay, `B` automated benchmark, `G` per-effect cost breakdown, `Q` quality override
 
 ---
 
 ## Future Ideas
 
-- [x] Draw-call reduction: static meshes merged per material (`mergeStatic.ts`) for trees, Paris, chains, beams, vault and entrance — ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls per frame
-- [x] Stage 3 materials: patchy moss on shaded damp stone, wet clearcoat on oak and iron (tracks weather)
-- [x] Adaptive quality governor (5 tiers: render scale, MSAA, DoF, GTAO, shafts, bloom); `Q` cycles auto/high/medium/low, `P` overlay, `B` benchmark
-- [ ] **Perf baseline:** record `B` tables on a real GPU for tier 0 (press `Q` once for fixed high) before each realism stage
-- [x] Thunderstorm preset (heavy rain, lightning bolts + sky flash, delayed thunder), continuous time-of-day slider, sky-reflecting puddles
+- [ ] **Perf baseline:** record `B` (and `G`) tables on a real GPU at fixed tier 0 (`Q` once) so each future effect can be costed; aim for a steady 60 fps on the auto tier of a mid-range laptop
+- [ ] **Cheaper antialiasing:** replace MSAA on the HDR targets with SMAA/TAA, and bake or cache the stone-shader noise into a 3D/2D noise texture
+- [ ] **Screen-space or planar reflections** for puddles (currently sky IBL only) and rain splashes / ripples
 - [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI
 - [ ] **Interactive audio cues:** Subtle footsteps / creaking gate audio when flying to the Entrance or Road presets
+- [ ] **Persisted time of day and quality tier** in `localStorage`; smooth crossfade of the sky environment map during the time-of-day slider

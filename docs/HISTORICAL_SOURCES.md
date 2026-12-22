@@ -30,6 +30,14 @@ What is read off Plate 1 and implemented in `monument.ts` (plan scale ≈ 0.035 
 
 Other podium notes: a projecting plinth course at grade, regular coursed ashlar and an overhanging cornice; the southern stair slot is flanked by two coped parapets ending in newel piers. Pillar height: Viollet-le-Duc ≥ 10 m, Sauval 32–33 *pieds* (≈ 10.4–10.7 m); the model uses 9.8 m.
 
+## Orientation & Landscape (maps and texts)
+
+- **Site:** butte north-east of Paris, c. 48°52′40″N 2°22′05″E (Wikipedia); from there Notre-Dame bears ≈ 206° (SSW, 3.1 km), the Porte du Temple ≈ 198° (1.3 km), the Hôpital Saint-Louis ≈ 176° (0.7 km, built 1607–12 between the Récollets and Montfaucon).
+- **Scene axes:** +Z points towards Paris (the Notre-Dame/Charles V wall arc is centred on it) and the entrance stair faces +Z; the hospital sits ≈ 30° east of that axis, as on the map.
+- **Approach:** the path climbed the butte from the south-west to the entrance (“un chemin au bas de la butte du côté sud ouest… un sentier sinueux”, [Wikipedia FR](https://fr.wikipedia.org/wiki/Gibet_de_Montfaucon)); the 1408 calvary stood “sur le chemin à proximité de l'entrée”. The model therefore puts the road branch (`branchAng = 1.75` in `terrain.ts`), the wayside cross, the cart wheel and the travellers on the +Z side in front of the stair, as in the Lacoste Jeune and Badoureau engravings. The hero views from −Z show the back of the gibbet with Paris beyond.
+- **Entrance (FR Wikipedia):** a vestibule projecting across the full width with four broad steps, closed by an imposing door; beyond it a wide stone ramp and stair reaching the middle of the platform; a smaller door on the left side opens to the cellar behind the stair.
+- **Not verified:** the Truschet–Hoyau (c. 1550) and Gomboust (1652) plans were not inspected directly; distances in the scene are compressed (the wall is ≈ 150 scene units away versus ≈ 1.3 km).
+
 ## Archival Plates in Repository (`public/assets/aistudio/`)
 
 - `image_e290122c.png` — Section and plan of Montfaucon (Viollet-le-Duc, Plate 1)

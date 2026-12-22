@@ -13,6 +13,8 @@ Each set contains 3 maps: `*_diff.jpg` (Albedo sRGB), `*_nor_gl.jpg` (OpenGL Tan
 | `iron/` | `rusty_metal_02` | Forged chains, hooks, cellar grate, beam collars, gate hinges & hatch ring (`wroughtIron`) |
 | `ground/` | `grass_ground` | Hilltop surface (blended with terrain vertex-color masks) |
 | `road/` | `gravel_ground_01` | Winding dirt track from Paris to Meaux |
+| `paris_wall/` | `worn_plaster_wall` (1K WebP) | Distant Paris houses, ramparts and towers (`parisWallStone`), shared by desktop and mobile |
+| `paris_roof/` | `roof_slates_02` (1K WebP) | Distant slate roofs and spires (`parisSlateRoof`) |
 
 ## World-Space Weathering GLSL (`src/scene/realismShaders.ts`)
 

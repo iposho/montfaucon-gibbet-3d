@@ -23,6 +23,16 @@ npm run dev
 2. Укажите источник и лицензию в `public/textures/CREDITS.md`.
 3. Подключите загрузку в `src/scene/pbrTextures.ts` и применение материала в `src/scene/MontfauconScene.ts`.
 
+## Добавление пресета погоды
+
+1. Добавьте запись в `ATMOSPHERE_PRESETS` (и `AtmosphereId`) в `src/data/montfauconData.ts` — включая `rainIntensity`, `cloudShadow`, `lightning`.
+2. Добавьте подписи `atmospheres.<id>` для `ru`, `en`, `fr` в `src/data/i18n.ts` и иконку в `ATMOSPHERE_ICONS` / `ATMOSPHERE_IDS` в `src/components/PanoramaHUD.tsx`.
+3. `npm test` проверит полноту переводов.
+
+## Профилирование
+
+В работающем приложении: `P` — оверлей FPS и draw calls, `B` — автоматический бенчмарк по всем камерам и погодам (вкладка должна оставаться видимой), `G` — вклад каждого эффекта в стоимость кадра, `Q` — ручной выбор качества (`auto → high → medium → low`). Перед и после изменений рендера сравнивайте таблицы `B` на реальном GPU (для зафиксированного высокого качества нажмите `Q` один раз).
+
 ## Проверка перед коммитом
 
 ```bash

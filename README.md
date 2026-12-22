@@ -32,18 +32,21 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 - **Interactive Cutaway Cross-Section:** Smoothly dissolves the western masonry wall to reveal the pointed Gothic barrel-vaulted underground charnel house, wrought-iron barred opening, and central floor trapdoor (`C` on Viollet-le-Duc's plan).
 - **Parisian Landscape & Landmarks:**
   - Raised *Butte de Montfaucon* mound, winding dirt track from the Paris–Meaux road, stepped Gothic wayside cross, sculpted medieval travelers & hooded monk, scattered limestone rubble, leaning roadside oak stakes, and an abandoned spoked cart wheel with broken planks.
+  - **Living details:** wind sways tree limbs and foliage on the GPU, chimney smoke rises over Paris, road travelers pace back and forth, instanced pebbles and wet mud patches dot the ground, and puddles with mirror-smooth water reflect the sky in wet weather.
+  - **Hanged figures:** five seeded archetypes (hooded robe, bareheaded tunic, bound with hands behind, barefoot in shirt, skeletal remains) with varied stature, head tilt and limb pose, woven-cloth relief, and slow rope twist in the wind.
   - Authentic Île-de-France tree silhouettes (English oaks, elms, Lombardy poplars, and windswept ridge hawthorns) with multi-order curved branches and crossed alpha-cutout botanical leaf-sprig canopies.
-  - Distant fortified **Wall of Charles V**, suburban villages (*La Villette / Belleville*), **Hôpital Saint-Louis** pavilion and walled gardens, and a detailed Gothic **Notre-Dame de Paris** (twin flat-topped West Towers with corner buttresses and paired belfry lancets, Great West Rose Window, Gallery of Kings, triple portals, projecting transepts, exterior flying buttresses, rounded apse, and slender crossing *flèche*).
+  - Distant fortified **Wall of Charles V**, suburban villages (*La Villette / Belleville*), **Hôpital Saint-Louis** pavilion and walled gardens, and a detailed Gothic **Notre-Dame de Paris** (twin flat-topped West Towers, a painted procedural West facade with triple portals and archivolts, Gallery of Kings, Great Rose Window, paired lancets and louvered belfry openings, projecting transepts, exterior flying buttresses, rounded apse, and slender crossing *flèche*). Distant plaster walls and slate roofs use scanned CC0 PBR sets and the far skyline is softly blurred by a light depth-of-field pass.
 
 ### Interactive Controls & Simulation
 - **7 Curated Camera Presets:** *Hilltop Panorama*, *View from Hôpital Saint-Louis (17th-c. engraving)*, *Arched Portal & Staircase*, *Podium Cutaway & Charnel Vault*, *Vista of Medieval Paris*, *Raven's View (Aerial Plan)*, and *Road from Paris to Meaux*.
-- **4 Dynamic Atmosphere & Sky Modes:** *Overcast Day*, *Crimson Dusk*, *Morning Fog*, and *Moonlit Night* — with procedural animated FBM cloud canopy, horizon-matched exponential fog, and flickering wall torches at dusk and night.
+- **5 Weather Presets + Continuous Time of Day:** *Overcast Day*, *Crimson Dusk*, *Morning Fog* (drizzle), *Moonlit Night*, and *Thunderstorm* (heavy rain, double-strike lightning with a jagged bolt, sky-dome flash, and delayed synthesized thunder). A dock slider blends night → dawn → day → dusk → night continuously. Procedural animated FBM clouds with sun-ward self-shadowing and bright sun-facing rims, horizon-matched fog with sun in-scattering, drifting cloud shadows on the ground, and flickering wall torches.
 - **Scene Element Toggles:**
   - **Birds (`Птицы` / `Birds` / `Oiseaux`):** Toggle the flock of 26 circling ravens and 10 perched ravens (also mutes synthesized raven calls in ambient audio).
   - **Historical Figures (`Висельники` / `Hanged` / `Pendus`):** Toggle non-graphic, museum-grade medieval shrouded silhouettes suspended from selected gallows bays with weighted wind-sway physics (enabled by default for the reference panorama).
   - **Architectural Markers:** Toggle 8 interactive 3D-projected hotspot pins (including the central **Charnel Well / Trapdoor `C`** above the ossuary cellar) with smooth camera fly-to transitions and historical annotations.
-  - **Cutaway, Auto-Orbit & Wind Strength Slider:** Real-time control over podium cutaway, slow panoramic orbit, and hilltop wind intensity affecting cloud drift, chain sway, and ambient wind sound.
-- **100% Procedural Web Audio Soundscape:** Synthesized pink-noise hilltop wind gusts modulated by the wind slider, subtle metallic chain creaks, and distant raven calls — zero external audio dependencies.
+  - **Cutaway, Auto-Orbit, Time-of-Day & Wind Strength Sliders:** Real-time control over podium cutaway, slow panoramic orbit, and hilltop wind intensity affecting cloud drift, chain sway, and ambient wind sound.
+- **100% Procedural, Spatial Web Audio Soundscape:** HRTF-panned raven caws and chain creaks positioned around the tower and on the hanging chains (the listener follows the camera), pink-noise wind with random gusts tied to the wind slider, and synthesized thunder in storms — zero external audio dependencies.
+- **Adaptive Quality & Built-in Profiler:** A frame-time governor steps through 5 quality tiers (render scale, MSAA, distance depth-of-field, GTAO, sun shafts, bloom, stone shader detail) to hold the frame rate; `Q` overrides it, `P` shows a live FPS / draw-call overlay, `B` runs an automated benchmark over all camera and weather presets, and `G` measures what each effect costs on your GPU.
 
 ### Trilingual Museum Interface (`RU` / `EN` / `FR`)
 - Instant switching between **Russian (`RU`)**, **English (`EN`)**, and **French (`FR`)** persisted in `localStorage` (and selectable via `?lang=ru|en|fr` URL query parameter).
@@ -62,6 +65,10 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 | **Scroll Wheel / Pinch** | Zoom in and out (clamped safely above terrain) |
 | **Keys `1` – `7`** | Fly smoothly to camera presets 1 through 7 |
 | **Key `H`** | Collapse / expand the bottom control dock (Zen mode) |
+| **Key `Q`** | Cycle quality: auto → high → medium → low |
+| **Key `P`** | Toggle the FPS / draw-call / quality-tier overlay |
+| **Key `B`** | Run the automated benchmark (keep the tab visible, ~2 min) |
+| **Key `G`** | Measure the GPU cost of each effect at the current tier (~1 min) |
 | **Key `Esc`** | Close the active hotspot detail card |
 
 ---
@@ -69,7 +76,7 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 ## Tech Stack
 
 - **Frontend:** React 19, TypeScript 5, Tailwind CSS 4, Lucide Icons
-- **3D Graphics:** Three.js (`OrbitControls`, sky-driven PMREM IBL, `EffectComposer` with 4× MSAA HDR buffers, `GTAOPass` / sun shafts / `UnrealBloomPass` / `OutputPass`, `InstancedMesh`, 2048² PCF shadows, custom GLSL sky dome, valley height-fog, and PBR weathering shader hooks)
+- **3D Graphics:** Three.js (`OrbitControls`, sky-driven PMREM IBL, `EffectComposer` with MSAA HDR buffers, `GTAOPass` / distance depth-of-field / sun shafts / quarter-res `UnrealBloomPass` / `OutputPass`, `InstancedMesh`, 2048² PCF shadows, custom GLSL sky dome, valley height-fog, and PBR weathering shader hooks)
 - **Audio:** Native Web Audio API procedural synthesis
 - **Build Tooling:** Vite 8
 
@@ -94,12 +101,16 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 │       ├── monument.ts           # Instanced 3D ashlar stone podium, 16 pillars, beams, chains & figures
 │       ├── terrain.ts            # Butte de Montfaucon terrain, roads, boulders & Parisian trees
 │       ├── surroundings.ts       # Sky dome, Notre-Dame, Wall of Charles V, Hôpital Saint-Louis, travelers, micro-props & ravens
+│       ├── atmosphereEffects.ts  # GPU grass, wind dust, rain, pebbles & mud, torch embers
+│       ├── mergeStatic.ts        # Merges static meshes per material (draw-call reduction)
+│       ├── windSway.ts           # Shared GPU wind sway for tree limbs and foliage
+│       ├── perfStats.ts          # FPS / draw-call overlay (P) used by the benchmark and profiler
 │       ├── textures.ts           # Procedural 1024×1024 PBR maps & material library
 │       ├── pbrTextures.ts        # Async loader for 2K CC0 Poly Haven PBR texture sets
 │       ├── skyEnvironment.ts     # Dynamic outdoor sky-driven PMREM IBL generator
 │       ├── realismShaders.ts     # World-space weathering, anti-tiling macro-noise & valley height-fog
 │       ├── postProcessing.ts     # EffectComposer pipeline (MSAA, GTAO, sun shafts, Bloom, film grade, OutputPass)
-│       └── ambientAudio.ts       # Procedural Web Audio wind, chains & raven soundscape
+│       └── ambientAudio.ts       # Procedural spatial Web Audio: wind gusts, chains, ravens & thunder
 └── vite.config.ts                # Vite configuration
 ```
 
