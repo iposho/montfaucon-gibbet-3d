@@ -335,7 +335,7 @@ export class MontfauconSceneController {
     this.renderer.shadowMap.needsUpdate = true;
 
     // Kick off 2K PBR texture downloads immediately so network I/O overlaps with CPU geometry build
-    const pbrTotal = 21;
+    const pbrTotal = 27;
     const pbrPromise = loadExternalPBRTextures(this.renderer, { lowRes: this.isMobileDevice });
 
     const canvas = this.renderer.domElement;
@@ -362,7 +362,7 @@ export class MontfauconSceneController {
 
     // Camera positioned at iconic 3/4 Montfaucon panorama angle
     const startPreset = CAMERA_PRESETS[0];
-    this.camera = new THREE.PerspectiveCamera(startPreset.fov ?? 44, width / height, 0.35, 360);
+    this.camera = new THREE.PerspectiveCamera(startPreset.fov ?? 44, width / height, 0.35, 480);
     this.camera.position.set(...startPreset.position);
 
     // OrbitControls with smooth damping on GPU and instant response on software GL
@@ -375,7 +375,10 @@ export class MontfauconSceneController {
     this.controls.rotateSpeed = this.isMobileDevice ? 0.85 : 0.72;
     this.controls.minDistance = 2.2;
     this.controls.maxDistance = 92.0;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    // Several presets (Panorama, Engraving, Road) deliberately sit below their look-at point to look
+    // up at the gibbet; a 0.495π limit silently lifted those cameras by 5–9 m. The ground clamp in
+    // tick() still keeps the camera above the terrain.
+    this.controls.maxPolarAngle = Math.PI * 0.62;
     this.controls.minPolarAngle = 0.14;
     this.controls.update();
 
@@ -657,6 +660,16 @@ export class MontfauconSceneController {
       macroStrength: 0.1,
       heightFog: fog,
     });
+    applyRealismShaderPatch(this.materials.parisRampartStone, {
+      macroScale: 0.07,
+      macroStrength: 0.11,
+      heightFog: fog,
+    });
+    applyRealismShaderPatch(this.materials.parisClayRoof, {
+      macroScale: 0.1,
+      macroStrength: 0.1,
+      heightFog: fog,
+    });
     applyRealismShaderPatch(this.materials.parisSlateRoof, {
       macroScale: 0.1,
       macroStrength: 0.09,
@@ -757,6 +770,17 @@ export class MontfauconSceneController {
       aoIntensity: 0.6,
       color: 0xb4bac4,
       metalness: 0.06,
+    });
+
+    applyExternalPbrToMaterial(this.materials.parisRampartStone, bundle.parisRampart, {
+      normalScale: 0.9,
+      aoIntensity: 0.6,
+      color: 0xcfc6b4,
+    });
+    applyExternalPbrToMaterial(this.materials.parisClayRoof, bundle.parisClay, {
+      normalScale: 1.0,
+      aoIntensity: 0.6,
+      color: 0xe0b8a0,
     });
 
     // 3. Hilltop ground (scanned dry grass/soil layer, tinted by vertex-colour masks)

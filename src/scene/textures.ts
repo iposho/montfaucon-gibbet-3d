@@ -15,6 +15,8 @@ export interface MaterialLibrary {
   crossStone: THREE.MeshStandardMaterial;
   parisWallStone: THREE.MeshStandardMaterial;
   parisSlateRoof: THREE.MeshStandardMaterial;
+  parisRampartStone: THREE.MeshStandardMaterial;
+  parisClayRoof: THREE.MeshStandardMaterial;
   treeBark: THREE.MeshStandardMaterial;
   rockStone: THREE.MeshStandardMaterial;
   /** Disposes procedural textures not referenced by `used` and removes them from the library. */
@@ -1317,6 +1319,18 @@ export function createMaterialLibrary(
     metalness: 0.12,
   });
 
+  // Charles V rampart ashlar and terracotta roofs (upgraded to scanned PBR sets once loaded)
+  const parisRampartStone = new THREE.MeshStandardMaterial({
+    color: 0xa59d8c,
+    roughness: 0.93,
+    metalness: 0.02,
+  });
+  const parisClayRoof = new THREE.MeshStandardMaterial({
+    color: 0x8a5a45,
+    roughness: 0.82,
+    metalness: 0.03,
+  });
+
   const treeBark = new THREE.MeshStandardMaterial({
     color: 0x6b5d4c,
     normalMap: oakPBR.normalMap,
@@ -1348,6 +1362,8 @@ export function createMaterialLibrary(
     crossStone,
     parisWallStone,
     parisSlateRoof,
+    parisRampartStone,
+    parisClayRoof,
     treeBark,
     rockStone,
   ];
@@ -1367,6 +1383,8 @@ export function createMaterialLibrary(
     crossStone,
     parisWallStone,
     parisSlateRoof,
+    parisRampartStone,
+    parisClayRoof,
     treeBark,
     rockStone,
     pruneUnusedTextures: (used: ReadonlySet<THREE.Texture>) => {

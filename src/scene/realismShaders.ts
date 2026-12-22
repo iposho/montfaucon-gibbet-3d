@@ -440,6 +440,8 @@ ${
             float mfHeightTerm = exp(-max(0.0, vMfWorldPos.y - uHeightFogBase) * uHeightFogFalloff);
             float mfEffectiveDensity = fogDensity + uHeightFogDensity * mfHeightTerm;
             float fogFactor = 1.0 - exp( - mfEffectiveDensity * mfEffectiveDensity * vFogDepth * vFogDepth );
+            // Aerial perspective: everything beyond ~110 m fades into the horizon, so a far city reads as far
+            fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 110.0) * 0.0042)) * 0.82);
           #else
             float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
           #endif
@@ -536,6 +538,7 @@ export function applyHeightFogToObjectTree(
                 float mfHeightTerm = exp(-max(0.0, vMfFogWorldPos.y - uHeightFogBase) * uHeightFogFalloff);
                 float mfEffectiveDensity = fogDensity + uHeightFogDensity * mfHeightTerm;
                 float fogFactor = 1.0 - exp( - mfEffectiveDensity * mfEffectiveDensity * vFogDepth * vFogDepth );
+                fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 110.0) * 0.0042)) * 0.82);
               #else
                 float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
               #endif

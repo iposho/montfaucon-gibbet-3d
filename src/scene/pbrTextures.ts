@@ -14,6 +14,8 @@ export interface ExternalTextureBundle {
   iron: ExternalPbrSet;
   parisWall: ExternalPbrSet;
   parisRoof: ExternalPbrSet;
+  parisRampart: ExternalPbrSet;
+  parisClay: ExternalPbrSet;
 }
 
 const TEXTURE_ROOT = '/textures';
@@ -85,7 +87,7 @@ export async function loadExternalPBRTextures(
   const lowRes = options.lowRes === true;
   const root = lowRes ? `${TEXTURE_ROOT}/1k` : TEXTURE_ROOT;
   const anisotropy = Math.min(lowRes ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
-  const total = 21;
+  const total = 27;
   let loaded = 0;
   const tick = () => {
     loaded += 1;
@@ -94,7 +96,7 @@ export async function loadExternalPBRTextures(
 
   try {
     // Distant Paris sets are native 1K (~0.8 MB each), so desktop and mobile share the same files
-    const [limestone, ground, road, wood, iron, parisWall, parisRoof] = await Promise.all([
+    const [limestone, ground, road, wood, iron, parisWall, parisRoof, parisRampart, parisClay] = await Promise.all([
       loadMapSet(loader, root, 'limestone', 'limestone', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'ground', 'ground', anisotropy, [56, 56], tick),
       loadMapSet(loader, root, 'road', 'road', anisotropy, undefined, tick),
@@ -102,8 +104,10 @@ export async function loadExternalPBRTextures(
       loadMapSet(loader, root, 'iron', 'iron', anisotropy, undefined, tick),
       loadMapSet(loader, TEXTURE_ROOT, 'paris_wall', 'paris_wall', Math.min(anisotropy, 4), [2, 2], tick),
       loadMapSet(loader, TEXTURE_ROOT, 'paris_roof', 'paris_roof', Math.min(anisotropy, 4), [3, 3], tick),
+      loadMapSet(loader, TEXTURE_ROOT, 'paris_rampart', 'paris_rampart', Math.min(anisotropy, 4), [3, 1.4], tick),
+      loadMapSet(loader, TEXTURE_ROOT, 'paris_clay', 'paris_clay', Math.min(anisotropy, 4), [3, 3], tick),
     ]);
-    return { limestone, ground, road, wood, iron, parisWall, parisRoof };
+    return { limestone, ground, road, wood, iron, parisWall, parisRoof, parisRampart, parisClay };
   } catch (error) {
     console.warn(
       '[Montfaucon] External PBR textures failed to load — keeping procedural maps.',
@@ -123,6 +127,8 @@ export function disposeExternalPBRTextures(bundle: ExternalTextureBundle | null)
     bundle.iron,
     bundle.parisWall,
     bundle.parisRoof,
+    bundle.parisRampart,
+    bundle.parisClay,
   ]) {
     set.map.dispose();
     set.normalMap.dispose();

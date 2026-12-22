@@ -15,6 +15,8 @@ Each set contains 3 maps: `*_diff.jpg` (Albedo sRGB), `*_nor_gl.jpg` (OpenGL Tan
 | `road/` | `gravel_ground_01` | Winding dirt track from Paris to Meaux |
 | `paris_wall/` | `worn_plaster_wall` (1K WebP) | Distant Paris houses, ramparts and towers (`parisWallStone`), shared by desktop and mobile |
 | `paris_roof/` | `roof_slates_02` (1K WebP) | Distant slate roofs and spires (`parisSlateRoof`) |
+| `paris_rampart/` | `castle_brick_02_white` (1K WebP) | Charles V ramparts, towers and some stone houses (`parisRampartStone`) |
+| `paris_clay/` | `clay_roof_tiles_02` (1K WebP) | Terracotta roofs of the city (`parisClayRoof`) |
 
 ## World-Space Weathering GLSL (`src/scene/realismShaders.ts`)
 

@@ -3,7 +3,7 @@ import { mergeStaticByMaterial } from './mergeStatic';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AtmospherePreset } from '../data/montfauconData';
 import type { MaterialLibrary } from './textures';
-import { groundHeightAt } from './terrain';
+import { groundHeightAt, PARIS_PLAIN_Y } from './terrain';
 
 interface FlyingRaven {
   root: THREE.Group;
@@ -37,7 +37,36 @@ export interface SurroundingsBuildResult {
   dispose: () => void;
 }
 
+/** Unit gabled roof prism: base ±1 in x (across) and z (along), ridge at y = 1 running along z. */
+function createGableRoofGeometry(): THREE.BufferGeometry {
+  const A = [-1, 0, -1], B = [1, 0, -1], C = [1, 0, 1], D = [-1, 0, 1], R1 = [0, 1, -1], R2 = [0, 1, 1];
+  const tris: number[][][] = [
+    [A, D, R2], [A, R2, R1], // west slope
+    [B, R1, R2], [B, R2, C], // east slope
+    [A, R1, B], // front gable
+    [C, R2, D], // back gable
+  ];
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const uvs: Record<string, number[]> = {
+    '-1,0,-1': [0, 0], '1,0,-1': [1, 0], '1,0,1': [1, 1], '-1,0,1': [0, 1], '0,1,-1': [0.5, 0], '0,1,1': [0.5, 1],
+  };
+  for (const t of tris) {
+    for (const v of t) {
+      pos.push(v[0], v[1], v[2]);
+      uv.push(...uvs[v.join(',')]);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 const _smokeWhite = new THREE.Color(1, 1, 1);
+/** Distant Paris is built at 1:1 inside its group and scaled up so it stays readable from afar. */
+const PARIS_SCALE = 1.45;
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -773,7 +802,7 @@ function buildMedievalParisPanorama(
 
   // Position Paris ramparts along a distant arc on the right-hand horizon of the panorama
   const arcCenter = new THREE.Vector3(0, -10.5, 0);
-  const wallRadius = 150;
+  const wallRadius = 180;
   const startAngle = 0.95;
   const endAngle = 2.25;
   const towerCount = 10;
@@ -784,11 +813,11 @@ function buildMedievalParisPanorama(
     const a = THREE.MathUtils.lerp(startAngle, endAngle, t);
     const px = arcCenter.x + Math.cos(a) * wallRadius;
     const pz = arcCenter.z + Math.sin(a) * wallRadius;
-    towerPositions.push(new THREE.Vector3(px, -11.0, pz));
+    towerPositions.push(new THREE.Vector3(px, 0, pz));
   }
 
   // Curtain wall segments + merlon battlements between watchtowers
-  const wallH = 7.4;
+  const wallH = 8.2;
   for (let i = 0; i < towerPositions.length - 1; i++) {
     const p1 = towerPositions[i];
     const p2 = towerPositions[i + 1];
@@ -797,8 +826,8 @@ function buildMedievalParisPanorama(
     const yaw = Math.atan2(p2.z - p1.z, p2.x - p1.x);
 
     const wall = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(len, wallH, 1.8)),
-      materials.parisWallStone,
+      trackGeo(new THREE.BoxGeometry(len, wallH, 2.3)),
+      materials.parisRampartStone,
     );
     wall.position.set(mid.x, mid.y + wallH / 2, mid.z);
     wall.rotation.y = -yaw;
@@ -811,8 +840,8 @@ function buildMedievalParisPanorama(
       const mx = THREE.MathUtils.lerp(p1.x, p2.x, f);
       const mz = THREE.MathUtils.lerp(p1.z, p2.z, f);
       const merlon = new THREE.Mesh(
-        trackGeo(new THREE.BoxGeometry(1.1, 1.15, 2.0)),
-        materials.parisWallStone,
+        trackGeo(new THREE.BoxGeometry(1.1, 1.15, 2.4)),
+        materials.parisRampartStone,
       );
       merlon.position.set(mx, mid.y + wallH + 0.55, mz);
       merlon.rotation.y = -yaw;
@@ -831,7 +860,7 @@ function buildMedievalParisPanorama(
     const isGateTower = idx === 3 || idx === 4;
     const scaleH = isGateTower ? 1.24 : 0.94 + rand() * 0.16;
 
-    const body = new THREE.Mesh(towerCylGeo, materials.parisWallStone);
+    const body = new THREE.Mesh(towerCylGeo, materials.parisRampartStone);
     body.scale.y = scaleH;
     body.position.y = (10.6 * scaleH) / 2;
     tGroup.add(body);
@@ -843,80 +872,185 @@ function buildMedievalParisPanorama(
     paris.add(tGroup);
   });
 
-  // Clustered medieval gabled townhouses behind the ramparts
-  const houseGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
-  const houseRoofGeo = trackGeo(new THREE.ConeGeometry(0.85, 1, 4));
-  houseRoofGeo.rotateY(Math.PI / 4);
+  // ---- City layout: nothing may overlap the wall, the towers, the cathedral or another building ----
+  const ndAngle = 1.62;
+  const ndRadius = wallRadius + 18;
+  const ND_SCALE = 0.95;
+  const ndX = Math.cos(ndAngle) * ndRadius;
+  const ndZ = Math.sin(ndAngle) * ndRadius;
+  // Gothic church spires (Sainte-Chapelle, Saint-Martin, abbeys): [angle, radius, baseH, spireH]
+  const spireSpecs: [number, number, number, number][] = [
+    [1.0, wallRadius + 22, 11.5, 9.5],
+    [1.18, wallRadius + 28, 9.5, 11.2],
+    [1.42, wallRadius + 40, 12.0, 10.8],
+    [1.82, wallRadius + 26, 10.5, 9.0],
+    [2.02, wallRadius + 34, 12.5, 10.0],
+    [2.18, wallRadius + 24, 9.5, 8.5],
+  ];
+  const CHURCH_SCALE = 1.35;
 
+  interface Obstacle {
+    x: number;
+    z: number;
+    r: number;
+  }
+  const obstacles: Obstacle[] = [];
+  towerPositions.forEach((t) => obstacles.push({ x: t.x, z: t.z, r: 4.2 }));
+  // Notre-Dame footprint (nave, transepts, apse): centre sits ~8 local units behind its origin
+  obstacles.push({
+    x: ndX + Math.sin(0.69) * 8 * ND_SCALE,
+    z: ndZ + Math.cos(0.69) * 8 * ND_SCALE,
+    r: 27 * ND_SCALE,
+  });
+  for (const [ang, rad] of spireSpecs) {
+    obstacles.push({ x: Math.cos(ang) * rad, z: Math.sin(ang) * rad, r: 5.6 });
+  }
+
+  const wallDistance = (x: number, z: number): number => {
+    let best = Infinity;
+    for (let i = 0; i < towerPositions.length - 1; i++) {
+      const a = towerPositions[i];
+      const b = towerPositions[i + 1];
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const t = THREE.MathUtils.clamp(((x - a.x) * abx + (z - a.z) * abz) / (abx * abx + abz * abz), 0, 1);
+      best = Math.min(best, Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t)));
+    }
+    return best;
+  };
+
+  const layoutRand = mulberry32(4242);
+  const placed: Obstacle[] = [];
+  const isFree = (x: number, z: number, r: number, wallClear: number, gap: number): boolean => {
+    if (wallDistance(x, z) < r + wallClear) return false;
+    for (const o of obstacles) if (Math.hypot(x - o.x, z - o.z) < r + o.r + gap) return false;
+    for (const o of placed) if (Math.hypot(x - o.x, z - o.z) < r + o.r + gap) return false;
+    return true;
+  };
+
+  // Windmills on the outskirts (Montmartre / Belleville): static tower + animated sails
+  const windmillSails: THREE.Group[] = [];
+  const millSpots: [number, number][] = [[1.08, wallRadius + 78], [1.93, wallRadius + 84], [2.2, wallRadius + 58]];
+  for (const [ang, rad] of millSpots) {
+    const mx = Math.cos(ang) * rad;
+    const mz = Math.sin(ang) * rad;
+    if (!isFree(mx, mz, 5, 4, 2)) continue;
+    placed.push({ x: mx, z: mz, r: 5 });
+    const mill = new THREE.Group();
+    mill.position.set(mx, 0, mz);
+    mill.rotation.y = ang + Math.PI; // sails face the open plain (towards the camera side)
+    const body = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(1.5, 2.4, 9.5, 10)), materials.parisWallStone);
+    body.position.y = 4.75;
+    mill.add(body);
+    const cap = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(2.0, 2.6, 10)), materials.parisSlateRoof);
+    cap.position.y = 10.8;
+    mill.add(cap);
+    const sails = new THREE.Group();
+    sails.position.set(0, 9.4, 2.3);
+    sails.userData.noMerge = true; // rotates every frame
+    const bladeGeo = trackGeo(new THREE.BoxGeometry(0.55, 8.2, 0.12));
+    for (let k = 0; k < 4; k++) {
+      const arm = new THREE.Group();
+      arm.rotation.z = (k * Math.PI) / 2;
+      const blade = new THREE.Mesh(bladeGeo, materials.agedOak);
+      blade.position.y = 4.4;
+      arm.add(blade);
+      sails.add(arm);
+    }
+    mill.add(sails);
+    paris.add(mill);
+    windmillSails.push(sails);
+  }
+
+  // Gabled medieval townhouses: steep roofs along the street grid, lit windows, chimneys
+  const houseGeo = trackGeo(new THREE.BoxGeometry(1, 1, 1));
+  const roofGeo = trackGeo(createGableRoofGeometry());
   const chimneys: THREE.Vector3[] = [];
   const windows: { pos: THREE.Vector3; bright: number }[] = [];
-  for (let h = 0; h < 68; h++) {
-    const a = THREE.MathUtils.lerp(startAngle + 0.04, endAngle - 0.04, rand());
-    const r = wallRadius + 5 + rand() * 24;
-    const hx = Math.cos(a) * r;
-    const hz = Math.sin(a) * r;
-    const w = 3.2 + rand() * 4.5;
-    const d = 3.2 + rand() * 4.2;
-    const hh = 5.2 + rand() * 4.8;
+  let houseIndex = 0;
 
-    const box = new THREE.Mesh(houseGeo, materials.parisWallStone);
-    box.scale.set(w, hh, d);
-    box.position.set(hx, -11.0 + hh / 2, hz);
-    box.rotation.y = rand() * Math.PI;
-    paris.add(box);
+  const addHouse = (x: number, z: number, across: number, along: number, hh: number, yaw: number, roofPitch: number): void => {
+    const wallMat = layoutRand() > 0.8 ? materials.parisRampartStone : materials.parisWallStone;
+    const body = new THREE.Mesh(houseGeo, wallMat);
+    body.scale.set(across, hh, along);
+    body.position.set(x, hh / 2, z);
+    body.rotation.y = yaw;
+    paris.add(body);
 
-    const roof = new THREE.Mesh(
-      houseRoofGeo,
-      rand() > 0.45 ? materials.parisSlateRoof : cityRoofWarm,
-    );
-    roof.scale.set(w * 0.95, 2.8 + rand() * 2.4, d * 0.95);
-    roof.position.set(hx, -11.0 + hh + roof.scale.y / 2, hz);
-    roof.rotation.y = box.rotation.y;
+    const roofH = across * roofPitch;
+    const roofMat = layoutRand() > 0.5 ? materials.parisSlateRoof : materials.parisClayRoof;
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.scale.set((across / 2) * 1.1, roofH, (along / 2) * 1.06);
+    roof.position.set(x, hh, z);
+    roof.rotation.y = yaw;
     paris.add(roof);
-    // Lit windows for night / storm: a few per house on random faces (own RNG keeps the layout intact)
-    {
-      const wr = mulberry32(7000 + h * 13);
-      const count = 3 + Math.floor(wr() * 4);
-      for (let k = 0; k < count; k++) {
-        const face = Math.floor(wr() * 4);
-        const alongX = face < 2; // faces ±x use the depth axis for the window offset
-        const faceLen = alongX ? d : w;
-        const off = (wr() - 0.5) * 0.7 * faceLen;
-        const lx = alongX ? (face === 0 ? 1 : -1) * (w / 2 + 0.12) : off;
-        const lz = alongX ? off : (face === 2 ? 1 : -1) * (d / 2 + 0.12);
-        const c = Math.cos(box.rotation.y);
-        const sn = Math.sin(box.rotation.y);
-        windows.push({
-          pos: new THREE.Vector3(hx + lx * c + lz * sn, -11.0 + hh * (0.45 + 0.45 * wr()), hz - lx * sn + lz * c),
-          bright: 0.45 + 0.55 * wr(),
-        });
-      }
+
+    const c = Math.cos(yaw);
+    const sn = Math.sin(yaw);
+    const toWorld = (lx: number, ly: number, lz: number): THREE.Vector3 =>
+      new THREE.Vector3(x + lx * c + lz * sn, ly, z - lx * sn + lz * c);
+
+    // Lit windows for night / storm (own RNG: the layout never depends on how many we draw)
+    const wr = mulberry32(7000 + houseIndex * 13);
+    const count = 3 + Math.floor(wr() * 4);
+    for (let k = 0; k < count; k++) {
+      const side = wr() > 0.35 ? (wr() > 0.5 ? 1 : -1) : 0; // mostly the long facades
+      const ly = hh * (0.4 + 0.45 * wr());
+      const win = side !== 0
+        ? toWorld(side * (across / 2 + 0.15), ly, (wr() - 0.5) * 0.75 * along)
+        : toWorld((wr() - 0.5) * 0.7 * across, ly, (wr() > 0.5 ? 1 : -1) * (along / 2 + 0.15));
+      windows.push({ pos: win, bright: 0.45 + 0.55 * wr() });
     }
-    // Every other house keeps a hearth burning: remember the chimney top for the smoke plumes
-    if (h % 2 === 0) {
-      chimneys.push(
-        new THREE.Vector3(
-          hx + Math.cos(box.rotation.y) * w * 0.18,
-          -11.0 + hh + roof.scale.y * 0.78,
-          hz - Math.sin(box.rotation.y) * w * 0.18,
-        ),
-      );
+    if (houseIndex % 2 === 0) {
+      chimneys.push(toWorld(across * 0.12, hh + roofH * 0.82, (wr() - 0.5) * along * 0.5));
     }
+    houseIndex++;
+  };
+
+  const startA = startAngle - 0.14;
+  const endA = endAngle + 0.14;
+  // 1) The city proper, packed behind the wall
+  for (let attempt = 0, built = 0; attempt < 9000 && built < 120; attempt++) {
+    const a = THREE.MathUtils.lerp(startA, endA, layoutRand());
+    const r = wallRadius + 7 + Math.pow(layoutRand(), 0.8) * 70;
+    const across = 3.4 + layoutRand() * 3.0;
+    const along = across + layoutRand() * 4.2;
+    const footR = Math.hypot(across, along) / 2 + 0.3;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (!isFree(x, z, footR, 2.0, 0.7)) continue;
+    placed.push({ x, z, r: footR });
+    // Rows follow the ring streets (tangent) with a little hand-built irregularity
+    addHouse(x, z, across, along, 5.6 + layoutRand() * 4.6, a + Math.PI / 2 + (layoutRand() - 0.5) * 0.28, 0.62 + layoutRand() * 0.3);
+    built++;
+  }
+  // 2) A few farms and faubourg houses out in the fields in front of the wall, well spaced
+  for (let attempt = 0, built = 0; attempt < 3000 && built < 14; attempt++) {
+    const a = THREE.MathUtils.lerp(startA, endA, layoutRand());
+    const r = wallRadius - 60 + layoutRand() * 44;
+    const across = 4 + layoutRand() * 2.6;
+    const along = across + layoutRand() * 4;
+    const footR = Math.hypot(across, along) / 2 + 0.3;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    if (!isFree(x, z, footR, 10, 9)) continue;
+    placed.push({ x, z, r: footR });
+    addHouse(x, z, across, along, 4.6 + layoutRand() * 2.6, layoutRand() * Math.PI, 0.7);
+    built++;
   }
   paris.userData.chimneys = chimneys;
   paris.userData.windows = windows;
+  paris.userData.windmillSails = windmillSails;
 
   // Iconic Notre-Dame de Paris cathedral rising unmistakably on the horizon!
   // Positioned & angled in 3/4 profile so BOTH the twin flat-topped West Towers + Great Rose Window
   // AND the long flying-buttress Nave + Crossing Flèche spire read immediately from Montfaucon!
   const notreDame = new THREE.Group();
-  const ndAngle = 1.62;
-  const ndRadius = wallRadius + 18;
-  notreDame.position.set(Math.cos(ndAngle) * ndRadius, -10.2, Math.sin(ndAngle) * ndRadius);
+  notreDame.position.set(ndX, 0.3, ndZ);
   // Orient West Facade (local -Z) at an exact 30° 3/4 turn facing Montfaucon,
   // with the Twin West Towers on the left and the flying-buttress Nave + Flèche extending right
   notreDame.rotation.y = 0.69;
-  notreDame.scale.setScalar(0.62);
+  notreDame.scale.setScalar(ND_SCALE);
 
   const archDarkMat = new THREE.MeshStandardMaterial({
     color: 0x262930,
@@ -1143,18 +1277,10 @@ function buildMedievalParisPanorama(
   paris.add(notreDame);
 
   // Additional medieval Parisian Gothic church spires (Sainte-Chapelle, Saint-Martin, Abbeys)
-  const spireSpecs: [number, number, number, number][] = [
-    [1.0, wallRadius + 16, 11.5, 9.5],
-    [1.18, wallRadius + 14, 9.5, 11.2],
-    [1.42, wallRadius + 18, 12.0, 10.8],
-    [1.82, wallRadius + 15, 10.5, 9.0],
-    [2.02, wallRadius + 17, 12.5, 10.0],
-    [2.18, wallRadius + 13, 9.5, 8.5],
-  ];
-
   for (const [ang, rad, baseH, spireH] of spireSpecs) {
     const church = new THREE.Group();
-    church.position.set(Math.cos(ang) * rad, -11.0, Math.sin(ang) * rad);
+    church.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+    church.scale.setScalar(CHURCH_SCALE);
 
     const tower = new THREE.Mesh(
       trackGeo(new THREE.BoxGeometry(3.4, baseH, 3.4)),
@@ -1417,7 +1543,7 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
   material: THREE.ShaderMaterial;
   geometry: THREE.SphereGeometry;
 } {
-  const geometry = new THREE.SphereGeometry(235, 36, 24);
+  const geometry = new THREE.SphereGeometry(420, 36, 24);
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -1666,10 +1792,12 @@ export function buildSurroundings(
   // 4. Medieval Paris Panorama on the valley horizon
   const paris = buildMedievalParisPanorama(materials, trackGeo, ownedMats);
   // Seat the distant city down in the Seine valley, far below the hilltop
-  paris.position.y = -12.0;
+  paris.position.y = PARIS_PLAIN_Y;
+  paris.scale.setScalar(PARIS_SCALE);
   // ~700 static houses, towers, ramparts and cathedral parts -> a few draw calls per material
   const parisChimneys = (paris.userData.chimneys as THREE.Vector3[]) ?? [];
   const parisWindows = (paris.userData.windows as { pos: THREE.Vector3; bright: number }[]) ?? [];
+  const windmillSails = (paris.userData.windmillSails as THREE.Group[]) ?? [];
   ownedGeos.push(...mergeStaticByMaterial(paris));
   group.add(paris);
 
@@ -1720,7 +1848,7 @@ export function buildSurroundings(
         p.x += (0.35 + uWind * 1.0) * life * life * 26.0 + sin(life * 6.0 + aSeed * 20.0) * life * 1.6;
         p.z += cos(life * 5.0 + aSeed * 15.0) * life * 1.3;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        float worldSize = 1.8 + life * 7.5;
+        float worldSize = (1.8 + life * 7.5) * 1.7;
         gl_PointSize = clamp(worldSize * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 1.0), 1.0, 90.0);
         gl_Position = projectionMatrix * mv;
       }
@@ -1739,6 +1867,7 @@ export function buildSurroundings(
   ownedMats.push(smokeMat);
   const smoke = new THREE.Points(smokeGeo, smokeMat);
   smoke.position.copy(paris.position);
+  smoke.scale.copy(paris.scale);
   smoke.frustumCulled = false;
   group.add(smoke);
 
@@ -1775,7 +1904,7 @@ export function buildSurroundings(
         float flick = 0.86 + 0.14 * sin(uTime * (1.5 + aBright * 3.0) + aBright * 57.0);
         // Distant haze swallows the farthest lights
         vA = uLights * aBright * flick * 1.6 * exp(-max(-mv.z, 0.0) * 0.003);
-        gl_PointSize = clamp(2.6 * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 1.0), 2.5, 18.0);
+        gl_PointSize = clamp(3.6 * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 1.0), 2.5, 20.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1791,6 +1920,7 @@ export function buildSurroundings(
   ownedMats.push(winMat);
   const windowLights = new THREE.Points(winGeo, winMat);
   windowLights.position.copy(paris.position);
+  windowLights.scale.copy(paris.scale);
   windowLights.frustumCulled = false;
   windowLights.visible = false;
   group.add(windowLights);
@@ -2033,6 +2163,7 @@ export function buildSurroundings(
       sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
 
       smokeMat.uniforms.uTime.value = elapsed;
+      for (const sails of windmillSails) sails.rotation.z += delta * (0.12 + windStrength * 0.5);
       winMat.uniforms.uTime.value = elapsed;
       winMat.uniforms.uViewH.value = window.innerHeight * Math.min(window.devicePixelRatio, 1.5);
       smokeMat.uniforms.uWind.value = windStrength;

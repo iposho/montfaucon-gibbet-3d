@@ -84,9 +84,9 @@ const DistanceBlurShader = {
     uFar: { value: 360 },
     uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     uFocusStart: { value: 55 },
-    uFocusEnd: { value: 140 },
-    uSkyDist: { value: 215 },
-    uMaxBlur: { value: 2.6 },
+    uFocusEnd: { value: 230 },
+    uSkyDist: { value: 355 },
+    uMaxBlur: { value: 2.2 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;

@@ -115,9 +115,10 @@ export const CAMERA_PRESETS: CameraPreset[] = [
     id: 'parisView',
     label: 'Вид на средневековый Париж',
     shortLabel: 'На Париж',
-    position: [-16.5, 11.4, -13.5],
-    target: [34.0, 4.2, 13.0],
-    fov: 42,
+    position: [26.0, 6.5, 14.0],
+    // Orbit controls keep the target within 92 m, so aim 80 m ahead along the line to Notre-Dame
+    target: [14.4, 7.2, 93.0],
+    fov: 40,
     suggestCutaway: false,
   },
   {
@@ -348,9 +349,9 @@ export const ARCHITECTURAL_HOTSPOTS: ArchitecturalHotspot[] = [
     description:
       'Холм Монфокон возвышался к северо-востоку от средневековой городской стены (ныне район площади Полковника Фабьена в X округе). Отсюда открывалась панорама крепостных башен Парижа и двойных башен Нотр-Дам, а само сооружение было видно за многие километры.',
     dimensions: 'Северо-восточный пригород · ок. 1,5 км от стен',
-    worldPos: [-6.0, 1.5, 130.0],
-    cameraPos: [-16.0, 12.0, -20.0],
-    cameraTarget: [-2.0, -2.0, 30.0],
+    worldPos: [-14.0, 14.0, 287.0],
+    cameraPos: [-10.0, 9.0, 16.0],
+    cameraTarget: [-11.2, 9.5, 95.0],
   },
   {
     id: 'saint-louis',

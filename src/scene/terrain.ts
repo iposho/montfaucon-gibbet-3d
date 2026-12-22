@@ -29,6 +29,9 @@ export function roadInfluenceAt(x: number, z: number): number {
 /**
  * Continuous analytical heightfield for the prominent Butte de Montfaucon mound.
  */
+/** World height of the flat plain on which the distant city stands. */
+export const PARIS_PLAIN_Y = -23.0;
+
 export function groundHeightAt(x: number, z: number): number {
   const d = Math.hypot(x * 0.88, z * 0.96);
   const moundSlope = THREE.MathUtils.smoothstep(d, 8.2, 30.0);
@@ -55,6 +58,11 @@ export function groundHeightAt(x: number, z: number): number {
   let h = moundHeight + (leftKnoll + valleyDrop + undulation + farHills) * padMask;
   const road = roadInfluenceAt(x, z);
   h -= road * 0.13;
+
+  // The Seine plain under distant Paris is dead flat so the city's walls and houses sit on it
+  const parisPlain =
+    THREE.MathUtils.smoothstep(z, 100, 175) * THREE.MathUtils.smoothstep(Math.hypot(x, z), 150, 205);
+  h += (PARIS_PLAIN_Y - h) * parisPlain;
 
   return Math.max(-24.5, h);
 }
@@ -690,8 +698,8 @@ export function buildHilltopTerrain(
   const ownedTex: THREE.Texture[] = [];
 
   // 1. Sculpted terrain mesh extending 300m across with horizon fog falloff
-  const terrainSize = 460;
-  const segments = 200;
+  const terrainSize = 760;
+  const segments = 300;
   const terrainGeo = new THREE.PlaneGeometry(terrainSize, terrainSize, segments, segments);
   terrainGeo.rotateX(-Math.PI / 2);
 
