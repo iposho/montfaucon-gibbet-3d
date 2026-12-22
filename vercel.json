@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/assets/(.*)\\.(js|css)",
+      "source": "/assets/(.*)\\.(js|css|woff2)",
       "headers": [
         {
           "key": "Cache-Control",

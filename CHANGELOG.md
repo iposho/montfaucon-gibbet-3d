@@ -7,6 +7,8 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 ## [Unreleased]
 
 ### Added
+- Deep links: `#vault` (alias `#crypt`), `#panorama`, `#engraving`, `#entrance`, `#parisView`, `#aerial`, `#roadWalk` and every marker id (`#pillars`, `#well`, …) open that view on load; the hash follows the current view. The chosen time of day is remembered between visits (the quality tier is deliberately not: the auto governor picks it per device).
+- Self-hosted fonts (`@fontsource`, latin + cyrillic subsets) instead of Google Fonts, `favicon.ico`, a web manifest and a static `404.html`; hashed `.woff2` files get the immutable cache header.
 - SEO and sharing: the language lives in the URL (`/` ru, `/en/`, `/fr/`; path > `?lang` > saved choice), switching language updates the address, `<html lang>`, canonical and share tags. `npm run build` now runs `scripts/prerender.ts`, which writes a separate `index.html` per language with its own title/description/Open Graph text, `hreflang` alternates, JSON-LD (WebSite + WebApplication) and the history text inside `#root` for crawlers. The sitemap lists all three URLs with alternates.
 
 ### Changed

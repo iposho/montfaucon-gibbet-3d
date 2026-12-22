@@ -25,15 +25,13 @@ than another effect**.
 
 ## Next
 
-- **SEO & sharing (language URLs, hreflang, JSON-LD, prerendered text: done):** still open — deep links to views
-  (e.g. `#crypt`), persisted time of day / quality tier, per-view share images.
+- **SEO & sharing (language URLs, hreflang, JSON-LD, prerendered text: done):** deep links and persisted time of day also done; still open — per-view share images.
 - **Load weight (~8 MB after the 1K ground/road and meshopt skull):** KTX2/Basis for the remaining 2K sets, lazy-load the door FBX and other heavy assets.
 - **Cheaper rendering:** SMAA/TAA instead of MSAA on the HDR targets; bake the stone-shader noise into a texture; try
   half-rate shadows for the far field.
 - **Figures:** folds, hands, hair and secondary cloth motion for the hanged figures (real skinned models would need
   approved CC0 assets).
-- **Quality of life:** visual regression tests (Playwright screenshots of every preset in CI), self-hosted fonts, a
-  custom 404 page, `favicon.ico` and a web manifest.
+- **Quality of life:** visual regression tests (Playwright screenshots of every preset in CI), (self-hosted fonts, 404, favicon.ico and manifest are done).
 
 ## Later
 

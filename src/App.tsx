@@ -6,6 +6,7 @@ import {
   type AtmosphereId,
   type CameraPresetId,
 } from './data/montfauconData';
+import { parseDeepLink, writeDeepLink } from './deepLink';
 import { applyLanguageToHead } from './seoHead';
 import { getInitialLanguage, LOCALES, saveLanguage, type Language } from './data/i18n';
 import type {
@@ -66,6 +67,7 @@ interface SavedSettings {
   showFigures?: boolean;
   windStrength?: number;
   dockCollapsed?: boolean;
+  timeOfDay?: number | null;
 }
 
 function loadSavedSettings(): SavedSettings {
@@ -100,7 +102,7 @@ export default function App() {
   const [showFigures, setShowFigures] = useState(saved.showFigures ?? true);
   const [windStrength, setWindStrength] = useState(saved.windStrength ?? 0.55);
   // Continuous time of day (null = one of the discrete weather presets is in charge)
-  const [timeOfDay, setTimeOfDay] = useState<number | null>(null);
+  const [timeOfDay, setTimeOfDay] = useState<number | null>(saved.timeOfDay ?? null);
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [selectedHotspot, setSelectedHotspot] = useState<ArchitecturalHotspot | null>(null);
   const [dockCollapsed, setDockCollapsed] = useState(saved.dockCollapsed ?? false);
@@ -201,17 +203,24 @@ export default function App() {
         showFigures,
         windStrength,
         dockCollapsed,
+        timeOfDay,
       };
       window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota / private-mode errors
     }
-  }, [atmosphere, cutaway, showHotspots, showBirds, showFigures, windStrength, dockCollapsed]);
+  }, [atmosphere, cutaway, showHotspots, showBirds, showFigures, windStrength, dockCollapsed, timeOfDay]);
 
   // Sync interactive settings into the running Three.js controller without recreating the canvas
   useEffect(() => {
     controllerRef.current?.setAtmosphere(atmosphere);
   }, [atmosphere, sceneReady]);
+
+  // Restore a saved time of day once the scene exists (it overrides the weather preset)
+  useEffect(() => {
+    if (sceneReady && timeOfDay !== null) controllerRef.current?.setTimeOfDay(timeOfDay);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setCutaway(cutaway);
@@ -244,6 +253,7 @@ export default function App() {
     if (!preset) return;
     setActiveCamera(id);
     setSelectedHotspot(null);
+    writeDeepLink(id);
     if (typeof preset.suggestCutaway === 'boolean') {
       setCutaway(preset.suggestCutaway);
     }
@@ -253,6 +263,7 @@ export default function App() {
   const handleSelectHotspot = useCallback((hotspot: ArchitecturalHotspot) => {
     setSelectedHotspot(hotspot);
     setActiveCamera(null);
+    writeDeepLink(hotspot.id);
     if (hotspot.requiresCutaway) {
       setCutaway(true);
     }
@@ -264,6 +275,18 @@ export default function App() {
     const isOn = audioRef.current.toggle();
     setAudioEnabled(isOn);
   }, []);
+
+  // Open the view named in the URL hash (#vault, #crypt, #pillars …) once the scene is ready
+  useEffect(() => {
+    if (!sceneReady) return;
+    const target = parseDeepLink(window.location.hash);
+    if (!target) return;
+    if (target.kind === 'camera') handleSelectCamera(target.id);
+    else {
+      const h = ARCHITECTURAL_HOTSPOTS.find((x) => x.id === target.id);
+      if (h) handleSelectHotspot(h);
+    }
+  }, [sceneReady, handleSelectCamera, handleSelectHotspot]);
 
   // Keyboard shortcuts: H for Zen HUD collapse, 1-7 for camera presets, Escape to close hotspot
   useEffect(() => {
