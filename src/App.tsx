@@ -370,7 +370,7 @@ export default function App() {
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#121316] p-6">
           <div className="max-w-xl rounded-xl border border-white/15 bg-[#181a1e] p-6 text-center">
             <img
-              src="/assets/aistudio/image_8f1935d1.png"
+              src="/assets/model-render.webp"
               alt={locale.webglFallback.imageAlt}
               referrerPolicy="no-referrer"
               className="mx-auto mb-4 max-h-64 w-full rounded-lg object-cover"

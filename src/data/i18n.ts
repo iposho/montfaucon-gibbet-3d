@@ -147,7 +147,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       closeAria: 'Закрыть описание',
     },
     webglFallback: {
-      imageAlt: 'Реконструкция панорамы Монфокона',
+      imageAlt: 'Рендер 3D-модели виселицы Монфокон: П-образная колоннада и лестница',
       title: 'WebGL недоступен в текущем браузере',
       description:
         'Для запуска интерактивной 3D панорамы Монфокона включите аппаратное ускорение WebGL.',
@@ -326,11 +326,11 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           'Вид со стороны открытого четвёртого фасада: массивные распахнутые дубовые ворота в каменной арке, ступени, ведущие на платформу, и придорожный крест на склоне.',
       },
       'recon-overcast': {
-        title: 'Художественная реконструкция панорамы',
-        source: 'Визуальный референс реконструкции',
-        year: 'Реконструкция',
+        title: 'Рендер 3D-модели проекта',
+        source: 'Скриншот интерактивной модели (вид «Гравюра»)',
+        year: '2026',
         description:
-          'Атмосферный вид холма в пасмурную погоду: выветренный известняк, решётка склепа, стаи воронов, каменный крест у дороги и средневековые стены Парижа вдали.',
+          'Кадр из интерактивной 3D-модели: П-образная колоннада из 16 столбов в три яруса на каменном цоколе, открытая лестница с парапетами на стороне входа, придорожный крест и деревни за холмом. Модель построена по плану и разрезу Виолле-ле-Дюка; это иллюстрация проекта, а не исторический источник.',
       },
       'paris-plaque': {
         title: 'Памятная табличка «Histoire de Paris»',
@@ -381,7 +381,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       closeAria: 'Close details',
     },
     webglFallback: {
-      imageAlt: 'Reconstruction of the Gibbet of Montfaucon panorama',
+      imageAlt: 'Render of the 3D model of the Gibbet of Montfaucon: a U-shaped colonnade with its stair',
       title: 'WebGL is unavailable in this browser',
       description:
         'Please enable hardware-accelerated WebGL to explore the interactive 3D panorama of Montfaucon.',
@@ -560,11 +560,11 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           'View facing the open fourth facade: massive opened double oak doors set inside a stone arch, stone steps climbing to the terrace, and the roadside cross on the lower slope.',
       },
       'recon-overcast': {
-        title: 'Atmospheric Panorama Reconstruction',
-        source: 'Visual Reconstruction Reference',
-        year: 'Reconstruction',
+        title: 'Render of the project’s 3D model',
+        source: 'Screenshot of the interactive model (Engraving view)',
+        year: '2026',
         description:
-          'Overcast hilltop reconstruction showing weathered limestone masonry, the iron charnel grille, flocks of ravens, the stone cross by the road, and the walled skyline of medieval Paris.',
+          'A frame from the interactive 3D model: a U-shaped colonnade of 16 pillars in three tiers on a stone podium, the open stair with parapets on the entrance side, the wayside cross and villages beyond the hill. The model follows Viollet-le-Duc’s plan and section; this is an illustration made for the project, not a historical source.',
       },
       'paris-plaque': {
         title: '“Histoire de Paris” Commemorative Plaque',
@@ -615,7 +615,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       closeAria: 'Fermer la notice',
     },
     webglFallback: {
-      imageAlt: 'Restitution du panorama du gibet de Montfaucon',
+      imageAlt: 'Rendu du modèle 3D du gibet de Montfaucon : colonnade en U et son escalier',
       title: 'WebGL est indisponible dans ce navigateur',
       description:
         'Activez l’accélération matérielle WebGL pour explorer le panorama 3D interactif du gibet de Montfaucon.',
@@ -794,11 +794,11 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           'Vue du quatrième côté ouvert : lourdes portes de chêne ouvertes sous un arc de pierre, marches montant vers l’esplanade et croix de chemin en contrebas.',
       },
       'recon-overcast': {
-        title: 'Restitution atmosphérique du panorama',
-        source: 'Référence visuelle de restitution',
-        year: 'Restitution',
+        title: 'Rendu du modèle 3D du projet',
+        source: 'Capture du modèle interactif (vue « Gravure »)',
+        year: '2026',
         description:
-          'Vue de la butte sous un ciel couvert : calcaire patiné par les pluies, grille du caveau, vols de corbeaux, croix de pierre au bord du chemin et remparts du Paris médiéval au loin.',
+          'Image du modèle 3D interactif : colonnade en U de 16 piliers sur trois niveaux au-dessus d’un massif de pierre, escalier ouvert à parapets du côté de l’entrée, croix de chemin et villages derrière la butte. Le modèle suit le plan et la coupe de Viollet-le-Duc ; c’est une illustration du projet, non une source historique.',
       },
       'paris-plaque': {
         title: 'Panneau commémoratif « Histoire de Paris »',

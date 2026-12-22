@@ -32,5 +32,5 @@ Limestone, oak, iron, ground, and road materials are patched via `onBeforeCompil
 
 - `public/assets/readme-hero.jpg` — Hero preview image for the root `README.md`.
 - `public/assets/logo.png` — Heraldic emblem used as app logo, `public/favicon.png`, and `public/apple-touch-icon.png`.
-- `public/assets/og-image.png` — 1200×630 English Open Graph social preview card.
+- `public/assets/og-image.jpg` — 1200×630 Open Graph social preview (render of the 3D model, ~120 KB JPEG, no text so it works for every language).
 - `public/assets/easter-egg-monk.jpg` — Portrait texture for the hooded monk easter egg standing beside the entrance stairs on the upper courtyard.

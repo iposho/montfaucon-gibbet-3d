@@ -43,7 +43,7 @@ Other podium notes: a projecting plinth course at grade, regular coursed ashlar 
 - `image_e290122c.png` — Section and plan of Montfaucon (Viollet-le-Duc, Plate 1)
 - `image_c11429e1.png` — Perspective view from the road (Viollet-le-Duc, Plate 2)
 - `image_c2124ea6.png` — Arched entrance portal and staircase (19th-c. engraving, Lacoste Jeune)
-- `image_8f1935d1.png` — Artistic overcast panorama reconstruction reference
+- ~~`image_8f1935d1.png`~~ — an unattributed generated panorama showing a closed four-sided gallows without a stair; removed (2026-12-22) and replaced by `public/assets/model-render.webp`, a render of this project's own model
 - `image_34e997ff.png` — *Histoire de Paris* commemorative plaque (10th arr., rue de la Grange-aux-Belles)
 
 ## Historiographical Note (Wikipedia / Jean Fouquet vs. Viollet-le-Duc)

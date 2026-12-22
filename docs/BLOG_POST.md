@@ -1,6 +1,6 @@
 # Как я воссоздал средневековый Монфокон в 3D прямо в браузере: история, архитектура и WebGL-фотореализм
 
-![Gibet de Montfaucon — Interactive 3D Historical Panorama](https://monfaucon.kuzyak.in/assets/og-image.png)
+![Gibet de Montfaucon — Interactive 3D Historical Panorama](https://monfaucon.kuzyak.in/assets/og-image.jpg)
 
 **Демо:** [monfaucon.kuzyak.in](https://monfaucon.kuzyak.in)  
 **Стек:** React 19 · TypeScript · Three.js · GLSL · Web Audio API · Tailwind CSS 4 · Vite 8
