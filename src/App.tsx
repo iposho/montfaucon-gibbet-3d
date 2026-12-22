@@ -6,6 +6,7 @@ import {
   type AtmosphereId,
   type CameraPresetId,
 } from './data/montfauconData';
+import { applyLanguageToHead } from './seoHead';
 import { getInitialLanguage, LOCALES, saveLanguage, type Language } from './data/i18n';
 import type {
   LoadProgress,
@@ -120,6 +121,7 @@ export default function App() {
     document.documentElement.lang = language;
     document.title = locale.documentTitle;
     saveLanguage(language);
+    applyLanguageToHead(language);
   }, [language, locale.documentTitle]);
 
   // Direct DOM positioning for 3D-projected hotspot pins so React never re-renders per frame

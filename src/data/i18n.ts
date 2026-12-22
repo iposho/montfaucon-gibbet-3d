@@ -343,7 +343,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
   },
 
   en: {
-    documentTitle: 'Gibbet of Montfaucon — 3D Panorama',
+    documentTitle: 'Montfaucon Gibbet — Interactive 3D Panorama',
     canvasAriaLabel: 'Interactive 3D panorama of the Gibbet of Montfaucon',
     header: {
       title: 'Gibbet of Montfaucon',
@@ -577,7 +577,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
   },
 
   fr: {
-    documentTitle: 'Gibet de Montfaucon — Panorama 3D',
+    documentTitle: 'Gibet de Montfaucon — Panorama 3D interactif',
     canvasAriaLabel: 'Panorama 3D interactif du gibet de Montfaucon',
     header: {
       title: 'Gibet de Montfaucon',
@@ -816,6 +816,9 @@ const STORAGE_KEY = 'montfaucon_lang';
 export function getInitialLanguage(): Language {
   if (typeof window === 'undefined') return 'ru';
   try {
+    // Language in the path (/en/, /fr/) wins: it is what search engines and shared links point to.
+    const pathLang = window.location.pathname.split('/').filter(Boolean)[0];
+    if (pathLang === 'en' || pathLang === 'fr') return pathLang;
     const params = new URLSearchParams(window.location.search);
     const urlLang = params.get('lang');
     if (urlLang === 'ru' || urlLang === 'en' || urlLang === 'fr') {

@@ -25,8 +25,8 @@ than another effect**.
 
 ## Next
 
-- **SEO & sharing:** language in the URL (`/en/`, `/fr/`) with `hreflang`, translated meta tags, static help text in the
-  HTML for crawlers, JSON-LD; deep links to views (e.g. `#crypt`) and persisted time of day / quality tier.
+- **SEO & sharing (language URLs, hreflang, JSON-LD, prerendered text: done):** still open — deep links to views
+  (e.g. `#crypt`), persisted time of day / quality tier, per-view share images.
 - **Load weight (~8 MB after the 1K ground/road and meshopt skull):** KTX2/Basis for the remaining 2K sets, lazy-load the door FBX and other heavy assets.
 - **Cheaper rendering:** SMAA/TAA instead of MSAA on the HDR targets; bake the stone-shader noise into a texture; try
   half-rate shadows for the far field.
