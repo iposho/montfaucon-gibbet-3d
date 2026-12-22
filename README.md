@@ -161,6 +161,11 @@ npm run build
 
 ---
 
+## Roadmap & Changelog
+
+- What shipped and when: [`CHANGELOG.md`](CHANGELOG.md)
+- What comes next, by priority: [`docs/ROADMAP.md`](docs/ROADMAP.md)
+
 ## License
 
 This project is available under the [CC BY-NC-SA 4.0](LICENSE) (Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International) license. Commercial use is not permitted.

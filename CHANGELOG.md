@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to this project are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project has no version numbers yet, so
+entries are grouped by date. Add new work under **Unreleased** and move it under a dated heading when it ships.
+
+## [Unreleased]
+
+_Nothing yet._
+
+## 2026-12-22
+
+### Added
+- **Weather & time:** *Thunderstorm* preset (heavy rain, double-strike lightning with a jagged bolt, sky flash, delayed synthesized thunder) and a continuous time-of-day slider (night → dawn → day → dusk → night).
+- **Night & city:** twinkling stars and a mottled moon disc, glowing windows across distant Paris at night and in storms, chimney smoke tinted by the haze, windmills with turning sails.
+- **Realism:** Khronos Neutral tone mapping with split-toning and chromatic aberration, patchy moss on shaded damp stone, wet clearcoat on oak and iron, sun in-scattering fog, drifting cloud shadows, sky-reflecting puddles, sun-ward self-shadowed cloud lighting, light distance depth-of-field, eye adaptation, rain that soaks the stone gradually and drips from beams and chains.
+- **Living scene:** GPU wind in tree limbs and foliage, walking road travelers, instanced pebbles and mud, five hanged-figure archetypes with cloth relief and rope twist, perched ravens that peck, hop and call, a painted Notre-Dame west facade, contact shadow that hugs the podium footprint.
+- **Audio:** HRTF-spatialised raven caws (synced to the calling bird) and chain creaks, random wind gusts, thunder.
+- **Tools:** `P` FPS / draw-call overlay, `B` automated benchmark across all presets, `G` per-effect GPU cost breakdown, `Q` quality override, dev-only `window.__mf`.
+- **Quality:** adaptive 5-tier governor (render scale, MSAA, depth-of-field, GTAO, sun shafts, bloom, stone-shader detail) with a slow-frame fast path.
+- **Site:** `robots.txt`, `sitemap.xml`, canonical link, Russian meta description, `CHANGELOG.md`.
+- **Textures (Poly Haven CC0, 1K WebP):** `worn_plaster_wall`, `roof_slates_02`, `castle_brick_02_white`, `clay_roof_tiles_02`.
+
+### Changed
+- **Distant Paris** pushed back from 150 to ~261 m with a flat plain, a 760 m terrain, 420 m sky dome and aerial-perspective haze; the city layout no longer overlaps the wall, towers, cathedral or itself; gabled roofs replace pyramids.
+- **Camera:** polar-angle limit relaxed (0.495π → 0.62π) so Panorama, Engraving and Road land on their coordinates instead of being lifted 5–9 m; *На Париж* and the Paris marker now actually face the city; portrait screens keep a usable horizontal field of view.
+- **Stairs:** newel piers and parapet flanks are dressed with the same instanced ashlar as the podium; grass tufts rebuilt as curved lit blades.
+- **History texts (RU/EN/FR)** softened and corrected per the audit: Fulco name, Marigny attribution and the 1416 16-pillar portico, Pierre Rémy repairs, podium dimensions, Jean de Montagu, plaques and the 1954 find, Villon; Olivier le Daim added.
+- **Torches** use a softer warm-white light so stone is not brick-red at night under Neutral tone mapping.
+- Ossuary GLBs and the easter-egg portrait load ~6 s after start-up; `THREE.Clock` replaced by `THREE.Timer`.
+- GitHub button now links to the real repository; archive and engraving controls have translated accessible names; the control dock is hidden without WebGL.
+
+### Performance
+- Static meshes merged per material (`mergeStatic.ts`): ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls per frame.
+- Stone-shader distance LOD and `uDetail` tiers, quarter-resolution bloom (skipped in plain overcast), vault fill light only in cutaway mode.
+
+### Security
+- `esbuild` 0.27.x → 0.28.2 (Dependabot alert #1, low), `vite` 8.4.5; `npm audit` reports 0 vulnerabilities.
+
+## 2026-12-21
+
+### Added
+- Poly Pizza GLB ravens, ossuary skulls / bones / skeletons and a hooded traveler; PBR-textured medieval cellar door.
+- Aspect-dependent weathering, rain wetness, arris wear, torch soot, ochre limestone variation, layered iron rust, distance-culled POM, coiled chains and rope by hatch C.
+
+### Changed
+- Open stairwell cut into the deck and stair cheeks sealed; pointed arch fitted to the crypt door; hatch shaft, vent window and cone mound refined.
+- 2K PBR maps converted from JPG to WebP (19.5 MB → 10.6 MB); GTAO at 65 % / 8 samples; scene lazy-loaded; half-res sun shafts, reactive shadows, 1K mobile textures.
+- All project documentation translated to English.

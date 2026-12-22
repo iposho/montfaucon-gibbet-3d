@@ -1,33 +1,56 @@
 # Roadmap — Gibet de Montfaucon 3D
 
-## Completed
+What shipped is recorded in [`CHANGELOG.md`](../CHANGELOG.md). This file is only about what comes next, ordered by
+priority. Move an item to the changelog once it is done; add new ideas at the bottom of the right section.
 
-- [x] 3D reconstruction of Montfaucon with instanced limestone masonry (3 chipped-block variants + micro-jitter), 16 pillars (9.8 m), 3 equal-height tiers of oak crossbeams, underground ossuary (`B`), and charnel hatch (`C`)
-- [x] Historical verification against Sauval, Viollet-le-Duc, and Wikipedia (`14.4 × 12.4 m`, total height `14.4 m`), horizontal beams without diagonal braces, 1 centered chain/figure per bay, and open stairwell leading cleanly onto the upper courtyard
-- [x] Entrance portal & ironwork: 3D ashlar cladding, overhanging cornice, prominent keystone, arched oak doors with forged hinges/rivets/rings/bolt, stone threshold, beam corbels, and portal bounce light
-- [x] Ossuary interior (`B`): dusty debris mound beneath hatch `C`, instanced bones/skulls, shrouded silhouettes, interior door hardware, and soft feathered daylight shafts from the western grate
-- [x] Hybrid PBR pipeline: procedural 1024×1024 maps + 2K scanned Poly Haven CC0 sets (`limestone`, `wood`, `iron`, `ground`, `road`, `paris_wall`, `paris_roof`)
-- [x] Outdoor sky-driven PMREM IBL with cloud breaks + 2-layer clouds with Mie silver-lining scattering
-- [x] Post-processing (`EffectComposer`): 4× MSAA HDR target, `GTAOPass` (0.65× resolution, 8 samples), screen-space volumetric sun/moon shafts (`SunShaftsShader`), restrained `UnrealBloomPass`, film grain/vignette, split-toning and radial chromatic aberration, and `OutputPass` (`NeutralToneMapping` (Khronos PBR Neutral; `?tm=aces|agx` for A/B))
-- [x] World-space weathering GLSL (`realismShaders.ts`): anti-tiling macro-noise, aspect-dependent sun/north weathering, dynamic wetness roughness, local arris edge wear, under-cornice & pillar-base grime, rust streaks, torch soot plumes, *Caloplaca* lichen, worn staircase treads, wet puddles, distance-culled POM (`< 18 m`), and valley height-fog
-- [x] Living surroundings (`atmosphereEffects.ts`, `surroundings.ts`): 1850/750 GPU-swayed instanced grass tufts, wind dust, torch embers/glow halos, ravens perched across all 3 beam tiers, rubble, roadside stakes, cart wheel, and monk easter egg
-- [x] **Engraving Comparison Overlay** with opacity slider and automatic camera flight
-- [x] Performance & production: staged trilingual loader with parallel texture downloads, reactive 2048² shadows, `visibilitychange` background pause, viewport/hotspot caching, Vite code-splitting (`three-core` / `react-vendor`), Vercel HTTP caching (`vercel.json`), `localStorage` settings persistence, mobile adaptation (`dvh`, safe-area, scrollable chips, mobile GPU profile), logo/favicon/OG-image, and deployment to Vercel + Cloudflare (`https://monfaucon.kuzyak.in`)
-- [x] 7 camera presets, 5 atmosphere presets (plus a continuous time of day), 8 interactive markers (`RU` / `EN` / `FR`), archive modal, unit tests (`npm test`), and English documentation
-- [x] Realism pass: Khronos Neutral tone mapping with split-toning and chromatic aberration, patchy moss on shaded damp stone, wet clearcoat on oak and iron, sun in-scattering fog, drifting cloud shadows, sky-reflecting puddles, volumetric-style cloud lighting
-- [x] Living scene: GPU wind in tree limbs and foliage, chimney smoke over Paris, walking road travelers, instanced pebbles and mud patches, rope-twisting hanged figures in five archetypes with cloth relief, painted Notre-Dame west facade
-- [x] Weather: *Thunderstorm* preset (heavy rain, lightning bolts, sky flash, delayed synthesized thunder) and a continuous time-of-day slider (night → dawn → day → dusk → night)
-- [x] Spatial Web Audio: HRTF raven caws and chain creaks, random wind gusts, thunder
-- [x] Performance: static meshes merged per material (`mergeStatic.ts`) — ~3040 → ~500 scene objects, ~1200–1800 → ~440–640 draw calls; adaptive 5-tier quality governor; quarter-res bloom; stone-shader distance LOD; distance-only depth-of-field
-- [x] Profiling tools: `P` overlay, `B` automated benchmark, `G` per-effect cost breakdown, `Q` quality override
+## Where we are
 
----
+A complete, historically grounded 3D reconstruction with 7 camera views, 5 weather presets plus a continuous time of
+day, 8 annotated markers in three languages, an archive, an engraving overlay, spatial procedural audio, an adaptive
+quality governor and built-in profiling tools. Realism work (materials, atmosphere, living details, a far Paris
+backdrop) has reached the point where **measured performance on real hardware and trustworthy presentation matter more
+than another effect**.
 
-## Future Ideas
+## Now (do first)
 
-- [ ] **Perf baseline:** record `B` (and `G`) tables on a real GPU at fixed tier 0 (`Q` once) so each future effect can be costed; aim for a steady 60 fps on the auto tier of a mid-range laptop
-- [ ] **Cheaper antialiasing:** replace MSAA on the HDR targets with SMAA/TAA, and bake or cache the stone-shader noise into a 3D/2D noise texture
-- [ ] **Screen-space or planar reflections** for puddles (currently sky IBL only) and rain splashes / ripples
-- [ ] **Visual regression tests:** Playwright screenshots of key camera presets in CI
-- [ ] **Interactive audio cues:** Subtle footsteps / creaking gate audio when flying to the Entrance or Road presets
-- [ ] **Persisted time of day and quality tier** in `localStorage`; smooth crossfade of the sky environment map during the time-of-day slider
+1. **Real-GPU performance baseline.** Run `Q` once (fixed tier 0), then `B` and `G` on a normal desktop with the tab
+   visible, and store the tables (e.g. in `docs/perf/`). Everything below that adds GPU work should be costed against
+   it; the target is a steady 60 fps on the auto tier of a mid-range laptop. The last user-measured run was 14–18 fps at
+   tier 0 and 34–46 fps at tier 2.
+2. **Replace misleading images.** The no-WebGL fallback, *Plate 04 — artistic reconstruction* and the Open Graph image
+   show a closed four-sided gallows without a stair; the model and Viollet-le-Duc show a U-shaped colonnade with a stair.
+   Use renders of our own model (the *Engraving* view works well), keep the OG image ≤ 300 KB with one version per language,
+   and label Plate 04 as an illustration not based on the plans (or remove it).
+3. **Source the history texts.** Corrections from the audit are in, but they were not independently checked against the
+   FR/EN Wikipedia articles. Verify each claim and add a source link per statement.
+4. **Real-device pass.** Test a real phone (portrait FOV, touch controls, quality tier it settles on) and a second
+   desktop GPU. Check the engraving overlay alignment (it flies to the *Road* view) after the camera-limit change.
+
+## Next
+
+- **SEO & sharing:** language in the URL (`/en/`, `/fr/`) with `hreflang`, translated meta tags, static help text in the
+  HTML for crawlers, JSON-LD; deep links to views (e.g. `#crypt`) and persisted time of day / quality tier.
+- **Load weight (~14.7 MB today):** ground and road at 1K or KTX2/Basis (UASTC for normals), Draco or meshopt for
+  `skull.glb`, lazy-load the remaining heavy assets.
+- **Cheaper rendering:** SMAA/TAA instead of MSAA on the HDR targets; bake the stone-shader noise into a texture; try
+  half-rate shadows for the far field.
+- **Figures:** folds, hands, hair and secondary cloth motion for the hanged figures (real skinned models would need
+  approved CC0 assets).
+- **Quality of life:** visual regression tests (Playwright screenshots of every preset in CI), self-hosted fonts, a
+  custom 404 page, `favicon.ico` and a web manifest.
+
+## Later
+
+- Reflections in puddles (screen-space or planar) and rain splashes / ripples; flame shader and heat shimmer for torches.
+- The Seine, Montmartre / Belleville ridges, carts and people on the Paris road; footsteps and gate cues when flying to
+  the Entrance and Road views; a smooth crossfade of the sky environment map during the time-of-day slider.
+- Dependency upgrades that need a visual check: `three` 0.188, `lucide-react` 1.x.
+- A note in the help text that Paris is drawn closer than the ~3.5 km it really was (the scene is compressed for framing).
+
+## Known gaps & risks
+
+- Audio, raven behaviour, drips, eye adaptation and the thunderstorm were verified by code and screenshots, not by ear or
+  by eye on a real display.
+- The browser preview in this environment is a shared, often overloaded GPU; its fps numbers are only relative.
+- OrbitControls keeps the look-at target within 92 m of the camera, so far-away targets (Paris) must be aimed ~80 m
+  ahead along the line to the subject.
