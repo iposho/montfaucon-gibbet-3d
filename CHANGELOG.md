@@ -14,6 +14,7 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 - SEO and sharing: the language lives in the URL (`/` ru, `/en/`, `/fr/`; path > `?lang` > saved choice), switching language updates the address, `<html lang>`, canonical and share tags. `npm run build` now runs `scripts/prerender.ts`, which writes a separate `index.html` per language with its own title/description/Open Graph text, `hreflang` alternates, JSON-LD (WebSite + WebApplication) and the history text inside `#root` for crawlers. The sitemap lists all three URLs with alternates.
 
 ### Changed
+- `lucide-react` 0.546 → 1.95 (no code changes needed; build, tests and all seven e2e views pass). `three` stays at 0.187: 0.188 removed `GTAOPass`, which the post-processing chain depends on.
 - Load weight: ground and road PBR sets always load from `textures/1k` (was 2K on desktop, ≈7.8 MB → ≈1.8 MB for the pair), and `skull.glb` is meshopt-compressed (676 KB → 304 KB; decoder registered on the GLTFLoader). ≈6.4 MB less to download in total.
 - The WebGL fallback, *Plate 04* and the Open Graph image no longer show the unattributed closed four-sided gallows: they are now captures of the project's own model (*Engraving* view, U-shaped colonnade with the open stair). `model-render.webp` (112 KB) serves the fallback and Plate 04, `og-image.jpg` is 1200×630 / 120 KB (was a 1.1 MB PNG). Plate 04 is labelled in RU/EN/FR as an illustration of this project, not a historical source.
 

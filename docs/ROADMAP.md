@@ -38,7 +38,7 @@ than another effect**.
 - Reflections in puddles (screen-space or planar) and rain splashes / ripples; flame shader and heat shimmer for torches.
 - The Seine, Montmartre / Belleville ridges, carts and people on the Paris road; footsteps and gate cues when flying to
   the Entrance and Road views; a smooth crossfade of the sky environment map during the time-of-day slider.
-- Dependency upgrades that need a visual check: `three` 0.188, `lucide-react` 1.x.
+- `three` ≥ 0.188 is blocked: it removed the WebGL `GTAOPass` (only the WebGPU/TSL `GTAONode` is left), which our post-processing chain uses. Moving on means either a custom WebGL AO pass or a WebGPU renderer migration; stay on 0.187 until then.
 - A note in the help text that Paris is drawn closer than the ~3.5 km it really was (the scene is compressed for framing).
 
 ## Known gaps & risks
