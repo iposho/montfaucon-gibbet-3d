@@ -12,6 +12,8 @@ export interface SharedRealismUniforms {
   uSunFogStrength: { value: number };
   /** 0..1 darkening of terrain under drifting cloud shadows. */
   uCloudShadow: { value: number };
+  /** 1 = full weathering detail, 0.5 = no fine layers / parallax, 0 = macro variation only. */
+  uDetail: { value: number };
 }
 
 export function createSharedRealismUniforms(): SharedRealismUniforms {
@@ -25,6 +27,7 @@ export function createSharedRealismUniforms(): SharedRealismUniforms {
     uSunFogColor: { value: new THREE.Color(0xffe2b0) },
     uSunFogStrength: { value: 0.2 },
     uCloudShadow: { value: 0 },
+    uDetail: { value: 1 },
   };
 }
 
@@ -140,6 +143,7 @@ export function applyRealismShaderPatch(
       shader.uniforms.uMfTime = heightFog.uTime;
       shader.uniforms.uMfCloudShadow = heightFog.uCloudShadow;
     }
+    shader.uniforms.uMfDetail = heightFog ? heightFog.uDetail : { value: 1 };
 
     // Vertex: export world position, world normal & local position (for edge-wear arris abrasion)
     shader.vertexShader = shader.vertexShader
@@ -185,6 +189,7 @@ export function applyRealismShaderPatch(
       uniform float uMfParallaxDepth;
       uniform float uMfLayeredRust;
       uniform float uMfWetRuts;
+      uniform float uMfDetail;
       ${
         heightFog
           ? `uniform float uHeightFogDensity;
@@ -207,7 +212,7 @@ export function applyRealismShaderPatch(
       `#include <map_fragment>
       #ifdef USE_MAP
         #ifdef USE_AOMAP
-          if (uMfParallaxDepth > 0.001) {
+          if (uMfParallaxDepth > 0.001 && uMfDetail > 0.75) {
             float mfPomDist = length(cameraPosition - vMfWorldPos);
             if (mfPomDist < 18.0) {
               float mfPomFade = 1.0 - smoothstep(10.0, 18.0, mfPomDist);
@@ -235,19 +240,19 @@ export function applyRealismShaderPatch(
       // Distance LOD: high-frequency layers are sub-pixel (and alias) far away, so skip them there
       float mfDist = length(cameraPosition - vMfWorldPos);
       float mfMacro = mfNoise3(vMfWorldPos * uMfMacroScale);
-      float mfDetail = mfNoise3(vMfWorldPos * (uMfMacroScale * 3.1));
+      float mfDetail = uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * (uMfMacroScale * 3.1)) : 0.5;
       float mfBlend = (mfMacro * 0.68 + mfDetail * 0.32) - 0.5;
       diffuseColor.rgb *= (1.0 + mfBlend * uMfMacroStrength * 2.0);
 
       if (uMfGroundDamp > 0.001) {
         float dampMask = (1.0 - smoothstep(-0.2, 2.3, vMfWorldPos.y)) * uMfGroundDamp;
-        float dampNoise = smoothstep(0.25, 0.78, mfNoise3(vMfWorldPos * 0.55));
+        float dampNoise = smoothstep(0.25, 0.78, uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 0.55) : 0.5);
         float damp = dampMask * (0.55 + 0.45 * dampNoise);
         // Darken damp limestone & add subtle olive-moss tint near base
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.68, 0.72, 0.62), damp * 0.75);
       }
 
-      if (uMfRainStreaks > 0.001) {
+      if (uMfRainStreaks > 0.001 && uMfDetail > 0.25) {
         float verticalFace = 1.0 - smoothstep(0.2, 0.65, abs(vMfWorldNormal.y));
         float streak = mfNoise3(vec3(vMfWorldPos.x * 1.45, vMfWorldPos.y * 0.18, vMfWorldPos.z * 1.45));
         float streakMask = smoothstep(0.54, 0.85, streak) * verticalFace * uMfRainStreaks;
@@ -258,7 +263,7 @@ export function applyRealismShaderPatch(
         float tier2 = smoothstep(10.7, 10.3, vMfWorldPos.y) * smoothstep(8.8, 10.4, vMfWorldPos.y);
         float tier3 = smoothstep(13.8, 13.4, vMfWorldPos.y) * smoothstep(11.9, 13.5, vMfWorldPos.y);
         float tierMask = clamp(tier1 + tier2 + tier3, 0.0, 1.0) * verticalFace * uMfRainStreaks;
-        if (tierMask > 0.01 && mfDist < 55.0) {
+        if (tierMask > 0.01 && mfDist < 55.0 && uMfDetail > 0.75) {
           float rustNoise = smoothstep(0.42, 0.82, mfNoise3(vec3(vMfWorldPos.x * 2.6, vMfWorldPos.y * 0.35, vMfWorldPos.z * 2.6)));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.76, 0.64, 0.52), tierMask * rustNoise * 0.45);
         }
@@ -266,7 +271,7 @@ export function applyRealismShaderPatch(
 
       if (uMfEdgeWear > 0.001) {
         // Subtle weathered pale limestone edge highlight & porous micro-pitting contrast
-        float pore = mfDist < 24.0 ? (mfNoise3(vMfWorldPos * 14.0) - 0.5) * (1.0 - smoothstep(14.0, 24.0, mfDist)) : 0.0;
+        float pore = (mfDist < 24.0 && uMfDetail > 0.75) ? (mfNoise3(vMfWorldPos * 14.0) - 0.5) * (1.0 - smoothstep(14.0, 24.0, mfDist)) : 0.0;
         float topWeather = smoothstep(0.35, 0.9, vMfWorldNormal.y) * uMfEdgeWear;
         diffuseColor.rgb *= (1.0 + pore * 0.09 * uMfEdgeWear + topWeather * 0.08);
 
@@ -276,18 +281,18 @@ export function applyRealismShaderPatch(
         diffuseColor.rgb *= (1.0 + mfEdge * 0.09 * uMfEdgeWear);
 
         // Richer Lutetian limestone ochre vs cool grey variation
-        float mfOchre = smoothstep(0.45, 0.8, mfNoise3(vMfWorldPos * 0.42 + vec3(2.1, 0.5, 7.3)));
+        float mfOchre = smoothstep(0.45, 0.8, uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 0.42 + vec3(2.1, 0.5, 7.3)) : 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.0, 0.9), mfOchre * 0.32 * uMfEdgeWear);
 
         // Ochre-grey European limestone lichen (Caloplaca) on sun/rain-exposed top faces & cornice
-        if (topWeather > 0.01 && mfDist < 45.0) {
+        if (topWeather > 0.01 && mfDist < 45.0 && uMfDetail > 0.75) {
           float lichenPatch = smoothstep(0.62, 0.84, mfNoise3(vMfWorldPos * 2.4 + vec3(4.2, 0.0, 1.7)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.62, 0.44), lichenPatch * topWeather * 0.38);
         }
 
         // Pale weathered mineral & bird-roost streaks near the top of the 16 pillars (y ~ 13.5..14.4)
         float capZone = smoothstep(13.3, 14.25, vMfWorldPos.y) * (1.0 - smoothstep(0.3, 0.75, abs(vMfWorldNormal.y)));
-        if (capZone > 0.01 && mfDist < 60.0) {
+        if (capZone > 0.01 && mfDist < 60.0 && uMfDetail > 0.75) {
           float capStreak = smoothstep(0.55, 0.85, mfNoise3(vec3(vMfWorldPos.x * 3.2, vMfWorldPos.y * 0.45, vMfWorldPos.z * 3.2)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.77, 0.72), capZone * capStreak * 0.28 * uMfEdgeWear);
         }
@@ -303,8 +308,8 @@ export function applyRealismShaderPatch(
             float mfRainDark = uMfWetness * smoothstep(0.15, 0.85, mfNoise3(vMfWorldPos * 0.28));
             diffuseColor.rgb *= (1.0 - mfRainDark * 0.14 * uMfGroundDamp);
             // Moss: patchy growth on shaded/north faces, densest near the ground and after rain
-            float mfMossNoise = mfNoise3(vMfWorldPos * 1.05 + vec3(8.1, 1.3, 3.7));
-            float mfMossFine = mfDist < 32.0 ? mfNoise3(vMfWorldPos * 6.0) : 0.5;
+            float mfMossNoise = uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 1.05 + vec3(8.1, 1.3, 3.7)) : 0.0;
+            float mfMossFine = (mfDist < 32.0 && uMfDetail > 0.75) ? mfNoise3(vMfWorldPos * 6.0) : 0.5;
             float mfMossMask = smoothstep(0.58, 0.8, mfMossNoise + (mfMossFine - 0.5) * 0.18);
             float mfMossLow = mix(0.25, 1.0, 1.0 - smoothstep(0.4, 3.6, vMfWorldPos.y));
             float mfMossDamp = mix(0.35, 1.0, mfNorthMask) * (0.35 + uMfWetness * 0.9);

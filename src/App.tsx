@@ -268,6 +268,8 @@ export default function App() {
         controllerRef.current?.togglePerfOverlay();
       } else if (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И') {
         void controllerRef.current?.runBenchmark();
+      } else if (e.key === 'g' || e.key === 'G' || e.key === 'п' || e.key === 'П') {
+        void controllerRef.current?.runCostBreakdown();
       } else if (e.key === 'q' || e.key === 'Q' || e.key === 'й' || e.key === 'Й') {
         controllerRef.current?.cycleQuality();
       } else if (e.key === 'Escape') {

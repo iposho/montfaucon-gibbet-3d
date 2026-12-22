@@ -410,9 +410,10 @@ export function createPostProcessingRig(
   dofPass.uniforms.uTexel.value.set(1 / Math.max(1, width * pixelRatio), 1 / Math.max(1, height * pixelRatio));
   composer.addPass(dofPass);
 
-  // Restrained bloom at half resolution (4x faster & softer natural halo)
+  // Restrained bloom at quarter resolution: the glow is blurry by nature, and the 5-mip blur chain
+  // was a measurable share of the frame at half resolution
   const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5))),
+    new THREE.Vector2(Math.max(1, Math.floor(width * 0.25)), Math.max(1, Math.floor(height * 0.25))),
     0.14,
     0.55,
     0.92,
@@ -437,8 +438,8 @@ export function createPostProcessingRig(
     const [gw, gh] = gtaoDimensions(w, h);
     gtaoPass.setSize(gw, gh);
     bloomPass.setSize(
-      Math.max(1, Math.floor(w * pixelRatio * 0.5)),
-      Math.max(1, Math.floor(h * pixelRatio * 0.5)),
+      Math.max(1, Math.floor(w * pixelRatio * 0.25)),
+      Math.max(1, Math.floor(h * pixelRatio * 0.25)),
     );
   };
 

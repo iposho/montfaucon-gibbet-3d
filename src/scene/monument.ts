@@ -27,6 +27,8 @@ export interface MonumentBuildResult {
   setTorchesActive: (active: boolean) => void;
   perchPoints: THREE.Vector3[];
   setFiguresVisible: (visible: boolean) => void;
+  /** The ossuary fill light is only needed in cutaway mode; off it saves a light per fragment. */
+  setVaultLightActive: (active: boolean) => void;
   update: (
     elapsed: number,
     delta: number,
@@ -1153,6 +1155,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   const vaultFillLight = new THREE.PointLight(0xd9b382, 1.4, 13, 1.8);
   vaultFillLight.position.set(0, 2.6, CZ);
+  vaultFillLight.visible = false; // enabled only while the cutaway reveals the vault
   vaultGroup.add(vaultFillLight);
 
   // Museum-grade ossuary (charnier) remains beneath central hatch C (matching Viollet-le-Duc's section)
@@ -2384,6 +2387,9 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
       }
     },
     perchPoints,
+    setVaultLightActive: (active: boolean) => {
+      vaultFillLight.visible = active;
+    },
     setFiguresVisible: (visible: boolean) => {
       figuresVisible = visible;
       for (let i = 0; i < hangedFigures.length; i++) {

@@ -45,13 +45,15 @@ interface QualityTier {
   gtao: boolean;
   shafts: boolean;
   bloom: boolean;
+  /** Stone weathering shader detail (see SharedRealismUniforms.uDetail). */
+  detail: number;
 }
 const QUALITY_TIERS: QualityTier[] = [
-  { dpr: 1.5, msaa: 4, dof: true, gtao: true, shafts: true, bloom: true },
-  { dpr: 1.25, msaa: 4, dof: false, gtao: true, shafts: true, bloom: true },
-  { dpr: 1.0, msaa: 2, dof: false, gtao: true, shafts: true, bloom: true },
-  { dpr: 1.0, msaa: 2, dof: false, gtao: false, shafts: false, bloom: true },
-  { dpr: 0.8, msaa: 0, dof: false, gtao: false, shafts: false, bloom: false },
+  { dpr: 1.5, msaa: 4, dof: true, gtao: true, shafts: true, bloom: true, detail: 1 },
+  { dpr: 1.25, msaa: 4, dof: false, gtao: true, shafts: true, bloom: true, detail: 1 },
+  { dpr: 1.0, msaa: 2, dof: false, gtao: true, shafts: true, bloom: true, detail: 0.5 },
+  { dpr: 1.0, msaa: 2, dof: false, gtao: false, shafts: false, bloom: true, detail: 0.5 },
+  { dpr: 0.8, msaa: 0, dof: false, gtao: false, shafts: false, bloom: false, detail: 0 },
 ];
 
 export interface ProjectedHotspot {
@@ -895,6 +897,64 @@ export class MontfauconSceneController {
     return report;
   }
 
+  /**
+   * GPU cost breakdown at the current camera and quality tier: re-measures the frame time with one
+   * feature disabled at a time. Press G; takes ~40 s. Larger "saved" values = bigger savings.
+   */
+  public async runCostBreakdown(): Promise<string> {
+    if (this.benchRunning || !this.postFx || !this.perf) return '';
+    this.benchRunning = true; // also pauses the quality governor
+    const tier = this.qualityTier;
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+    const measure = async (label: string, apply: () => void, warmup = 2600): Promise<[string, number]> => {
+      this.applyQualityTier(tier); // back to the baseline of this tier
+      apply();
+      this.perf?.showReport(`cost breakdown… ${label}`, 120000);
+      await wait(warmup);
+      this.benchSink = [];
+      await wait(3000);
+      const frames = this.benchSink ?? [];
+      this.benchSink = null;
+      // Median, not mean: one shader-compile / reallocation hitch must not skew a variant
+      const sorted = [...frames].sort((a, b) => a - b);
+      const avg = sorted.length ? sorted[Math.floor(sorted.length / 2)] : NaN;
+      return [label, avg];
+    };
+    const fx = this.postFx;
+    const rows: [string, number][] = [];
+    try {
+      rows.push(await measure('baseline', () => {}, 5000));
+      rows.push(await measure('no depth of field', () => fx.setFeatures({ dof: false })));
+      rows.push(await measure('no GTAO (+DoF)', () => fx.setFeatures({ gtao: false })));
+      rows.push(await measure('no sun shafts', () => fx.setFeatures({ shafts: false })));
+      rows.push(await measure('no bloom', () => fx.setFeatures({ bloom: false })));
+      rows.push(await measure('MSAA off', () => fx.setMsaa(0)));
+      rows.push(await measure('stone detail 0', () => (this.realismUniforms.uDetail.value = 0)));
+      rows.push(
+        await measure('render scale x0.7', () => {
+          const dpr = this.renderer.getPixelRatio() * 0.7;
+          this.renderer.setPixelRatio(dpr);
+          this.renderer.setSize(this.viewportWidth, this.viewportHeight);
+          fx.setPixelRatio(dpr, this.viewportWidth, this.viewportHeight);
+        }),
+      );
+      rows.push(await measure('baseline (again)', () => {}));
+    } finally {
+      this.applyQualityTier(tier);
+      this.benchRunning = false;
+    }
+    const base = rows[0][1];
+    const lines = rows.map(([label, ms]) => {
+      if (Number.isNaN(ms)) return `${label.padEnd(20)} no frames (tab hidden?)`;
+      const saved = label.startsWith('baseline') ? '' : `  saved ${(base - ms).toFixed(1)} ms (${(((base - ms) / base) * 100).toFixed(0)}%)`;
+      return `${label.padEnd(20)} ${ms.toFixed(1).padStart(5)} ms ${(1000 / ms).toFixed(0).padStart(3)} fps${saved}`;
+    });
+    const report = [`cost breakdown, tier ${tier}, ${this.viewportWidth}x${this.viewportHeight}`, ...lines].join('\n');
+    console.info(`[Montfaucon] ${report}`);
+    this.perf.showReport(report);
+    return report;
+  }
+
   /** World positions of the hanging chains/ropes, used as spatial audio sources. */
   public getChainPositions(): { x: number; y: number; z: number }[] {
     return this.monument ? this.monument.swayingChains.map((c) => c.pivot.position) : [];
@@ -911,6 +971,7 @@ export class MontfauconSceneController {
     this.postFx.setPixelRatio(dpr, this.viewportWidth, this.viewportHeight);
     this.postFx.setMsaa(t.msaa);
     this.postFx.setFeatures({ dof: t.dof, gtao: t.gtao, shafts: t.shafts, bloom: t.bloom });
+    this.realismUniforms.uDetail.value = t.detail;
     this.hasLastCam = false;
     this.shadowDirty = true;
     this.qualityFrames = 0;
@@ -1025,6 +1086,10 @@ export class MontfauconSceneController {
   public setCutaway(enabled: boolean): void {
     if (this.cutawayEnabled === enabled) return;
     this.cutawayEnabled = enabled;
+    this.monument?.setVaultLightActive(enabled);
+    if (this.renderer && this.scene && !this.isSoftwareGl) {
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => {});
+    }
     // The cutaway wall animates for ~1.5 s; keep refreshing shadows while it slides
     this.cutawayShadowTime = 1.5;
   }
@@ -1350,7 +1415,8 @@ export class MontfauconSceneController {
     this.postFx?.setLowQuality(this.pointerInteracting || this.isTransitioning);
     if (this.postFx) {
       const bloomStrength =
-        currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0.11;
+        // Plain overcast daylight has nothing worth blooming: skip the whole bloom chain there
+        currentAtmo.torchIntensity > 0 ? 0.22 : currentAtmo.id === 'dusk' ? 0.16 : 0;
       this.postFx.update(this.elapsed, bloomStrength, this.updateSunShafts(currentAtmo));
       this.postFx.render();
     } else {
