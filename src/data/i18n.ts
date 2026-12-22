@@ -165,8 +165,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         'Монфокон (фр. Gibet de Montfaucon) — крупнейшая и самая известная королевская виселица (fourches patibulaires) средневекового Парижа и всего Королевства Франция. Монументальное каменное сооружение возвышалось на холме к северо-востоку от городских стен — примерно в 150 метрах от нынешней площади Полковника Фабьена в X округе Парижа.',
       specsTitle: 'Архитектурные параметры (по Совалю и Виолле-ле-Дюку)',
       specs: [
-        { label: 'Основание (цоколь)', value: 'ок. 14 × 10–12 м (40 × 30 королевских футов)' },
-        { label: 'Высота цоколя', value: '4,6–5 м (ок. 15 футов)' },
+        { label: 'Основание (цоколь)', value: 'ок. 14 × 10 м (по описаниям — около 7 × 6 туазов); в модели 14,4 × 12,4 м' },
+        { label: 'Высота цоколя', value: '4–6 м в зависимости от источника (в модели 4,6 м)' },
         { label: 'Каменные столбы', value: '16 столбов из тёсаного известняка (~10 м)' },
         { label: 'Общая высота', value: 'до 15–16 м над вершиной холма' },
         { label: 'Вместимость', value: 'до 45–60 казнённых в три яруса' },
@@ -181,19 +181,19 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: 'XI–XIII вв.',
           title: 'Первые деревянные виселицы',
           detail:
-            'На холме Монфокон, получившем имя графа Фулькона, возводятся первые деревянные королевские виселицы; при Людовике IX Святом и Филиппе III место становится главным местом казней.',
+            'На холме Монфокон (название, возможно, восходит к некоему графу Фалько или Фульку) возводятся первые деревянные королевские виселицы; при Людовике IX Святом и Филиппе III место становится главным местом казней.',
         },
         {
-          year: '1303–1314',
-          title: 'Каменная перестройка при Филиппе IV Красивом',
+          year: 'после 1303 · 1416',
+          title: 'Каменный монумент и портик на 16 столбах',
           detail:
-            'Камергер и фактический глава финансов Ангерран де Мариньи перестраивает Монфокон в монументальный каменный массив с 16 столбами. По иронии судьбы 30 апреля 1315 года сам Мариньи был повешен на верхнем ярусе Монфокона.',
+            'Каменный монумент появляется вскоре после 1303 года; перестройку традиционно связывают с Ангерраном де Мариньи, но эта атрибуция, возможно, романтизирована. Портик на 16 столбах относят к перестройке 1416 года (обновление — 1425). По иронии судьбы 30 апреля 1315 года сам Мариньи был повешен на Монфоконе.',
         },
         {
-          year: '1325–1328',
-          title: 'Ремонт Пьера Реми',
+          year: '1328',
+          title: 'Казнь Пьера Реми',
           detail:
-            'Казначей Карла IV Красивого Пьер Реми руководит капитальным ремонтом и укреплением столбов, а в мае 1328 года сам оканчивает жизнь на этой виселице.',
+            'Казначей Карла IV Красивого Пьер Реми был повешен на Монфоконе в мае 1328 года. Предание о том, что он ранее руководил ремонтом виселицы, источниками надёжно не подтверждается.',
         },
         {
           year: '1607–1629',
@@ -211,7 +211,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Археологическая находка',
           detail:
-            'Во время строительных работ на улице де ла Гранж-о-Бель (X округ) были обнаружены остатки двух каменных столбов и человеческие кости; сегодня об этом напоминает мемориальная табличка «Histoire de Paris».',
+            'При строительстве гаража по адресу 53, rue de la Grange-aux-Belles (X округ) в 1954 году были обнаружены остатки двух каменных столбов и человеческие кости. О виселице напоминают две таблички «Histoire de Paris» — на улице де Мо и на углу улиц Гранж-о-Бель и Эклюз-Сен-Мартен.',
         },
       ],
       notableTitle: 'Известные казнённые и выставленные в Монфоконе',
@@ -219,13 +219,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { year: '1278', name: 'Пьер де ла Бросс', role: 'Камергер и фаворит короля Филиппа III Смелого' },
         { year: '1315', name: 'Ангерран де Мариньи', role: 'Советник и казначей Филиппа IV Красивого' },
         { year: '1328', name: 'Пьер Реми', role: 'Главный казначей при Карле IV Красивом' },
-        { year: '1409', name: 'Жан де Монтагю', role: 'Великий магистр двора при Карле VI' },
+        { year: '1409', name: 'Жан де Монтагю', role: 'Великий магистр двора при Карле VI (обезглавлен у Шампо, тело выставлено в Монфоконе)' },
+        { year: '1484', name: 'Оливье ле Дэн', role: 'Цирюльник и приближённый Людовика XI' },
         { year: '1527', name: 'Жак де Бон де Самблансе', role: 'Сюринтендант финансов Франциска I' },
         { year: '1572', name: 'Адмирал Гаспар де Колиньи', role: 'Тело выставлено после Варфоломеевской ночи' },
       ],
       literatureTitle: 'В литературе и культуре',
       literatureText:
-        'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой, а также в «Балладе повешенных» Франсуа Вийона.',
+        'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой; традиционно с Монфоконом связывают и «Балладу повешенных» Франсуа Вийона.',
       wikiNote: 'По материалам Википедии и «Словаря французской архитектуры» Э. Виолле-ле-Дюка.',
     },
     cameras: {
@@ -249,7 +250,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Шестнадцать каменных столбов',
         subtitle: 'П-образная колоннада в три яруса',
         description:
-          'Перестроенный в камне в 1303–1314 годах при Ангерране де Мариньи и отремонтированный казначеем Пьером Реми (1325–1328), Монфокон насчитывал 16 массивных столбов из тёсаного известняка высотой около 10 метров. По иронии судьбы оба министра — и Мариньи (1315), и Реми (1328) — были повешены именно здесь.',
+          'Каменный Монфокон, возведённый вскоре после 1303 года (перестройку традиционно связывают с Мариньи) и обновлённый в XV веке, насчитывал 16 массивных столбов из тёсаного известняка высотой около 10 метров. По иронии судьбы оба министра — и Мариньи (1315), и Реми (1328) — были повешены именно здесь.',
         dimensions: '16 столбов · высота ~10 м · 3 яруса',
       },
       beams: {
@@ -398,8 +399,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         'The Gibbet of Montfaucon (French: Gibet de Montfaucon) was the principal royal gallows (fourches patibulaires) of medieval Paris and the Kingdom of France. Standing atop a prominent mound northeast of the city walls—about 150 meters from today’s Place du Colonel-Fabien in the 10th arrondissement—it served as both an execution site and a stark monument of royal justice visible for miles.',
       specsTitle: 'Architectural Specifications (Sauval & Viollet-le-Duc)',
       specs: [
-        { label: 'Masonry Base', value: 'approx. 14 × 10–12 m (40 × 30 royal feet)' },
-        { label: 'Podium Height', value: '4.6–5 m (approx. 15 feet)' },
+        { label: 'Masonry Base', value: 'approx. 14 × 10 m (about 7 × 6 toises per the descriptions); 14.4 × 12.4 m in the model' },
+        { label: 'Podium Height', value: '4–6 m depending on the source (4.6 m in the model)' },
         { label: 'Stone Pillars', value: '16 rough-hewn limestone pillars (~10 m tall)' },
         { label: 'Total Height', value: 'up to 15–16 m above the hilltop' },
         { label: 'Capacity', value: '45–60 suspended bodies across 3 tiers' },
@@ -414,19 +415,19 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '11th–13th c.',
           title: 'Early Wooden Gallows',
           detail:
-            'Named after a Count Faucon, the mound north of Paris first hosted timber royal gallows. Under Louis IX (Saint Louis) and Philip III, it became the primary royal execution ground outside the city.',
+            'Its name possibly derives from a Count Falco or Fulco; the mound north of Paris first hosted timber royal gallows. Under Louis IX (Saint Louis) and Philip III, it became the primary royal execution ground outside the city.',
         },
         {
-          year: '1303–1314',
-          title: 'Stone Reconstruction under Philip IV',
+          year: 'after 1303 · 1416',
+          title: 'Stone Monument and the 16-Pillar Portico',
           detail:
-            'Enguerrand de Marigny, chamberlain and chief minister to Philip IV the Fair, rebuilt Montfaucon as a monumental stone portico with 16 pillars. In a famous twist of fate, Marigny himself was hanged at Montfaucon on April 30, 1315.',
+            'A stone monument appears soon after 1303; its rebuilding is traditionally linked to Enguerrand de Marigny, though that attribution may be romanticised. The 16-pillar portico is dated to the rebuilding of 1416 (renewed in 1425). In a famous twist of fate, Marigny himself was hanged at Montfaucon on April 30, 1315.',
         },
         {
-          year: '1325–1328',
-          title: 'Repairs by Pierre Rémy',
+          year: '1328',
+          title: 'Execution of Pierre Rémy',
           detail:
-            'Royal treasurer Pierre Rémy oversaw structural repairs under Charles IV the Fair—and was himself condemned and hanged on the same gibbet in May 1328.',
+            'Royal treasurer Pierre Rémy under Charles IV the Fair was hanged at Montfaucon in May 1328. The tradition that he earlier oversaw repairs to the gibbet is not reliably supported by the sources.',
         },
         {
           year: '1607–1629',
@@ -444,7 +445,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Archaeological Discovery',
           detail:
-            'Excavations along rue de la Grange-aux-Belles in Paris’s 10th arrondissement uncovered foundations of two stone pillars and skeletal remains. A Parisian historic plaque marks the site today.',
+            'In 1954, construction of a garage at 53 rue de la Grange-aux-Belles (10th arrondissement) uncovered the remains of two stone pillars and human bones. Two “Histoire de Paris” plaques recall the gibbet — on rue de Meaux and at the corner of rue de la Grange-aux-Belles and rue de l’Écluse-Saint-Martin.',
         },
       ],
       notableTitle: 'Notable Historical Figures Hanged or Displayed',
@@ -452,13 +453,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { year: '1278', name: 'Pierre de La Brosse', role: 'Grand Chamberlain and favorite of King Philip III' },
         { year: '1315', name: 'Enguerrand de Marigny', role: 'Chamberlain and minister to Philip IV the Fair' },
         { year: '1328', name: 'Pierre Rémy', role: 'Royal Treasurer under Charles IV the Fair' },
-        { year: '1409', name: 'Jean de Montagu', role: 'Grand Master of France under Charles VI' },
+        { year: '1409', name: 'Jean de Montagu', role: 'Grand Master of France under Charles VI (beheaded at Les Halles, body displayed at Montfaucon)' },
+        { year: '1484', name: 'Olivier le Daim', role: 'Barber and confidant of Louis XI' },
         { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Superintendent of Finances to Francis I' },
         { year: '1572', name: 'Admiral Gaspard de Coligny', role: 'Body hung after the St. Bartholomew’s Day Massacre' },
       ],
       literatureTitle: 'Literary & Cultural Legacy',
       literatureText:
-        'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and inspired François Villon’s “Ballad of the Hanged Men.”',
+        'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and is traditionally linked with François Villon’s “Ballad of the Hanged Men.”',
       wikiNote: 'Compiled from Wikipedia (EN/FR) and Eugène Viollet-le-Duc’s Dictionnaire raisonné.',
     },
     cameras: {
@@ -482,7 +484,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Sixteen Stone Pillars',
         subtitle: 'Three-sided limestone colonnade',
         description:
-          'Rebuilt in masonry around 1303–1314 under Enguerrand de Marigny and repaired by royal treasurer Pierre Rémy (1325–1328), Montfaucon comprised 16 massive rough-hewn limestone pillars rising roughly 10 meters high along three sides of the platform. Ironically, both Marigny (1315) and Rémy (1328) were hanged here themselves.',
+          'Rebuilt in masonry soon after 1303 (traditionally linked to Enguerrand de Marigny) and renewed in the 15th century, Montfaucon comprised 16 massive rough-hewn limestone pillars rising roughly 10 meters high along three sides of the platform. Ironically, both Marigny (1315) and Rémy (1328) were hanged here themselves.',
         dimensions: '16 pillars · ~10 m tall · 3 tiers',
       },
       beams: {
@@ -631,8 +633,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         'Le gibet de Montfaucon était le plus grand et le plus célèbre ensemble de fourches patibulaires des rois de France. Érigé sur une butte au nord-est de Paris — à environ 150 mètres de l’actuelle place du Colonel-Fabien dans le 10e arrondissement — ce monumental édifice de pierre et de bois servait à l’exécution et à l’exposition prolongée des condamnés.',
       specsTitle: 'Caractéristiques architecturales (Sauval et Viollet-le-Duc)',
       specs: [
-        { label: 'Massif de base', value: 'env. 14 × 10–12 m (40 × 30 pieds du roi)' },
-        { label: 'Hauteur du soubassement', value: '4,6 à 5 m (env. 15 pieds)' },
+        { label: 'Massif de base', value: 'env. 14 × 10 m (environ 7 × 6 toises d’après les descriptions) ; 14,4 × 12,4 m dans le modèle' },
+        { label: 'Hauteur du soubassement', value: '4 à 6 m selon les sources (4,6 m dans le modèle)' },
         { label: 'Piliers de pierre', value: '16 piliers de pierre brute (~10 m de haut)' },
         { label: 'Hauteur totale', value: 'jusqu’à 15–16 m au sommet de la butte' },
         { label: 'Capacité', value: '45 à 60 corps exposés sur 3 étages' },
@@ -647,19 +649,19 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: 'XIe–XIIIe s.',
           title: 'Les premières fourches en bois',
           detail:
-            'Sur la butte qui doit son nom à un comte Faucon s’élèvent dès le XIe siècle des fourches patibulaires en bois. Sous Saint Louis et Philippe III le Hardi, le lieu s’impose comme le grand gibet royal de Paris.',
+            'Sur la butte dont le nom viendrait peut-être d’un comte Falco ou Fulco s’élèvent dès le XIe siècle des fourches patibulaires en bois. Sous Saint Louis et Philippe III le Hardi, le lieu s’impose comme le grand gibet royal de Paris.',
         },
         {
-          year: '1303–1314',
-          title: 'Reconstruction monumentale en pierre',
+          year: 'après 1303 · 1416',
+          title: 'Monument de pierre et portique à 16 piliers',
           detail:
-            'Enguerrand de Marigny, chambellan et puissant ministre de Philippe IV le Bel, fait reconstruire le gibet en pierre de taille avec 16 grands piliers. Par une tragique ironie, Marigny y est lui-même pendu le 30 avril 1315.',
+            'Un monument de pierre apparaît peu après 1303 ; la tradition en attribue la reconstruction à Enguerrand de Marigny, attribution peut-être romancée. Le portique à 16 piliers est rattaché à la reconstruction de 1416 (remis à neuf en 1425). Par une tragique ironie, Marigny y est lui-même pendu le 30 avril 1315.',
         },
         {
-          year: '1325–1328',
-          title: 'Réfections par Pierre Rémy',
+          year: '1328',
+          title: 'Exécution de Pierre Rémy',
           detail:
-            'Le trésorier des finances Pierre Rémy supervise des travaux de réfection sous Charles IV le Bel avant d’être à son tour condamné et pendu à Montfaucon en mai 1328.',
+            'Le trésorier des finances Pierre Rémy, sous Charles IV le Bel, est pendu à Montfaucon en mai 1328. La tradition selon laquelle il aurait auparavant fait réparer le gibet n’est pas solidement attestée.',
         },
         {
           year: '1607–1629',
@@ -677,7 +679,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Découverte archéologique',
           detail:
-            'Des travaux menés rue de la Grange-aux-Belles (10e arrondissement) mettent au jour les restes de deux piliers de pierre et des ossements humains, rappelés aujourd’hui par une pelle « Histoire de Paris ».',
+            'En 1954, la construction d’un garage au 53 rue de la Grange-aux-Belles (10e arrondissement) met au jour les restes de deux piliers de pierre et des ossements humains. Deux plaques « Histoire de Paris » rappellent le gibet — rue de Meaux et à l’angle des rues de la Grange-aux-Belles et de l’Écluse-Saint-Martin.',
         },
       ],
       notableTitle: 'Personnages célèbres suppliciés ou exposés',
@@ -685,13 +687,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         { year: '1278', name: 'Pierre de La Brosse', role: 'Grand chambellan et favori de Philippe III le Hardi' },
         { year: '1315', name: 'Enguerrand de Marigny', role: 'Chambellan et coadjuteur de Philippe IV le Bel' },
         { year: '1328', name: 'Pierre Rémy', role: 'Trésorier des finances sous Charles IV le Bel' },
-        { year: '1409', name: 'Jean de Montagu', role: 'Grand maître de France sous Charles VI' },
+        { year: '1409', name: 'Jean de Montagu', role: 'Grand maître de France sous Charles VI (décapité aux Halles, corps exposé à Montfaucon)' },
+        { year: '1484', name: 'Olivier le Daim', role: 'Barbier et familier de Louis XI' },
         { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Surintendant des finances de François Ier' },
         { year: '1572', name: 'Amiral Gaspard de Coligny', role: 'Dépouille exposée après la Saint-Barthélemy' },
       ],
       literatureTitle: 'Postérité littéraire',
       literatureText:
-        'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, ainsi que la célèbre « Ballade des pendus » de François Villon.',
+        'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, tandis que la tradition y rattache aussi la célèbre « Ballade des pendus » de François Villon.',
       wikiNote: 'D’après Wikipédia et le Dictionnaire raisonné de l’architecture française d’E. Viollet-le-Duc.',
     },
     cameras: {
@@ -715,7 +718,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
         title: 'Les seize piliers de pierre',
         subtitle: 'Colonnade en U sur trois étages',
         description:
-          'Reconstruit en pierre de taille vers 1303–1314 par Enguerrand de Marigny puis réparé par le trésorier Pierre Rémy (1325–1328), Montfaucon comptait 16 massifs piliers de calcaire d’environ 10 mètres de hauteur sur trois côtés de la plateforme. Par une ironie célèbre, Marigny (1315) comme Rémy (1328) y furent eux-mêmes pendus.',
+          'Reconstruit en pierre de taille peu après 1303 (traditionnellement attribué à Enguerrand de Marigny) puis renouvelé au XVe siècle, Montfaucon comptait 16 massifs piliers de calcaire d’environ 10 mètres de hauteur sur trois côtés de la plateforme. Par une ironie célèbre, Marigny (1315) comme Rémy (1328) y furent eux-mêmes pendus.',
         dimensions: '16 piliers · hauteur ~10 m · 3 étages',
       },
       beams: {

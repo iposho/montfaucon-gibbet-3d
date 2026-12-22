@@ -445,6 +445,7 @@ export default function App() {
           controllerRef.current?.setAtmosphere(id);
         }}
         timeOfDay={timeOfDay}
+        webglUnavailable={webglUnavailable}
         onTimeChange={(t) => {
           setTimeOfDay(t);
           controllerRef.current?.setTimeOfDay(t);

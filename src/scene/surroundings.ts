@@ -315,9 +315,16 @@ function buildMedievalTraveler(
 
     // Front-facing portrait fitted cleanly inside the 3D cowl with curved oval geometry
     // and a soft radial alphaMap so the portrait edges blend seamlessly into the dark hood
-    const tex = new THREE.TextureLoader().load(faceTexturePath);
+    // The monk's portrait (~0.7 MB) is an easter egg: fetch it a few seconds after start-up
+    const tex = new THREE.Texture();
     tex.colorSpace = THREE.SRGBColorSpace;
     ownedTex?.push(tex);
+    window.setTimeout(() => {
+      new THREE.TextureLoader().load(faceTexturePath, (loaded) => {
+        tex.image = loaded.image;
+        tex.needsUpdate = true;
+      });
+    }, 6000);
 
     const alphaCanvas = document.createElement('canvas');
     alphaCanvas.width = 128;

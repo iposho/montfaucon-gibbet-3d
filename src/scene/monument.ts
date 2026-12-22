@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeStaticByMaterial } from './mergeStatic';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
@@ -1312,6 +1312,16 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // Asynchronously upgrade the ossuary with real Poly Pizza GLB models (bones, skulls, skeletons)
   const gltfLoader = new GLTFLoader();
+  // Ossuary bones, skulls and skeletons are only seen up close in the vault: fetch them a few
+  // seconds after start-up so they do not compete with the textures needed for the first view.
+  const loadLater = (
+    url: string,
+    onLoad: (gltf: GLTF) => void,
+    _progress?: undefined,
+    onError?: () => void,
+  ): void => {
+    window.setTimeout(() => gltfLoader.load(url, onLoad, undefined, onError), 6000);
+  };
   const glbOssuaryGroup = new THREE.Group();
   vaultGroup.add(glbOssuaryGroup);
 
@@ -1337,7 +1347,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     return wrap;
   };
 
-  gltfLoader.load(
+  loadLater(
     '/models/skull.glb',
     (gltf) => {
       skullMesh.visible = false;
@@ -1362,7 +1372,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     },
   );
 
-  gltfLoader.load(
+  loadLater(
     '/models/bones.glb',
     (gltf) => {
       boneMesh.visible = false;
@@ -1387,7 +1397,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     },
   );
 
-  gltfLoader.load(
+  loadLater(
     '/models/skeleton.glb',
     (gltf) => {
       const gRand = mulberry32(7303);

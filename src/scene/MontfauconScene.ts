@@ -212,6 +212,7 @@ export class MontfauconSceneController {
   private qualityFrames = 0;
   private qualityIgnoreWindows = 3; // skip start-up shader compilation
   private qualityNoUpgradeUntil = 0;
+  private qualitySlowFrames = 0;
   // Oak & iron materials whose clearcoat tracks rain wetness (wet sheen)
   private wetSheenMats: THREE.MeshPhysicalMaterial[] = [];
   private sunShaftsState: SunShaftsState = {
@@ -245,7 +246,7 @@ export class MontfauconSceneController {
   private lastCamFov = 0;
   private disposed = false;
   private paused = false;
-  private clock = new THREE.Clock();
+  private timer = new THREE.Timer();
   private elapsed = 0;
 
   // Dynamic simulation parameters
@@ -263,6 +264,7 @@ export class MontfauconSceneController {
   private targetCamPos = new THREE.Vector3();
   private targetLookAt = new THREE.Vector3();
   private targetFov = 44;
+  private baseFov = 44;
 
   // Pre-allocated hotspot world vectors and output array
   private hotspotVectors = ARCHITECTURAL_HOTSPOTS.map(
@@ -364,6 +366,10 @@ export class MontfauconSceneController {
     const startPreset = CAMERA_PRESETS[0];
     this.camera = new THREE.PerspectiveCamera(startPreset.fov ?? 44, width / height, 0.35, 480);
     this.camera.position.set(...startPreset.position);
+    this.baseFov = startPreset.fov ?? 44;
+    this.camera.fov = this.effectiveFov(this.baseFov);
+    this.targetFov = this.camera.fov;
+    this.camera.updateProjectionMatrix();
 
     // OrbitControls with smooth damping on GPU and instant response on software GL
     this.controls = new OrbitControls(this.camera, canvas);
@@ -543,7 +549,7 @@ export class MontfauconSceneController {
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
 
     // Kick off animation loop and dismiss loader immediately using procedural maps
-    this.clock.start();
+    this.timer.connect(document); // Page Visibility aware: no huge delta after a tab switch
     this.tick();
     this.emitProgress('ready', 100, pbrTotal, pbrTotal);
 
@@ -859,7 +865,7 @@ export class MontfauconSceneController {
       window.clearTimeout(this.frameId);
     } else if (this.paused) {
       this.paused = false;
-      this.clock.getDelta(); // discard elapsed time while hidden
+      this.timer.reset(); // discard elapsed time while hidden
       this.tick();
     }
   };
@@ -872,6 +878,9 @@ export class MontfauconSceneController {
     this.viewportHeight = height;
     this.hasLastCam = false;
     this.camera.aspect = width / height;
+    // Portrait screens keep a usable horizontal field of view instead of cropping the gibbet
+    this.targetFov = this.effectiveFov(this.baseFov);
+    if (!this.isTransitioning) this.camera.fov = this.targetFov;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.postFx?.setSize(width, height);
@@ -1054,11 +1063,25 @@ export class MontfauconSceneController {
    */
   private governQuality(rawDelta: number): void {
     if (!this.postFx || !this.qualityAuto || this.benchRunning || document.hidden) return;
-    if (this.pointerInteracting || this.isTransitioning || rawDelta > 0.5) {
+    if (this.pointerInteracting || this.isTransitioning) {
       this.qualityFrames = 0;
       this.qualityAcc = 0;
       return;
     }
+    // Frames of half a second or more mean the device cannot keep up at all: after three in a
+    // row step down at once (ignored during start-up shader compilation and for tab-switch gaps).
+    if (rawDelta > 0.5) {
+      this.qualityFrames = 0;
+      this.qualityAcc = 0;
+      if (rawDelta < 8 && this.elapsed > 8 && ++this.qualitySlowFrames >= 3 && this.qualityTier < QUALITY_TIERS.length - 1) {
+        console.info(`[Montfaucon] quality ${this.qualityTier} -> ${this.qualityTier + 1} (slow frames)`);
+        this.qualityNoUpgradeUntil = performance.now() + 60000;
+        this.qualitySlowFrames = 0;
+        this.applyQualityTier(this.qualityTier + 1);
+      }
+      return;
+    }
+    this.qualitySlowFrames = 0;
     this.qualityAcc += rawDelta;
     if (++this.qualityFrames < 45) return;
     const avgMs = (this.qualityAcc / this.qualityFrames) * 1000;
@@ -1107,6 +1130,13 @@ export class MontfauconSceneController {
     return this.perf?.toggle() ?? false;
   }
 
+  /** Vertical FOV that keeps at least ~55° horizontally; unchanged on landscape screens. */
+  private effectiveFov(base: number): number {
+    const aspect = this.camera ? this.camera.aspect : 16 / 9;
+    const needed = (2 * Math.atan(0.52 / Math.max(0.3, aspect)) * 180) / Math.PI;
+    return Math.min(78, Math.max(base, needed));
+  }
+
   public setCameraPreset(presetId: CameraPresetId): void {
     const preset = CAMERA_PRESETS.find((p) => p.id === presetId);
     if (!preset) return;
@@ -1120,7 +1150,8 @@ export class MontfauconSceneController {
   ): void {
     this.targetCamPos.set(position[0], position[1], position[2]);
     this.targetLookAt.set(target[0], target[1], target[2]);
-    this.targetFov = fov;
+    this.baseFov = fov;
+    this.targetFov = this.effectiveFov(fov);
     this.isTransitioning = true;
   }
 
@@ -1591,7 +1622,8 @@ export class MontfauconSceneController {
   private tick = (): void => {
     if (this.disposed || this.paused) return;
 
-    const rawDelta = this.clock.getDelta();
+    this.timer.update();
+    const rawDelta = this.timer.getDelta();
     const delta = Math.min(rawDelta, 0.1);
     this.benchSink?.push(rawDelta * 1000);
     this.governQuality(rawDelta);

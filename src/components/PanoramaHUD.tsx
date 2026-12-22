@@ -35,7 +35,7 @@ import { LOCALES, SUPPORTED_LANGUAGES, type Language } from '../data/i18n';
 
 const GITHUB_REPO_URL: string =
   (import.meta.env.VITE_GITHUB_URL as string | undefined)?.trim() ||
-  'https://github.com';
+  'https://github.com/iposho/montfaucon-gibbet-3d';
 
 interface PanoramaHUDProps {
   language: Language;
@@ -48,6 +48,8 @@ interface PanoramaHUDProps {
   showFigures: boolean;
   windStrength: number;
   timeOfDay: number | null;
+  /** When WebGL is missing every 3D control is pointless, so the dock is hidden. */
+  webglUnavailable?: boolean;
   audioEnabled: boolean;
   selectedHotspot: ArchitecturalHotspot | null;
   dockCollapsed: boolean;
@@ -103,6 +105,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   showFigures,
   windStrength,
   timeOfDay,
+  webglUnavailable = false,
   audioEnabled,
   selectedHotspot,
   dockCollapsed,
@@ -220,6 +223,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             onClick={() => setArchiveOpen(true)}
             className="flex items-center gap-2 rounded-lg border border-white/10 p-2 sm:px-3.5 sm:py-2 text-xs font-medium text-[#eae6df] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
             style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
+            aria-label={t.header.archiveButton}
           >
             <BookOpen className="w-3.5 h-3.5 text-[#c8a26a]" />
             <span className="hidden sm:inline">{t.header.archiveButton}</span>
@@ -298,7 +302,13 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               value={engravingOpacity}
               onChange={(e) => onChangeEngravingOpacity(parseFloat(e.target.value))}
               className="w-24 sm:w-32 accent-[#c8a26a] cursor-pointer"
-              aria-label="Engraving overlay opacity"
+              aria-label={
+                language === 'ru'
+                  ? 'Прозрачность наложения гравюры'
+                  : language === 'fr'
+                    ? 'Opacité de la gravure'
+                    : 'Engraving overlay opacity'
+              }
             />
             <span className="font-mono-tabular text-[11px] text-[#c8a26a] w-8 text-right">
               {Math.round(engravingOpacity * 100)}%
@@ -307,7 +317,13 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
               type="button"
               onClick={() => onChangeEngravingOpacity(0)}
               className="rounded-full p-0.5 text-[#9c968b] hover:bg-white/10 hover:text-white cursor-pointer"
-              aria-label="Close engraving overlay"
+              aria-label={
+                language === 'ru'
+                  ? 'Закрыть наложение гравюры'
+                  : language === 'fr'
+                    ? 'Fermer la superposition de la gravure'
+                    : 'Close engraving overlay'
+              }
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -337,6 +353,8 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
         {/* Main Consolidated Compact 2-Row Dock */}
         <div
           className={`pointer-events-auto w-full sm:w-fit max-w-[calc(100vw-1rem)] sm:max-w-[94vw] overflow-hidden rounded-xl border border-white/12 shadow-2xl backdrop-blur-md transition-all duration-300 ease-out ${
+            webglUnavailable ? 'hidden' : ''
+          } ${
             dockCollapsed
               ? 'max-h-0 translate-y-6 opacity-0 pointer-events-none border-transparent'
               : 'max-h-[260px] translate-y-0 opacity-100'
@@ -461,7 +479,13 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                         ? 'Comparer avec la gravure de Viollet-le-Duc'
                         : 'Compare with Viollet-le-Duc engraving'
                   }
-                  aria-label="Toggle engraving overlay"
+                  aria-label={
+                    language === 'ru'
+                      ? 'Показать или скрыть наложение гравюры'
+                      : language === 'fr'
+                        ? 'Afficher ou masquer la superposition de la gravure'
+                        : 'Toggle engraving overlay'
+                  }
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                 </button>
