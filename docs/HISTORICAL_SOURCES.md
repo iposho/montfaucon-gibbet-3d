@@ -50,3 +50,27 @@ Other podium notes: a projecting plinth course at grade, regular coursed ashlar 
 
 - **Timeline:** The earliest timber gallows appeared under Louis IX (13th c.), followed by the monumental stone reconstruction under Philip IV the Fair (Enguerrand de Marigny) and Charles IV. Active use ceased around **1627** (under Louis XIII), final demolition took place in **1760**, and archaeological excavations uncovered remnants of two pillar foundations in **1954**.
 - **19th-century stylization:** Modern architectural historians note that Viollet-le-Duc’s famous 19th-century drawings depict Montfaucon with stricter symmetry and grandeur than 15th-century miniatures (such as those by Jean Fouquet). Our 3D model intentionally follows the classic architectural canon of Viollet-le-Duc and Henri Sauval’s measurements.
+
+## Verification log — 2026-12-22
+
+The history texts (specs, chronicle, notable figures, plaques, literature) were checked against the French and English
+Wikipedia articles on the gibbet (fr: *Gibet de Montfaucon*, en: *Gibbet of Montfaucon*).
+
+| Claim on the site | Source check | Action |
+| :--- | :--- | :--- |
+| Name from a count *Falco / Fulco* | FR: "peut-être" a certain *comes civitatis* named Falco or Fulco (986) | Kept as "possibly" |
+| Stone monument soon after 1303, Marigny attribution | FR: "peu après 1303"; Marigny attribution "peut-être un peu romancée" | Hedged; attribution marked traditional |
+| 16-pillar portico | FR: remodelled in **1416** into a portico of sixteen pillars; **1425** small enclosure restored and whitewashed. EN: stone with sixteen columns "under Charles IV" (conflicts with FR) | Used FR dating; the conflict is noted here |
+| Repairs by Pierre Rémy 1325–1328 | Not in FR/EN. Rémy was hanged in 1328; the Montigny gibbet was founded the same year | Removed; execution only |
+| Base 14 × 10 m, 7 × 6 toises, ~6 m high | FR: 14 × 10 m (7 × 6 toises), ~6 m (3 toises). EN: length 12–14 m, width 10–12 m, height 4–6 m | Spec shows 14 × 10 m and a 4–6 m range; the model keeps 14.4 × 12.4 × 4.6 m |
+| Sixteen pillars ~10 m | FR: "une dizaine de mètres (32 ou 33 pieds)"; total height 16 m | Matches |
+| Jean de Montagu, 1409 | FR: condemned 17 Oct 1409, beheaded at **Les Champeaux**, head on a pike, body to Montfaucon | Note added to the role |
+| Olivier le Daim, 1484 | FR and EN list him | Added |
+| Plaques "Histoire de Paris" | FR: **two** plaques — rue de Meaux, and the corner of rue de la Grange-aux-Belles / rue des **Écluses**-Saint-Martin | Corrected |
+| 1954 find | FR: garage at 53 rue de la Grange-aux-Belles; remains of pillars "évoquant un gibet", a pavement and a woman's bones. "Two pillars" is not in the article | Reworded |
+| Villon's *Ballade des pendus* | Not named in FR/EN. FR cites *La Repeue faicte auprès de Montfaulcon*, attributed to Villon | Replaced by the cited poem |
+| Hôpital Saint-Louis 1607; last executions ~1629; 1760 | FR: 1607, "vers 1629", infobox 1760. EN: used until 1627, dismantled 1760 | Kept (FR dates) |
+
+Not checked: the 40 × 30 royal-foot figure (not in either article), Sauval and Viollet-le-Duc primary texts, and the
+capacity figures (FR only says "cinquante pendus" simultaneously is plausible).
+

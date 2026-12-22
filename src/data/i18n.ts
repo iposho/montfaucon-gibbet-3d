@@ -187,7 +187,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: 'после 1303 · 1416',
           title: 'Каменный монумент и портик на 16 столбах',
           detail:
-            'Каменный монумент появляется вскоре после 1303 года; перестройку традиционно связывают с Ангерраном де Мариньи, но эта атрибуция, возможно, романтизирована. Портик на 16 столбах относят к перестройке 1416 года (обновление — 1425). По иронии судьбы 30 апреля 1315 года сам Мариньи был повешен на Монфоконе.',
+            'Каменный монумент появляется вскоре после 1303 года; перестройку традиционно связывают с Ангерраном де Мариньи, но эта атрибуция, возможно, романтизирована. Портик на 16 столбах относят к перестройке 1416 года; в 1425 году вокруг восстановлена небольшая ограда, а монумент побелён известью. По иронии судьбы 30 апреля 1315 года сам Мариньи был повешен на Монфоконе.',
         },
         {
           year: '1328',
@@ -211,14 +211,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Археологическая находка',
           detail:
-            'При строительстве гаража по адресу 53, rue de la Grange-aux-Belles (X округ) в 1954 году были обнаружены остатки двух каменных столбов и человеческие кости. О виселице напоминают две таблички «Histoire de Paris» — на улице де Мо и на углу улиц Гранж-о-Бель и Эклюз-Сен-Мартен.',
+            'При строительстве гаража по адресу 53, rue de la Grange-aux-Belles (X округ) в 1954 году были обнаружены остатки столбов, напоминающих виселицу, остатки мощения и кости женщины. О виселице напоминают две таблички «Histoire de Paris» — на улице де Мо и на углу улиц Гранж-о-Бель и Эклюз-Сен-Мартен.',
         },
       ],
       notableTitle: 'Известные казнённые и выставленные в Монфоконе',
       notableFigures: [
         { year: '1278', name: 'Пьер де ла Бросс', role: 'Камергер и фаворит короля Филиппа III Смелого' },
         { year: '1315', name: 'Ангерран де Мариньи', role: 'Советник и казначей Филиппа IV Красивого' },
-        { year: '1328', name: 'Пьер Реми', role: 'Главный казначей при Карле IV Красивом' },
+        { year: '1328', name: 'Пьер Реми', role: 'Суринтендант финансов Карла IV Красивого, сеньор де Монтиньи' },
         { year: '1409', name: 'Жан де Монтагю', role: 'Великий магистр двора при Карле VI (обезглавлен у Шампо, тело выставлено в Монфоконе)' },
         { year: '1484', name: 'Оливье ле Дэн', role: 'Цирюльник и приближённый Людовика XI' },
         { year: '1527', name: 'Жак де Бон де Самблансе', role: 'Сюринтендант финансов Франциска I' },
@@ -226,7 +226,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       ],
       literatureTitle: 'В литературе и культуре',
       literatureText:
-        'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой; традиционно с Монфоконом связывают и «Балладу повешенных» Франсуа Вийона.',
+        'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой; Монфокон упоминается и в приписываемой Франсуа Вийону «Трапезе близ Монфокона» (La Repeue faicte auprès de Montfaulcon).',
       wikiNote: 'По материалам Википедии и «Словаря французской архитектуры» Э. Виолле-ле-Дюка.',
     },
     cameras: {
@@ -421,7 +421,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: 'after 1303 · 1416',
           title: 'Stone Monument and the 16-Pillar Portico',
           detail:
-            'A stone monument appears soon after 1303; its rebuilding is traditionally linked to Enguerrand de Marigny, though that attribution may be romanticised. The 16-pillar portico is dated to the rebuilding of 1416 (renewed in 1425). In a famous twist of fate, Marigny himself was hanged at Montfaucon on April 30, 1315.',
+            'A stone monument appears soon after 1303; its rebuilding is traditionally linked to Enguerrand de Marigny, though that attribution may be romanticised. The 16-pillar portico is dated to the rebuilding of 1416; in 1425 a small enclosure was restored around it and the whole was whitewashed. In a famous twist of fate, Marigny himself was hanged at Montfaucon on April 30, 1315.',
         },
         {
           year: '1328',
@@ -445,14 +445,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Archaeological Discovery',
           detail:
-            'In 1954, construction of a garage at 53 rue de la Grange-aux-Belles (10th arrondissement) uncovered the remains of two stone pillars and human bones. Two “Histoire de Paris” plaques recall the gibbet — on rue de Meaux and at the corner of rue de la Grange-aux-Belles and rue de l’Écluse-Saint-Martin.',
+            'In 1954, construction of a garage at 53 rue de la Grange-aux-Belles (10th arrondissement) uncovered the remains of pillars suggesting a gibbet, some paving and a woman’s bones. Two “Histoire de Paris” plaques recall the gibbet — on rue de Meaux and at the corner of rue de la Grange-aux-Belles and rue des Écluses-Saint-Martin.',
         },
       ],
       notableTitle: 'Notable Historical Figures Hanged or Displayed',
       notableFigures: [
         { year: '1278', name: 'Pierre de La Brosse', role: 'Grand Chamberlain and favorite of King Philip III' },
         { year: '1315', name: 'Enguerrand de Marigny', role: 'Chamberlain and minister to Philip IV the Fair' },
-        { year: '1328', name: 'Pierre Rémy', role: 'Royal Treasurer under Charles IV the Fair' },
+        { year: '1328', name: 'Pierre Rémy', role: 'Treasurer / superintendent of finances under Charles IV the Fair, seigneur de Montigny' },
         { year: '1409', name: 'Jean de Montagu', role: 'Grand Master of France under Charles VI (beheaded at Les Halles, body displayed at Montfaucon)' },
         { year: '1484', name: 'Olivier le Daim', role: 'Barber and confidant of Louis XI' },
         { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Superintendent of Finances to Francis I' },
@@ -460,7 +460,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       ],
       literatureTitle: 'Literary & Cultural Legacy',
       literatureText:
-        'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and is traditionally linked with François Villon’s “Ballad of the Hanged Men.”',
+        'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and the site is named in “La Repeue faicte auprès de Montfaulcon”, a poem attributed to François Villon.',
       wikiNote: 'Compiled from Wikipedia (EN/FR) and Eugène Viollet-le-Duc’s Dictionnaire raisonné.',
     },
     cameras: {
@@ -655,7 +655,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: 'après 1303 · 1416',
           title: 'Monument de pierre et portique à 16 piliers',
           detail:
-            'Un monument de pierre apparaît peu après 1303 ; la tradition en attribue la reconstruction à Enguerrand de Marigny, attribution peut-être romancée. Le portique à 16 piliers est rattaché à la reconstruction de 1416 (remis à neuf en 1425). Par une tragique ironie, Marigny y est lui-même pendu le 30 avril 1315.',
+            'Un monument de pierre apparaît peu après 1303 ; la tradition en attribue la reconstruction à Enguerrand de Marigny, attribution peut-être romancée. Le portique à 16 piliers est rattaché à la reconstruction de 1416 ; en 1425, une petite enceinte est restaurée et l’ensemble blanchi à la chaux. Par une tragique ironie, Marigny y est lui-même pendu le 30 avril 1315.',
         },
         {
           year: '1328',
@@ -679,14 +679,14 @@ export const LOCALES: Record<Language, LocaleBundle> = {
           year: '1954',
           title: 'Découverte archéologique',
           detail:
-            'En 1954, la construction d’un garage au 53 rue de la Grange-aux-Belles (10e arrondissement) met au jour les restes de deux piliers de pierre et des ossements humains. Deux plaques « Histoire de Paris » rappellent le gibet — rue de Meaux et à l’angle des rues de la Grange-aux-Belles et de l’Écluse-Saint-Martin.',
+            'En 1954, la construction d’un garage au 53 rue de la Grange-aux-Belles (10e arrondissement) met au jour les restes de piliers évoquant un gibet, d’un pavage et des ossements de femme. Deux plaques « Histoire de Paris » rappellent le gibet — rue de Meaux et à l’angle des rues de la Grange-aux-Belles et des Écluses-Saint-Martin.',
         },
       ],
       notableTitle: 'Personnages célèbres suppliciés ou exposés',
       notableFigures: [
         { year: '1278', name: 'Pierre de La Brosse', role: 'Grand chambellan et favori de Philippe III le Hardi' },
         { year: '1315', name: 'Enguerrand de Marigny', role: 'Chambellan et coadjuteur de Philippe IV le Bel' },
-        { year: '1328', name: 'Pierre Rémy', role: 'Trésorier des finances sous Charles IV le Bel' },
+        { year: '1328', name: 'Pierre Rémy', role: 'Surintendant des finances de Charles IV le Bel, seigneur de Montigny' },
         { year: '1409', name: 'Jean de Montagu', role: 'Grand maître de France sous Charles VI (décapité aux Halles, corps exposé à Montfaucon)' },
         { year: '1484', name: 'Olivier le Daim', role: 'Barbier et familier de Louis XI' },
         { year: '1527', name: 'Jacques de Beaune de Semblançay', role: 'Surintendant des finances de François Ier' },
@@ -694,7 +694,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       ],
       literatureTitle: 'Postérité littéraire',
       literatureText:
-        'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, tandis que la tradition y rattache aussi la célèbre « Ballade des pendus » de François Villon.',
+        'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, tandis que « La Repeue faicte auprès de Montfaulcon », attribuée à François Villon, l’évoque aussi.',
       wikiNote: 'D’après Wikipédia et le Dictionnaire raisonné de l’architecture française d’E. Viollet-le-Duc.',
     },
     cameras: {
