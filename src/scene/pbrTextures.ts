@@ -98,8 +98,8 @@ export async function loadExternalPBRTextures(
     // Distant Paris sets are native 1K (~0.8 MB each), so desktop and mobile share the same files
     const [limestone, ground, road, wood, iron, parisWall, parisRoof, parisRampart, parisClay] = await Promise.all([
       loadMapSet(loader, root, 'limestone', 'limestone', anisotropy, undefined, tick),
-      loadMapSet(loader, root, 'ground', 'ground', anisotropy, [56, 56], tick),
-      loadMapSet(loader, root, 'road', 'road', anisotropy, undefined, tick),
+      loadMapSet(loader, `${TEXTURE_ROOT}/1k`, 'ground', 'ground', anisotropy, [56, 56], tick),
+      loadMapSet(loader, `${TEXTURE_ROOT}/1k`, 'road', 'road', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'wood', 'wood', anisotropy, undefined, tick),
       loadMapSet(loader, root, 'iron', 'iron', anisotropy, undefined, tick),
       loadMapSet(loader, TEXTURE_ROOT, 'paris_wall', 'paris_wall', Math.min(anisotropy, 4), [2, 2], tick),

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeStaticByMaterial } from './mergeStatic';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { configureAshlarMaterial, type MaterialLibrary } from './textures';
 
@@ -1312,6 +1313,8 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
 
   // Asynchronously upgrade the ossuary with real Poly Pizza GLB models (bones, skulls, skeletons)
   const gltfLoader = new GLTFLoader();
+  // skull.glb is meshopt-compressed (see docs/ASSETS_AND_PBR.md).
+  gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   // Ossuary bones, skulls and skeletons are only seen up close in the vault: fetch them a few
   // seconds after start-up so they do not compete with the textures needed for the first view.
   const loadLater = (

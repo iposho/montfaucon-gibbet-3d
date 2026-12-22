@@ -27,8 +27,7 @@ than another effect**.
 
 - **SEO & sharing:** language in the URL (`/en/`, `/fr/`) with `hreflang`, translated meta tags, static help text in the
   HTML for crawlers, JSON-LD; deep links to views (e.g. `#crypt`) and persisted time of day / quality tier.
-- **Load weight (~14.7 MB today):** ground and road at 1K or KTX2/Basis (UASTC for normals), Draco or meshopt for
-  `skull.glb`, lazy-load the remaining heavy assets.
+- **Load weight (~8 MB after the 1K ground/road and meshopt skull):** KTX2/Basis for the remaining 2K sets, lazy-load the door FBX and other heavy assets.
 - **Cheaper rendering:** SMAA/TAA instead of MSAA on the HDR targets; bake the stone-shader noise into a texture; try
   half-rate shadows for the far field.
 - **Figures:** folds, hands, hair and secondary cloth motion for the hanged figures (real skinned models would need
