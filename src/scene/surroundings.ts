@@ -33,9 +33,11 @@ export interface SurroundingsBuildResult {
   /** Lightning flash level 0..1 that lights up the sky dome. */
   setFlash: (value: number) => void;
   updateAtmosphere: (preset: AtmospherePreset, delta: number, immediate?: boolean) => void;
-  update: (elapsed: number, delta: number, windStrength: number) => void;
+  update: (elapsed: number, delta: number, windStrength: number, cameraPos?: THREE.Vector3) => void;
   dispose: () => void;
 }
+
+const _smokeWhite = new THREE.Color(1, 1, 1);
 
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
@@ -847,6 +849,7 @@ function buildMedievalParisPanorama(
   houseRoofGeo.rotateY(Math.PI / 4);
 
   const chimneys: THREE.Vector3[] = [];
+  const windows: { pos: THREE.Vector3; bright: number }[] = [];
   for (let h = 0; h < 68; h++) {
     const a = THREE.MathUtils.lerp(startAngle + 0.04, endAngle - 0.04, rand());
     const r = wallRadius + 5 + rand() * 24;
@@ -870,6 +873,25 @@ function buildMedievalParisPanorama(
     roof.position.set(hx, -11.0 + hh + roof.scale.y / 2, hz);
     roof.rotation.y = box.rotation.y;
     paris.add(roof);
+    // Lit windows for night / storm: a few per house on random faces (own RNG keeps the layout intact)
+    {
+      const wr = mulberry32(7000 + h * 13);
+      const count = 3 + Math.floor(wr() * 4);
+      for (let k = 0; k < count; k++) {
+        const face = Math.floor(wr() * 4);
+        const alongX = face < 2; // faces ±x use the depth axis for the window offset
+        const faceLen = alongX ? d : w;
+        const off = (wr() - 0.5) * 0.7 * faceLen;
+        const lx = alongX ? (face === 0 ? 1 : -1) * (w / 2 + 0.12) : off;
+        const lz = alongX ? off : (face === 2 ? 1 : -1) * (d / 2 + 0.12);
+        const c = Math.cos(box.rotation.y);
+        const sn = Math.sin(box.rotation.y);
+        windows.push({
+          pos: new THREE.Vector3(hx + lx * c + lz * sn, -11.0 + hh * (0.45 + 0.45 * wr()), hz - lx * sn + lz * c),
+          bright: 0.45 + 0.55 * wr(),
+        });
+      }
+    }
     // Every other house keeps a hearth burning: remember the chimney top for the smoke plumes
     if (h % 2 === 0) {
       chimneys.push(
@@ -882,6 +904,7 @@ function buildMedievalParisPanorama(
     }
   }
   paris.userData.chimneys = chimneys;
+  paris.userData.windows = windows;
 
   // Iconic Notre-Dame de Paris cathedral rising unmistakably on the horizon!
   // Positioned & angled in 3/4 profile so BOTH the twin flat-topped West Towers + Great Rose Window
@@ -1409,6 +1432,7 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
       uSunGlowColor: { value: new THREE.Color(initial.sunGlowColor) },
       uSunGlowStrength: { value: initial.sunGlowStrength },
       uFlash: { value: 0 },
+      uNight: { value: 0 },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -1428,8 +1452,15 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
       uniform vec3 uSunGlowColor;
       uniform float uSunGlowStrength;
       uniform float uFlash;
+      uniform float uNight;
 
       varying vec3 vWorldDir;
+
+      float hash13(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.zyx + 31.32);
+        return fract((p.x + p.y) * p.z);
+      }
 
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -1481,6 +1512,33 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
         col += uSunGlowColor * pow(sunAmt, 7.0) * 0.45 * uSunGlowStrength;
         col += uSunGlowColor * pow(sunAmt, 90.0) * 0.85 * uSunGlowStrength;
+
+        // Night sky: twinkling stars and a mottled moon disc (clouds are drawn over both below)
+        if (uNight > 0.01 && dir.y > -0.02) {
+          vec3 sp = dir * 120.0;
+          vec3 cell = floor(sp);
+          vec3 fr = fract(sp);
+          float sh = hash13(cell);
+          vec3 jit = vec3(hash13(cell + 7.1), hash13(cell + 13.7), hash13(cell + 29.3));
+          float sd = length(fr - (0.2 + 0.6 * jit));
+          float star = smoothstep(0.1, 0.0, sd) * step(0.972, sh);
+          float twinkle = 0.7 + 0.3 * sin(uTime * 2.5 + sh * 80.0);
+          float mag = 0.35 + 0.65 * fract(sh * 91.7);
+          col += vec3(0.82, 0.88, 1.0) * star * twinkle * mag * 1.7 * uNight * smoothstep(0.0, 0.22, dir.y);
+
+          vec3 moonDir = normalize(uSunDir);
+          float md = dot(dir, moonDir);
+          float disc = smoothstep(0.99979, 0.99984, md);
+          if (disc > 0.0) {
+            vec3 mt = normalize(cross(moonDir, vec3(0.0, 1.0, 0.0)));
+            vec3 mb = cross(moonDir, mt);
+            vec2 mp = vec2(dot(dir, mt), dot(dir, mb)) * 53.0;
+            float maria = fbmLite(mp * 2.2 + 3.0);
+            vec3 moonCol = mix(vec3(0.58, 0.62, 0.7), vec3(0.93, 0.95, 1.0), smoothstep(0.35, 0.7, maria));
+            moonCol *= 1.0 - 0.25 * smoothstep(0.55, 1.0, length(mp));
+            col = mix(col, moonCol * 1.9, disc * uNight);
+          }
+        }
 
         // Multi-layer projected cloud canopy with Mie silver-lining scattering around sun
         if (dir.y > 0.012) {
@@ -1544,6 +1602,7 @@ export function buildSurroundings(
   perchPoints: THREE.Vector3[],
   initialAtmosphere: AtmospherePreset,
   onAsyncContentLoaded?: () => void,
+  onRavenCaw?: (x: number, y: number, z: number) => void,
 ): SurroundingsBuildResult {
   const group = new THREE.Group();
   const ownedGeos: THREE.BufferGeometry[] = [];
@@ -1610,6 +1669,7 @@ export function buildSurroundings(
   paris.position.y = -12.0;
   // ~700 static houses, towers, ramparts and cathedral parts -> a few draw calls per material
   const parisChimneys = (paris.userData.chimneys as THREE.Vector3[]) ?? [];
+  const parisWindows = (paris.userData.windows as { pos: THREE.Vector3; bright: number }[]) ?? [];
   ownedGeos.push(...mergeStaticByMaterial(paris));
   group.add(paris);
 
@@ -1681,6 +1741,59 @@ export function buildSurroundings(
   smoke.position.copy(paris.position);
   smoke.frustumCulled = false;
   group.add(smoke);
+
+  // Glowing windows of distant Paris: one additive Points draw call, fades in with the dark
+  const winPos = new Float32Array(parisWindows.length * 3);
+  const winBright = new Float32Array(parisWindows.length);
+  parisWindows.forEach((wnd, i) => {
+    winPos[i * 3] = wnd.pos.x;
+    winPos[i * 3 + 1] = wnd.pos.y;
+    winPos[i * 3 + 2] = wnd.pos.z;
+    winBright[i] = wnd.bright;
+  });
+  const winGeo = new THREE.BufferGeometry();
+  winGeo.setAttribute('position', new THREE.BufferAttribute(winPos, 3));
+  winGeo.setAttribute('aBright', new THREE.BufferAttribute(winBright, 1));
+  ownedGeos.push(winGeo);
+  const winMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uLights: { value: 0 },
+      uViewH: { value: 900 },
+    },
+    vertexShader: /* glsl */ `
+      attribute float aBright;
+      uniform float uTime;
+      uniform float uLights;
+      uniform float uViewH;
+      varying float vA;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        float flick = 0.86 + 0.14 * sin(uTime * (1.5 + aBright * 3.0) + aBright * 57.0);
+        // Distant haze swallows the farthest lights
+        vA = uLights * aBright * flick * 1.6 * exp(-max(-mv.z, 0.0) * 0.003);
+        gl_PointSize = clamp(2.6 * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 1.0), 2.5, 18.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vA;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float a = smoothstep(1.0, 0.0, d);
+        gl_FragColor = vec4(vec3(1.0, 0.72, 0.38) * a * a, a * vA);
+      }
+    `,
+  });
+  ownedMats.push(winMat);
+  const windowLights = new THREE.Points(winGeo, winMat);
+  windowLights.position.copy(paris.position);
+  windowLights.frustumCulled = false;
+  windowLights.visible = false;
+  group.add(windowLights);
 
   // 4b. Hôpital Saint-Louis pavilion & walled garden in the southwestern valley plain
   const hospital = buildHopitalSaintLouis(materials, trackGeo, ownedMats);
@@ -1801,6 +1914,37 @@ export function buildSurroundings(
     perchedRavens.push({ head, phase: rand() * Math.PI * 2 });
   }
 
+  // Perched raven behaviours: idle breathing, pecking, short hops and calls (sound is spatialised
+  // at the calling bird, so the beak movement and the caw come from the same place)
+  interface PerchState {
+    bird: THREE.Group;
+    base: THREE.Vector3;
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+    action: 'idle' | 'peck' | 'hop' | 'call';
+    t0: number;
+    dur: number;
+    next: number;
+    phase: number;
+    called: boolean;
+  }
+  const perchStates: PerchState[] = perchedGroups.map((bird) => {
+    bird.rotation.order = 'YXZ'; // yaw first, then pitch around the bird's own x axis
+    return {
+      bird,
+      base: bird.position.clone(),
+      from: bird.position.clone(),
+      to: bird.position.clone(),
+      action: 'idle',
+      t0: 0,
+      dur: 1,
+      next: 2 + Math.random() * 8,
+      phase: Math.random() * Math.PI * 2,
+      called: false,
+    };
+  });
+  let lastCawAt = -99;
+
   // Asynchronously upgrade perched ravens with the 39 KB Poly Pizza GLB model (/models/raven.glb)
   new GLTFLoader().load(
     '/models/raven.glb',
@@ -1874,11 +2018,23 @@ export function buildSurroundings(
         preset.sunGlowStrength,
         alpha,
       );
+      // Darkness estimated from the (smoothly blended) horizon colour: stars only in real night,
+      // windows already light up at dusk and in a heavy storm
+      const hz = sky.material.uniforms.uHorizonColor.value as THREE.Color;
+      const horizonLum = hz.r * 0.2126 + hz.g * 0.7152 + hz.b * 0.0722;
+      sky.material.uniforms.uNight.value = 1 - THREE.MathUtils.smoothstep(horizonLum, 0.035, 0.11);
+      const lights = 1 - THREE.MathUtils.smoothstep(horizonLum, 0.1, 0.3);
+      winMat.uniforms.uLights.value = lights;
+      windowLights.visible = lights > 0.02;
+      // Smoke takes the colour of the haze it rises into (grey in daylight, dark blue at night)
+      smokeMat.uniforms.uColor.value.copy(hz).lerp(_smokeWhite, 0.18).multiplyScalar(0.92);
     },
     update: (elapsed: number, delta: number, windStrength: number) => {
       sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
 
       smokeMat.uniforms.uTime.value = elapsed;
+      winMat.uniforms.uTime.value = elapsed;
+      winMat.uniforms.uViewH.value = window.innerHeight * Math.min(window.devicePixelRatio, 1.5);
       smokeMat.uniforms.uWind.value = windStrength;
       smokeMat.uniforms.uViewH.value = window.innerHeight * Math.min(window.devicePixelRatio, 1.5);
 
@@ -1921,6 +2077,56 @@ export function buildSurroundings(
         const flap = Math.sin(elapsed * b.flapSpeed + b.phase) * flapAmp;
         b.rightWing.rotation.z = flap;
         b.leftWing.rotation.z = -flap;
+      }
+
+      // Perched raven behaviours
+      for (const st of perchStates) {
+        const b = st.bird;
+        if (st.action === 'idle') {
+          b.rotation.x = Math.sin(elapsed * 1.7 + st.phase) * 0.025;
+          if (elapsed >= st.next) {
+            const r = Math.random();
+            st.t0 = elapsed;
+            st.called = false;
+            if (r < 0.2 && elapsed - lastCawAt > 5) {
+              st.action = 'call';
+              st.dur = 0.8;
+              lastCawAt = elapsed;
+            } else if (r < 0.65) {
+              st.action = 'peck';
+              st.dur = 0.9 + Math.random() * 0.5;
+            } else {
+              st.action = 'hop';
+              st.dur = 0.42;
+              st.from.copy(b.position);
+              st.to.set(
+                st.base.x + (Math.random() - 0.5) * 0.6,
+                st.base.y,
+                st.base.z + (Math.random() - 0.5) * 0.6,
+              );
+            }
+          }
+        } else {
+          const u = Math.min(1, (elapsed - st.t0) / st.dur);
+          if (st.action === 'peck') {
+            b.rotation.x = 0.72 * Math.pow(Math.abs(Math.sin(u * Math.PI * 2.5)), 0.8) * (1 - u * 0.3);
+          } else if (st.action === 'call') {
+            b.rotation.x = -0.5 * Math.sin(Math.min(1, u * 1.5) * Math.PI);
+            if (!st.called && u > 0.15) {
+              st.called = true;
+              onRavenCaw?.(b.position.x, b.position.y, b.position.z);
+            }
+          } else {
+            const e = u * u * (3 - 2 * u);
+            b.position.lerpVectors(st.from, st.to, e);
+            b.position.y += Math.sin(u * Math.PI) * 0.13;
+            b.rotation.x = -0.18 * Math.sin(u * Math.PI);
+          }
+          if (u >= 1) {
+            st.action = 'idle';
+            st.next = elapsed + 3 + Math.random() * 9;
+          }
+        }
       }
 
       // Subtle head turns on perched ravens

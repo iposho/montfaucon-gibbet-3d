@@ -315,6 +315,58 @@ export interface PostProcessingOptions {
   gtaoSamples?: number;
 }
 
+/**
+ * Average-luminance meter for eye adaptation: draws the HDR frame into a tiny 16x16 target (no swap,
+ * the main chain is untouched). The controller reads it back asynchronously a few times a second.
+ */
+class LuminanceMeterPass extends Pass {
+  public readonly target = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false, stencilBuffer: false });
+  private material = new THREE.ShaderMaterial({
+    uniforms: { tDiffuse: { value: null as THREE.Texture | null } },
+    vertexShader: FULLSCREEN_VERTEX_SHADER,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse;
+      varying vec2 vUv;
+      void main() {
+        // 5 taps around the cell centre: a cheap, slightly blurred sample of the frame
+        vec3 c = texture2D(tDiffuse, vUv).rgb * 0.4;
+        c += texture2D(tDiffuse, vUv + vec2( 0.012,  0.012)).rgb * 0.15;
+        c += texture2D(tDiffuse, vUv + vec2(-0.012,  0.012)).rgb * 0.15;
+        c += texture2D(tDiffuse, vUv + vec2( 0.012, -0.012)).rgb * 0.15;
+        c += texture2D(tDiffuse, vUv + vec2(-0.012, -0.012)).rgb * 0.15;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        gl_FragColor = vec4(l / (1.0 + l), 0.0, 0.0, 1.0); // 8-bit friendly encoding
+      }
+    `,
+    depthTest: false,
+    depthWrite: false,
+  });
+  private quad = new FullScreenQuad(this.material);
+
+  constructor() {
+    super();
+    this.needsSwap = false;
+  }
+
+  render(renderer: THREE.WebGLRenderer, _write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget): void {
+    this.material.uniforms.tDiffuse.value = read.texture;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.target);
+    this.quad.render(renderer);
+    renderer.setRenderTarget(prev);
+  }
+
+  setSize(): void {
+    /* fixed 16x16 */
+  }
+
+  dispose(): void {
+    this.target.dispose();
+    this.material.dispose();
+    this.quad.dispose();
+  }
+}
+
 export interface PostFxFeatures {
   dof: boolean;
   gtao: boolean;
@@ -335,6 +387,8 @@ export interface PostProcessingRig {
   /** Changes hardware MSAA sample count of the HDR targets (0 disables). */
   setMsaa: (samples: number) => void;
   setFeatures: (next: Partial<PostFxFeatures>) => void;
+  /** Asynchronously reads the scene's average luminance (linear, pre-exposure). */
+  measureLuminance: () => Promise<number>;
   update: (elapsed: number, bloomStrength: number, sunShafts?: SunShaftsState) => void;
   /** Temporarily disables the two most expensive full-scene passes (GTAO & sun shafts). */
   setLowQuality: (active: boolean) => void;
@@ -420,6 +474,10 @@ export function createPostProcessingRig(
   );
   composer.addPass(bloomPass);
 
+  const meterPass = new LuminanceMeterPass();
+  composer.addPass(meterPass);
+  const meterBuf = new Uint8Array(16 * 16 * 4);
+
   // Subtle photographic vignette + micro film grain
   const gradePass = new ShaderPass(CinematicGradeShader);
   composer.addPass(gradePass);
@@ -467,6 +525,15 @@ export function createPostProcessingRig(
     setFeatures: (next: Partial<PostFxFeatures>) => {
       Object.assign(features, next);
     },
+    measureLuminance: async () => {
+      await renderer.readRenderTargetPixelsAsync(meterPass.target, 0, 0, 16, 16, meterBuf);
+      let sum = 0;
+      for (let i = 0; i < meterBuf.length; i += 4) {
+        const r = Math.min(0.995, meterBuf[i] / 255);
+        sum += r / (1 - r);
+      }
+      return sum / (meterBuf.length / 4);
+    },
     setLowQuality: (active: boolean) => {
       lowQuality = active;
     },
@@ -498,6 +565,7 @@ export function createPostProcessingRig(
       bloomPass.dispose();
       sunShaftsPass.dispose();
       gradePass.dispose();
+      meterPass.dispose();
       dofPass.dispose();
       composer.dispose();
     },

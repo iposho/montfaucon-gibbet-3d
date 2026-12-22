@@ -146,6 +146,7 @@ export default function App() {
     if (!container) return;
 
     const audio = new MontfauconAmbientAudio();
+    audio.setSceneDrivenCaws(true);
     audioRef.current = audio;
 
     let cancelled = false;
@@ -164,6 +165,7 @@ export default function App() {
           setActiveCamera(null);
         },
         onThunder: (delay, loudness) => audio.playThunder(delay, loudness),
+        onRavenCaw: (x, y, z) => audio.playRavenCawAt(x, y, z),
         onListenerUpdate: (px, py, pz, fx, fy, fz) => audio.setListener(px, py, pz, fx, fy, fz),
         onLoadProgress: (progress) => {
           setLoadProgress(progress);

@@ -15,6 +15,18 @@ export class MontfauconAmbientAudio {
   private cawTimer: number | null = null;
   private gustTimer: number | null = null;
   private emitters: { x: number; y: number; z: number }[] = [];
+  /** When the scene reports caws from actual perched ravens, the random distant caws stop. */
+  private sceneDrivenCaws = false;
+
+  public setSceneDrivenCaws(on: boolean): void {
+    this.sceneDrivenCaws = on;
+  }
+
+  /** A raven in the scene calls: play the caw spatialised at the bird. */
+  public playRavenCawAt(x: number, y: number, z: number): void {
+    if (!this.birdsEnabled) return;
+    this.playDistantRavenCaw({ x, y, z });
+  }
 
   /** Chain / rope positions (world space) used as spatial sources for creaks and clinks. */
   public setEmitters(points: { x: number; y: number; z: number }[]): void {
@@ -218,7 +230,7 @@ export class MontfauconAmbientAudio {
     const delayMs = (3800 + Math.random() * 6800) / (0.7 + this.windStrength * 0.6);
     this.cawTimer = window.setTimeout(() => {
       if (!this.enabled) return;
-      if (this.birdsEnabled && Math.random() > 0.35) {
+      if (this.birdsEnabled && !this.sceneDrivenCaws && Math.random() > 0.35) {
         this.playDistantRavenCaw();
       } else {
         this.playChainCreak();
@@ -227,12 +239,14 @@ export class MontfauconAmbientAudio {
     }, delayMs);
   }
 
-  private playDistantRavenCaw(): void {
+  private playDistantRavenCaw(at?: { x: number; y: number; z: number }): void {
     if (!this.ctx || !this.masterGain) return;
-    // A raven somewhere around the tower, perched or soaring 7–20 m up
+    // The calling bird, or a raven somewhere around the tower, perched or soaring 7–20 m up
     const ang = Math.random() * Math.PI * 2;
     const rad = 8 + Math.random() * 30;
-    const out = this.makePanner(Math.cos(ang) * rad, 7 + Math.random() * 13, Math.sin(ang) * rad);
+    const out = at
+      ? this.makePanner(at.x, at.y, at.z)
+      : this.makePanner(Math.cos(ang) * rad, 7 + Math.random() * 13, Math.sin(ang) * rad);
     if (!out) return;
     const now = this.ctx.currentTime;
     const calls = Math.random() > 0.45 ? 2 : 1;

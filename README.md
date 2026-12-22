@@ -39,6 +39,9 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
 
 ### Interactive Controls & Simulation
 - **7 Curated Camera Presets:** *Hilltop Panorama*, *View from Hôpital Saint-Louis (17th-c. engraving)*, *Arched Portal & Staircase*, *Podium Cutaway & Charnel Vault*, *Vista of Medieval Paris*, *Raven's View (Aerial Plan)*, and *Road from Paris to Meaux*.
+- **Night Sky & City Lights:** twinkling procedural stars and a mottled moon disc (clouds drift in front of both), glowing windows across distant Paris at night and in heavy storms, and chimney smoke that takes on the colour of the haze.
+- **Eye Adaptation & Wet Weather Memory:** exposure eases when the view changes between bright and dark (average luminance read back asynchronously from a 16×16 meter pass), stone soaks gradually in rain and dries slowly afterwards, and water drips from beams, chains and ropes once everything is wet.
+- **Living Ravens:** perched birds peck, hop and call; each caw is spatialised at the bird that makes the beak move.
 - **5 Weather Presets + Continuous Time of Day:** *Overcast Day*, *Crimson Dusk*, *Morning Fog* (drizzle), *Moonlit Night*, and *Thunderstorm* (heavy rain, double-strike lightning with a jagged bolt, sky-dome flash, and delayed synthesized thunder). A dock slider blends night → dawn → day → dusk → night continuously. Procedural animated FBM clouds with sun-ward self-shadowing and bright sun-facing rims, horizon-matched fog with sun in-scattering, drifting cloud shadows on the ground, and flickering wall torches.
 - **Scene Element Toggles:**
   - **Birds (`Птицы` / `Birds` / `Oiseaux`):** Toggle the flock of 26 circling ravens and 10 perched ravens (also mutes synthesized raven calls in ambient audio).

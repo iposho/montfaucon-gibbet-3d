@@ -85,6 +85,8 @@ export interface SceneCallbacks {
   onWebglUnavailable?: () => void;
   onManualCameraControl?: () => void;
   onLoadProgress?: (progress: LoadProgress) => void;
+  /** A perched raven calls at this world position (spatial audio). */
+  onRavenCaw?: (x: number, y: number, z: number) => void;
   /** A lightning strike happened: play thunder after `delaySec` (louder = closer). */
   onThunder?: (delaySec: number, loudness: number) => void;
   /** Camera pose for the spatial audio listener (called every few frames). */
@@ -191,6 +193,17 @@ export class MontfauconSceneController {
   private flash = 0;
   private flashAge = -1;
   private exposureBoost = 1;
+  // Rain soaks the stone gradually and it dries slowly afterwards (0 dry .. 1 soaked)
+  private rainWet = -1;
+  // Eye adaptation: slow luminance reference vs. the live reading
+  private adaptSlow = 0;
+  private adaptExposure = 1;
+  private adaptApplied = 1;
+  private adaptPending = false;
+  private adaptTarget = 1;
+  private adaptWarmUntil = 0;
+  private adaptFrame = 0;
+  private adaptLastAt = 0;
   private bolt: THREE.LineSegments | null = null;
   // Quality governor state
   private qualityTier = 0;
@@ -456,13 +469,15 @@ export class MontfauconSceneController {
       () => {
         this.shadowDirty = true;
       },
+      (x, y, z) => this.callbacks.onRavenCaw?.(x, y, z),
     );
     this.surroundings.setBirdsVisible(this.showBirds);
     this.scene.add(this.surroundings.group);
 
     // GPU-driven instanced grass, wind dust particles & torch embers/glow (mobile-budgeted)
     const torchPositions = this.monument.torchLights.map((l) => l.position.clone());
-    this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice);
+    const dripPositions = this.monument.swayingChains.map((c) => c.pivot.position);
+    this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice, dripPositions);
     this.scene.add(this.atmoEffects.group);
 
     // Inject world-space weathering, anti-tiling macro-noise & valley height-fog
@@ -1119,11 +1134,45 @@ export class MontfauconSceneController {
   private setAtmosphereId(id: AtmosphereId): void {
     if (this.atmosphereId === id) return;
     this.atmosphereId = id;
+    this.adaptSlow = 0; // a new preset is a new baseline, not something to adapt away
     if (this.renderer && this.scene && !this.disposed) {
       this.shadowDirty = true;
       this.applyTorchLightVisibility();
       this.scene.environment = this.getSkyEnvironment(id).texture;
     }
+  }
+
+  /**
+   * Eye adaptation: the average scene luminance is read back a few times a second. A slow
+   * reference (~25 s, reset whenever the weather preset changes) is compared with the live value, and exposure eases toward sqrt(ref/live)
+   * (clamped 0.85..1.2) with a ~1.4 s time constant, so cutting from a bright view into the dark
+   * vault first brightens the image, then everything settles back to the preset's own exposure.
+   */
+  private updateEyeAdaptation(delta: number): void {
+    if (this.postFx && !this.adaptPending && (this.adaptFrame++ & 7) === 0 && this.flash < 0.05 && !document.hidden) {
+      this.adaptPending = true;
+      void this.postFx
+        .measureLuminance()
+        .then((live) => {
+          const l = THREE.MathUtils.clamp(live, 0.003, 4);
+          const now = performance.now();
+          const dt = Math.min(2, (now - this.adaptLastAt) / 1000);
+          this.adaptLastAt = now;
+          if (this.adaptSlow === 0) this.adaptWarmUntil = now + 20000;
+          // Quick reference while warming up and while the time-of-day slider is moving the whole look
+          const tau = this.timeOfDay !== null || now < this.adaptWarmUntil ? 3 : 25;
+          this.adaptSlow = this.adaptSlow === 0 ? l : this.adaptSlow + (l - this.adaptSlow) * (1 - Math.exp(-dt / tau));
+          this.adaptTarget = THREE.MathUtils.clamp(Math.sqrt(this.adaptSlow / l), 0.85, 1.2);
+        })
+        .catch(() => {})
+        .finally(() => {
+          this.adaptPending = false;
+        });
+    }
+    this.adaptExposure += (this.adaptTarget - this.adaptExposure) * (1 - Math.exp(-delta / 1.4));
+    // Apply as a divided-out multiplier on top of the preset exposure lerp (never compounds)
+    this.renderer.toneMappingExposure *= this.adaptExposure / this.adaptApplied;
+    this.adaptApplied = this.adaptExposure;
   }
 
   /** Thunderstorm lightning: random strikes with a jagged bolt, a sky flash and delayed thunder. */
@@ -1370,8 +1419,17 @@ export class MontfauconSceneController {
       atmo.cloudShadow,
       alpha,
     );
-    const targetWetness =
-      atmo.id === 'storm' ? 1.0 : atmo.id === 'fog' ? 0.88 : atmo.id === 'overcast' ? 0.65 : atmo.id === 'dusk' ? 0.32 : 0.25;
+    // Wetness accumulates while it rains (~25 s to soak) and dries slowly (~110 s) afterwards
+    const rain = atmo.rainIntensity;
+    if (this.rainWet < 0) this.rainWet = rain > 0.3 ? 1 : 0;
+    this.rainWet = THREE.MathUtils.clamp(
+      this.rainWet + (rain * delta) / 25 - ((1 - Math.min(1, rain * 2)) * delta) / 110,
+      0,
+      1,
+    );
+    const dry =
+      atmo.id === 'fog' ? 0.55 : atmo.id === 'overcast' ? 0.5 : atmo.id === 'storm' ? 0.4 : atmo.id === 'dusk' ? 0.3 : 0.25;
+    const targetWetness = dry + (1 - dry) * this.rainWet;
     this.realismUniforms.uWetness.value = THREE.MathUtils.lerp(
       this.realismUniforms.uWetness.value,
       targetWetness,
@@ -1558,6 +1616,7 @@ export class MontfauconSceneController {
     // 2. Update lighting, sky, monument animations & soaring ravens
     this.updateLighting(delta);
     this.updateLightning(delta, this.currentPreset());
+    this.updateEyeAdaptation(delta);
     const currentAtmo = this.currentPreset();
     this.monument.update(
       this.elapsed,
@@ -1578,6 +1637,7 @@ export class MontfauconSceneController {
       currentAtmo.rainIntensity,
       // Unlit grass shader: approximate the scene's hemisphere + sun light so it tracks the preset
       this.computeGrassLight(),
+      this.realismUniforms.uWetness.value,
     );
 
     // 3. Render & project 3D architectural hotspots

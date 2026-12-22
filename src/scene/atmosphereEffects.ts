@@ -11,6 +11,7 @@ export interface AtmosphereEffectsResult {
     fogDensity: number,
     rainIntensity: number,
     lightColor: THREE.Color,
+    wetness: number,
   ) => void;
   dispose: () => void;
 }
@@ -84,6 +85,7 @@ function createGrassTuftGeometry(): THREE.BufferGeometry {
 export function buildAtmosphereEffects(
   torchPositions: THREE.Vector3[],
   isMobile: boolean,
+  dripPositions: THREE.Vector3[] = [],
 ): AtmosphereEffectsResult {
   const group = new THREE.Group();
   const rand = mulberry32(9137);
@@ -562,9 +564,75 @@ export function buildAtmosphereEffects(
   mud.instanceMatrix.needsUpdate = true;
   group.add(mud);
 
+  // =========================================================================
+  // 6. DRIPS: rainwater falling from the beams, chains and ropes once everything is soaked
+  // =========================================================================
+  const DRIPS_PER = 2;
+  const dripCount = dripPositions.length * DRIPS_PER;
+  const dripPos = new Float32Array(dripCount * 3);
+  const dripPhase = new Float32Array(dripCount);
+  const dripSeed = new Float32Array(dripCount);
+  const dripRand = mulberry32(6601);
+  dripPositions.forEach((p, i) => {
+    for (let k = 0; k < DRIPS_PER; k++) {
+      const j = i * DRIPS_PER + k;
+      dripPos[j * 3] = p.x;
+      dripPos[j * 3 + 1] = p.y - 0.2;
+      dripPos[j * 3 + 2] = p.z;
+      dripPhase[j] = dripRand();
+      dripSeed[j] = dripRand();
+    }
+  });
+  const dripGeo = new THREE.BufferGeometry();
+  dripGeo.setAttribute('position', new THREE.BufferAttribute(dripPos, 3));
+  dripGeo.setAttribute('aPhase', new THREE.BufferAttribute(dripPhase, 1));
+  dripGeo.setAttribute('aSeed', new THREE.BufferAttribute(dripSeed, 1));
+  disposables.push(dripGeo);
+  const dripMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uWet: { value: 0 }, uViewH: { value: 900 } },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aSeed;
+      uniform float uTime;
+      uniform float uViewH;
+      varying float vA;
+      void main() {
+        float life = fract(uTime * (0.55 + aSeed * 0.5) + aPhase);
+        // Water gathers, then falls with gravity (quadratic drop)
+        vec3 p = position + vec3((aSeed - 0.5) * 0.22, -life * life * 3.2, (aPhase - 0.5) * 0.22);
+        vA = smoothstep(0.0, 0.08, life) * (1.0 - smoothstep(0.7, 1.0, life));
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = clamp(0.045 * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 0.5), 1.5, 6.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uWet;
+      varying float vA;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        gl_FragColor = vec4(0.78, 0.86, 0.95, smoothstep(1.0, 0.2, d) * vA * uWet * 0.7);
+      }
+    `,
+  });
+  disposables.push(dripMat);
+  const drips = new THREE.Points(dripGeo, dripMat);
+  drips.frustumCulled = false;
+  drips.visible = false;
+  group.add(drips);
+
   return {
     group,
-    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity, lightColor) => {
+    update: (elapsed, windStrength, torchIntensity, fogColor, fogDensity, rainIntensity, lightColor, wetness) => {
+      const dripWet = THREE.MathUtils.smoothstep(wetness, 0.55, 0.9);
+      drips.visible = dripWet > 0.01;
+      if (drips.visible) {
+        dripMat.uniforms.uTime.value = elapsed;
+        dripMat.uniforms.uWet.value = dripWet;
+        dripMat.uniforms.uViewH.value = window.innerHeight * Math.min(window.devicePixelRatio, 1.5);
+      }
       grassMat.uniforms.uLight.value.copy(lightColor);
       // Ease rain in/out when switching presets (frame-rate independent enough for a fade)
       rainSmooth += (rainIntensity - rainSmooth) * 0.03;
