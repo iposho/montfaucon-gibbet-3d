@@ -3,9 +3,10 @@
  * dist/fr/index.html with per-language <title>, meta, canonical + hreflang, JSON-LD and the history
  * text inside #root, so crawlers see real content without running WebGL. React replaces #root on load.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCALES, type Language } from '../src/data/i18n.ts';
+import { CAMERA_PRESETS } from '../src/data/montfauconData.ts';
 import { LANGUAGES, OG_IMAGE, SEO, SITE_URL, pathForLanguage, urlForLanguage } from '../src/data/seo.ts';
 
 const dist = join(process.cwd(), 'dist');
@@ -109,3 +110,60 @@ for (const lang of LANGUAGES) {
   writeFileSync(join(outDir, 'index.html'), html);
   console.log(`prerender: ${pathForLanguage(lang)} (${html.length} bytes)`);
 }
+
+/**
+ * Share pages: /view/<id>/, /en/view/<id>/, /fr/view/<id>/. A URL fragment never reaches a server, so link
+ * previews cannot differ per #view; these tiny pages carry the view's own Open Graph image and send people on
+ * to the app with the matching #view. They are noindex so they do not compete with the main pages.
+ */
+function sharePage(lang: Language, id: string, label: string, image: string): string {
+  const seo = SEO[lang];
+  const title = `${label} — ${LOCALES[lang].documentTitle}`;
+  const target = `${pathForLanguage(lang)}#${id}`;
+  const shareUrl = `${SITE_URL}${lang === 'ru' ? '' : '/' + lang}/view/${id}/`;
+  return `<!doctype html>
+<html lang="${lang}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,follow" />
+    <title>${esc(title)}</title>
+    <link rel="canonical" href="${urlForLanguage(lang)}" />
+    <meta http-equiv="refresh" content="0; url=${target}" />
+    <meta name="description" content="${esc(seo.description)}" />
+    <meta property="og:site_name" content="Gibet de Montfaucon 3D" />
+    <meta property="og:url" content="${shareUrl}" />
+    <meta property="og:title" content="${esc(title)}" />
+    <meta property="og:description" content="${esc(seo.ogDescription)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="${seo.ogLocale}" />
+    <meta property="og:image" content="${image}" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(label)}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${esc(title)}" />
+    <meta name="twitter:description" content="${esc(seo.ogDescription)}" />
+    <meta name="twitter:image" content="${image}" />
+    <script>location.replace(${JSON.stringify(target)});</script>
+  </head>
+  <body style="background:#0e0f11;color:#eae6df;font-family:Georgia,serif">
+    <p><a href="${target}" style="color:#eae6df">${esc(title)}</a></p>
+  </body>
+</html>
+`;
+}
+
+let shareCount = 0;
+for (const preset of CAMERA_PRESETS) {
+  if (!existsSync(join(dist, 'assets', 'share', `${preset.id}.jpg`))) continue;
+  const image = `${SITE_URL}/assets/share/${preset.id}.jpg`;
+  for (const lang of LANGUAGES) {
+    const dir = join(lang === 'ru' ? dist : join(dist, lang), 'view', preset.id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'index.html'), sharePage(lang, preset.id, LOCALES[lang].cameras[preset.id].label, image));
+    shareCount++;
+  }
+}
+console.log(`prerender: ${shareCount} share pages`);

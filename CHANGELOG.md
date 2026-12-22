@@ -7,6 +7,8 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 ## [Unreleased]
 
 ### Added
+- Visual regression tests: `npm run e2e` (Playwright, headless Chromium on software GL) opens every camera view, checks the camera lands on the preset, that the console is error-free, and compares the canvas with a baseline in `e2e/__screenshots__` (10 % pixel tolerance for drifting clouds and walkers). `npm run e2e:update` regenerates the baselines.
+- Per-view share previews: `public/assets/share/<view>.jpg` (1200×630, 69–163 KB, rendered from the model) and prerendered share pages `/view/<id>/`, `/en/view/<id>/`, `/fr/view/<id>/` that carry the view's own Open Graph image and forward people to the app at `#<id>` (noindex). Regenerate the images with `SHARE=1 npx playwright test share-images`, then convert to JPEG.
 - Deep links: `#vault` (alias `#crypt`), `#panorama`, `#engraving`, `#entrance`, `#parisView`, `#aerial`, `#roadWalk` and every marker id (`#pillars`, `#well`, …) open that view on load; the hash follows the current view. The chosen time of day is remembered between visits (the quality tier is deliberately not: the auto governor picks it per device).
 - Self-hosted fonts (`@fontsource`, latin + cyrillic subsets) instead of Google Fonts, `favicon.ico`, a web manifest and a static `404.html`; hashed `.woff2` files get the immutable cache header.
 - SEO and sharing: the language lives in the URL (`/` ru, `/en/`, `/fr/`; path > `?lang` > saved choice), switching language updates the address, `<html lang>`, canonical and share tags. `npm run build` now runs `scripts/prerender.ts`, which writes a separate `index.html` per language with its own title/description/Open Graph text, `hreflang` alternates, JSON-LD (WebSite + WebApplication) and the history text inside `#root` for crawlers. The sitemap lists all three URLs with alternates.
@@ -16,9 +18,11 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 - The WebGL fallback, *Plate 04* and the Open Graph image no longer show the unattributed closed four-sided gallows: they are now captures of the project's own model (*Engraving* view, U-shaped colonnade with the open stair). `model-render.webp` (112 KB) serves the fallback and Plate 04, `og-image.jpg` is 1200×630 / 120 KB (was a 1.1 MB PNG). Plate 04 is labelled in RU/EN/FR as an illustration of this project, not a historical source.
 
 ### Fixed
+- The compressed `skull.glb` (quantized Int16 attributes) could not be merged with the Float32 bones/skeleton meshes (console errors, risk of clamped vertices); `mergeStaticByMaterial` now expands such attributes to Float32 first. Found by the new e2e console check.
 - History texts verified claim by claim against the French and English Wikipedia articles (log in `docs/HISTORICAL_SOURCES.md`): 1425 enclosure and whitewashing, plaque street name, the 1954 find, Pierre Rémy's role, Villon (now *La Repeue faicte auprès de Montfaulcon*, the poem actually cited).
 
 ### Removed
+- Unused files: the 2K ground and road sets (7.5 MB, no longer loaded), `models/door` (FBX + 5 JPG, never loaded) and the dead `FBXLoader` import. KTX2/Basis was not done: no `toktx`/`basisu` encoder is installed, and the remaining 2K sets (limestone, wood, iron ≈ 3.3 MB) are the monument's own stone.
 - `public/assets/aistudio/image_8f1935d1.png` (5.2 MB generated image) and `public/assets/og-image.png`.
 
 ## 2026-12-22

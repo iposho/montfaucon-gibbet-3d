@@ -69,6 +69,7 @@ export function mergeStaticByMaterial(root: THREE.Object3D): THREE.BufferGeometr
     const baked: THREE.BufferGeometry[] = [];
     for (const mesh of meshes) {
       const g = mesh.geometry.clone();
+      toFloat32Attributes(g);
       g.applyMatrix4(rel.multiplyMatrices(rootInv, mesh.matrixWorld));
       baked.push(g);
     }
@@ -86,4 +87,20 @@ export function mergeStaticByMaterial(root: THREE.Object3D): THREE.BufferGeometr
     for (const mesh of meshes) mesh.parent?.remove(mesh);
   }
   return created;
+}
+
+/**
+ * Meshopt/quantized glTF files arrive with Int16/Int8 attributes. Those cannot be transformed in place (values
+ * would clamp) nor merged with Float32 geometry, so expand them to Float32 first.
+ */
+function toFloat32Attributes(geo: THREE.BufferGeometry): void {
+  for (const name of Object.keys(geo.attributes)) {
+    const attr = geo.getAttribute(name);
+    if (!(attr instanceof THREE.BufferAttribute) || attr.array instanceof Float32Array) continue;
+    const out = new Float32Array(attr.count * attr.itemSize);
+    for (let i = 0; i < attr.count; i++) {
+      for (let c = 0; c < attr.itemSize; c++) out[i * attr.itemSize + c] = attr.getComponent(i, c);
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(out, attr.itemSize));
+  }
 }

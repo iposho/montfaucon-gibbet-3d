@@ -341,6 +341,7 @@ export default function App() {
       {/* Staged 3D Scene Progress Loader */}
       {!loaderDismissed && !webglUnavailable && (
         <div
+          data-testid="loader"
           className={`fixed inset-0 z-40 flex flex-col items-center justify-center bg-[#0e0f11]/95 px-6 backdrop-blur-sm transition-opacity duration-300 ${
             loadProgress.stage === 'ready' ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
