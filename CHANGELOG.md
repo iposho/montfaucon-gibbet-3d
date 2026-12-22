@@ -6,7 +6,14 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+- The WebGL fallback, *Plate 04* and the Open Graph image no longer show the unattributed closed four-sided gallows: they are now captures of the project's own model (*Engraving* view, U-shaped colonnade with the open stair). `model-render.webp` (112 KB) serves the fallback and Plate 04, `og-image.jpg` is 1200×630 / 120 KB (was a 1.1 MB PNG). Plate 04 is labelled in RU/EN/FR as an illustration of this project, not a historical source.
+
+### Fixed
+- History texts verified claim by claim against the French and English Wikipedia articles (log in `docs/HISTORICAL_SOURCES.md`): 1425 enclosure and whitewashing, plaque street name, the 1954 find, Pierre Rémy's role, Villon (now *La Repeue faicte auprès de Montfaulcon*, the poem actually cited).
+
+### Removed
+- `public/assets/aistudio/image_8f1935d1.png` (5.2 MB generated image) and `public/assets/og-image.png`.
 
 ## 2026-12-22
 

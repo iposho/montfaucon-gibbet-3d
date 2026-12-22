@@ -17,13 +17,10 @@ than another effect**.
    visible, and store the tables (e.g. in `docs/perf/`). Everything below that adds GPU work should be costed against
    it; the target is a steady 60 fps on the auto tier of a mid-range laptop. The last user-measured run was 14–18 fps at
    tier 0 and 34–46 fps at tier 2.
-2. **Replace misleading images.** The no-WebGL fallback, *Plate 04 — artistic reconstruction* and the Open Graph image
-   show a closed four-sided gallows without a stair; the model and Viollet-le-Duc show a U-shaped colonnade with a stair.
-   Use renders of our own model (the *Engraving* view works well), keep the OG image ≤ 300 KB with one version per language,
-   and label Plate 04 as an illustration not based on the plans (or remove it).
-3. **Source the history texts.** Corrections from the audit are in, but they were not independently checked against the
-   FR/EN Wikipedia articles. Verify each claim and add a source link per statement.
-4. **Real-device pass.** Test a real phone (portrait FOV, touch controls, quality tier it settles on) and a second
+2. **Primary-source pass.** The history texts now match FR/EN Wikipedia (see the log in `HISTORICAL_SOURCES.md`); still to
+   check against Sauval and Viollet-le-Duc themselves (the 40 × 30 royal-foot figure, capacity) and to add a source link per
+   statement in the UI. The two Wikipedias disagree on the 16-pillar date (FR 1416, EN under Charles IV).
+3. **Real-device pass.** Test a real phone (portrait FOV, touch controls, quality tier it settles on) and a second
    desktop GPU. Check the engraving overlay alignment (it flies to the *Road* view) after the camera-limit change.
 
 ## Next
