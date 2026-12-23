@@ -278,6 +278,57 @@ export class MontfauconAmbientAudio {
     }
   }
 
+  /**
+   * A short run of footsteps (the camera "walks" to the entrance or along the road). Gravel crunch on the road,
+   * dull stone knocks near the stair. Plays only when the sound is on; steps are a touch irregular and fade out.
+   */
+  public playFootsteps(surface: 'gravel' | 'stone', steps = 6, interval = 0.52): void {
+    if (!this.ctx || !this.masterGain || !this.enabled) return;
+    const ctx = this.ctx;
+    const t0 = ctx.currentTime + 0.12;
+    for (let i = 0; i < steps; i++) {
+      const at = t0 + i * interval * (0.94 + Math.random() * 0.12);
+      const fade = 1 - (i / steps) * 0.55;
+      const dur = surface === 'gravel' ? 0.16 : 0.09;
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let k = 0; k < len; k++) {
+        const env = Math.pow(1 - k / len, surface === 'gravel' ? 1.6 : 3.2);
+        // Gravel: crackly noise with random grains; stone: a soft, filtered knock
+        const grain = surface === 'gravel' ? (Math.random() < 0.18 ? 1 : 0.35) : 1;
+        data[k] = (Math.random() * 2 - 1) * env * grain;
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = surface === 'gravel' ? 'bandpass' : 'lowpass';
+      filter.frequency.value = surface === 'gravel' ? 1800 + Math.random() * 1400 : 380 + Math.random() * 120;
+      filter.Q.value = surface === 'gravel' ? 0.8 : 0.7;
+      const gain = ctx.createGain();
+      gain.gain.value = (surface === 'gravel' ? 0.2 : 0.38) * fade * (0.85 + Math.random() * 0.3);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.masterGain);
+      src.start(at);
+      if (surface === 'stone') {
+        // Heel thump under the knock
+        const thump = ctx.createOscillator();
+        thump.type = 'sine';
+        thump.frequency.setValueAtTime(95, at);
+        thump.frequency.exponentialRampToValueAtTime(48, at + 0.1);
+        const tg = ctx.createGain();
+        tg.gain.setValueAtTime(0.0001, at);
+        tg.gain.exponentialRampToValueAtTime(0.22 * fade, at + 0.01);
+        tg.gain.exponentialRampToValueAtTime(0.0001, at + 0.12);
+        thump.connect(tg);
+        tg.connect(this.masterGain);
+        thump.start(at);
+        thump.stop(at + 0.14);
+      }
+    }
+  }
+
   /** Rusty chain creak + clink positioned at one of the hanging chains / ropes. */
   private playChainCreak(): void {
     if (!this.ctx || !this.masterGain) return;
