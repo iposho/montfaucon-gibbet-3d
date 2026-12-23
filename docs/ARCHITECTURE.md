@@ -6,7 +6,7 @@ The application is built with **React 19 + TypeScript + Three.js + Tailwind CSS 
 
 ```text
 src/
-├── App.tsx                       # Root UI state, keyboard shortcuts (1-7, H, Q, P, B, G, Esc), 3D pin projection
+├── App.tsx                       # Root UI state, keyboard shortcuts (1-7, H, Q, P, B, G, J, Esc), 3D pin projection
 ├── components/
 │   └── PanoramaHUD.tsx           # Trilingual HUD, compact 2-row bottom dock, hotspot card, archive modal
 ├── data/

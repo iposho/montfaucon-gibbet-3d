@@ -101,7 +101,35 @@ export interface SceneCallbacks {
   onListenerUpdate?: (px: number, py: number, pz: number, fx: number, fy: number, fz: number) => void;
   /** The author's easter-egg monk was tapped / clicked (camera is already flying to his face). */
   onEasterEgg?: () => void;
+  /** The scene switched the (auto-enabled) cutaway on/off because the camera came close to / left the vault. */
+  onCutawayAuto?: (enabled: boolean) => void;
+  /** Free view was left from inside the scene (e.g. a preset flight started). */
+  onFreeViewExit?: () => void;
 }
+
+const FV_KEYS = new Set([
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyR', 'KeyF', 'ShiftLeft', 'ShiftRight',
+]);
+
+/** Free view limits (scene units ≈ metres). Keep in sync with the user-facing text in i18n `freeView`. */
+export const FREE_VIEW_LIMITS = {
+  eyeHeight: 1.7, // minimum height above the terrain
+  maxY: 55, // ceiling
+  maxRadius: 88, // horizontal distance from the monument axis
+  maxPitch: 1.35, // ≈ 77° up/down
+  walkSpeed: 4.5,
+  sprintFactor: 3,
+  keepOut: [
+    // [minX, maxX, minZ, maxZ, topY]: podium + pillars, and the entrance stair with its parapets
+    [-8.4, 8.4, -7.4, 7.4, 15.8],
+    [-2.6, 2.6, -10.4, -7.0, 5.6],
+  ] as const,
+};
+
+/** Cutaway that was switched on by a preset/hotspot turns itself off beyond this camera distance… */
+const CUTAWAY_AUTO_OFF_DIST = 25;
+/** …and back on when the camera returns inside this one (hysteresis avoids flicker). */
+const CUTAWAY_AUTO_ON_DIST = 18;
 
 /**
  * Khronos PBR Neutral keeps scanned albedo colours faithful (ACES shifts hues and crushes
@@ -144,6 +172,8 @@ const BLEND_NUMBER_KEYS = [
 const TIME_ANCHORS: AtmosphereId[] = ['night', 'dusk', 'overcast', 'dusk', 'night'];
 const BASE_ENV_INTENSITY = 0.58;
 const _sunPosTarget = new THREE.Vector3();
+const _fvDir = new THREE.Vector3();
+const _fvWish = new THREE.Vector3();
 const _shaftSunDir = new THREE.Vector3();
 const _shaftCamForward = new THREE.Vector3();
 const _shaftSunProjected = new THREE.Vector3();
@@ -205,6 +235,72 @@ export class MontfauconSceneController {
     this.flyTo(egg.focus.position, egg.focus.target, egg.focus.fov);
     this.callbacks.onEasterEgg?.();
   };
+
+  // ---- Free view input -------------------------------------------------------------------------
+  private readonly handleFvDown = (e: PointerEvent): void => {
+    if (!this.freeView) return;
+    this.fvPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try {
+      this.renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // pointer already gone
+    }
+  };
+  private readonly handleFvMove = (e: PointerEvent): void => {
+    if (!this.freeView) return;
+    const prev = this.fvPointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    if (this.fvPointers.size === 1) {
+      // One pointer: look around
+      const k = e.pointerType === 'touch' ? 0.0042 : 0.0034;
+      this.fvYaw -= dx * k;
+      this.fvPitch = THREE.MathUtils.clamp(this.fvPitch - dy * k, -FREE_VIEW_LIMITS.maxPitch, FREE_VIEW_LIMITS.maxPitch);
+    } else if (this.fvPointers.size === 2) {
+      // Two fingers: drag = strafe / rise, pinch = forward / back
+      const other = [...this.fvPointers.entries()].find(([id]) => id !== e.pointerId)?.[1];
+      if (other) {
+        const before = Math.hypot(prev.x - other.x, prev.y - other.y);
+        const after = Math.hypot(e.clientX - other.x, e.clientY - other.y);
+        const right = Math.cos(this.fvYaw);
+        const rightZ = -Math.sin(this.fvYaw);
+        const fwdX = -Math.sin(this.fvYaw);
+        const fwdZ = -Math.cos(this.fvYaw);
+        // each finger contributes half of the drag so the pair moves at finger speed
+        this.fvImpulse.x += (-dx * 0.5 * right + (after - before) * 0.5 * fwdX) * 0.05;
+        this.fvImpulse.z += (-dx * 0.5 * rightZ + (after - before) * 0.5 * fwdZ) * 0.05;
+        this.fvImpulse.y += dy * 0.5 * 0.04;
+      }
+    }
+    this.fvPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  };
+  private readonly handleFvUp = (e: PointerEvent): void => {
+    this.fvPointers.delete(e.pointerId);
+  };
+  private readonly handleFvWheel = (e: WheelEvent): void => {
+    if (!this.freeView) return;
+    e.preventDefault();
+    const amount = -THREE.MathUtils.clamp(e.deltaY, -120, 120) * 0.02;
+    this.fvImpulse.x += -Math.sin(this.fvYaw) * amount;
+    this.fvImpulse.z += -Math.cos(this.fvYaw) * amount;
+  };
+  private readonly handleFvKeyDown = (e: KeyboardEvent): void => {
+    if (!this.freeView) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (FV_KEYS.has(e.code)) {
+      this.fvKeys.add(e.code);
+      e.preventDefault();
+    }
+  };
+  private readonly handleFvKeyUp = (e: KeyboardEvent): void => {
+    this.fvKeys.delete(e.code);
+  };
+  private readonly handleFvBlur = (): void => {
+    this.fvKeys.clear();
+    this.fvPointers.clear();
+  };
   private atmoEffects: AtmosphereEffectsResult | null = null;
   // Sky PMREM maps are cached per atmosphere preset so weather switches never rebuild on click
   private envCache = new Map<AtmosphereId, THREE.WebGLRenderTarget>();
@@ -238,6 +334,11 @@ export class MontfauconSceneController {
   private adaptExposure = 1;
   private adaptApplied = 1;
   private adaptPending = false;
+  /** Hitch probe (key J): per-frame samples and the causes flagged during the current frame. */
+  private hitchSink: { delta: number; js: number; readback: boolean; shadow: boolean }[] | null = null;
+  private probeReadback = false;
+  private probeShadow = false;
+  private probeNoAdapt = false;
   private adaptTarget = 1;
   private adaptWarmUntil = 0;
   private adaptFrame = 0;
@@ -291,6 +392,18 @@ export class MontfauconSceneController {
   private atmosphereId: AtmosphereId = 'overcast';
   private windStrength = 0.55;
   private cutawayEnabled = false;
+  private cutawayAuto = false; // current cutaway state came from a preset/hotspot, not from the toggle button
+  private cutawayAutoOff = false; // …and was switched off by moving away; comes back when the camera returns
+  private cutawayCheckTick = 0;
+  // Free view (first-person style camera with constraints; OrbitControls is disabled meanwhile)
+  private freeView = false;
+  private fvYaw = 0;
+  private fvPitch = 0;
+  private readonly fvKeys = new Set<string>();
+  private readonly fvPointers = new Map<number, { x: number; y: number }>();
+  private readonly fvVel = new THREE.Vector3();
+  private readonly fvImpulse = new THREE.Vector3();
+  private readonly fvEuler = new THREE.Euler(0, 0, 0, 'YXZ');
   private autoOrbit = false;
   private showHotspots = true;
   private showBirds = true;
@@ -393,6 +506,14 @@ export class MontfauconSceneController {
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
     canvas.addEventListener('pointerdown', this.handleTapDown);
     canvas.addEventListener('pointerup', this.handleTapUp);
+    canvas.addEventListener('pointerdown', this.handleFvDown);
+    canvas.addEventListener('pointermove', this.handleFvMove);
+    canvas.addEventListener('pointerup', this.handleFvUp);
+    canvas.addEventListener('pointercancel', this.handleFvUp);
+    canvas.addEventListener('wheel', this.handleFvWheel, { passive: false });
+    window.addEventListener('keydown', this.handleFvKeyDown);
+    window.addEventListener('keyup', this.handleFvKeyUp);
+    window.addEventListener('blur', this.handleFvBlur);
 
     // Scene & horizon-matched fog
     this.scene = new THREE.Scene();
@@ -1095,6 +1216,63 @@ export class MontfauconSceneController {
     return report;
   }
 
+  /**
+   * Hitch probe (key J): records ~8 s of frames twice (normal, then with the eye-adaptation readback off) and
+   * reports how often a frame takes > 2.5x the median (and > 50 ms), whether those frames line up with the
+   * luminance readback or a shadow-map redraw, and whether the time went into the JS tick (CPU / blocked
+   * submit) or outside it (waiting for the GPU / display).
+   */
+  public async runHitchProbe(): Promise<string> {
+    if (this.benchRunning || !this.perf) return '';
+    this.benchRunning = true; // pauses the quality governor
+    if (!this.perf.isEnabled) this.perf.toggle();
+    const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+    const lines: string[] = [`hitch probe, tier ${this.qualityTier}, ${this.viewportWidth}x${this.viewportHeight}`];
+    const phase = async (label: string, noAdapt: boolean): Promise<void> => {
+      this.probeNoAdapt = noAdapt;
+      this.perf?.showReport(`hitch probe… ${label}`, 120000);
+      await wait(1500);
+      this.hitchSink = [];
+      await wait(8000);
+      const frames = this.hitchSink ?? [];
+      this.hitchSink = null;
+      if (frames.length < 10) {
+        lines.push(`${label}: no frames (tab hidden?)`);
+        return;
+      }
+      const sorted = frames.map((f) => f.delta).sort((a, b) => a - b);
+      const med = sorted[Math.floor(sorted.length / 2)];
+      const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+      const avg = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+      const hitchIdx: number[] = [];
+      frames.forEach((f, i) => {
+        if (f.delta > med * 2.5 && f.delta > 50) hitchIdx.push(i);
+      });
+      const near = (i: number, key: 'readback' | 'shadow'): boolean =>
+        [i - 2, i - 1, i].some((j) => j >= 0 && frames[j][key]);
+      const share = (n: number): string => (hitchIdx.length ? `${Math.round((100 * n) / hitchIdx.length)}%` : '-');
+      const gaps = hitchIdx.slice(1).map((v, k) => v - hitchIdx[k]).sort((a, b) => a - b);
+      const gap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : NaN;
+      const jsHeavy = hitchIdx.filter((i) => frames[i].js > 0.6 * frames[i].delta).length;
+      lines.push(
+        `${label}: ${frames.length} frames  med ${med.toFixed(1)}  avg ${avg.toFixed(1)}  p95 ${p95.toFixed(1)}  max ${sorted[sorted.length - 1].toFixed(0)} ms`,
+        `   hitches ${hitchIdx.length}  every ~${Number.isNaN(gap) ? '-' : gap} frames  | at readback ${share(hitchIdx.filter((i) => near(i, 'readback')).length)}  at shadow redraw ${share(hitchIdx.filter((i) => near(i, 'shadow')).length)}  inside JS tick ${share(jsHeavy)}`,
+      );
+    };
+    try {
+      await phase('normal', false);
+      await phase('eye-adaptation readback off', true);
+    } finally {
+      this.probeNoAdapt = false;
+      this.hitchSink = null;
+      this.benchRunning = false;
+    }
+    const report = lines.join('\n');
+    console.info(`[Montfaucon] ${report}`);
+    this.perf.showReport(report);
+    return report;
+  }
+
   private gpuTimerNote(): string {
     return this.gpuTimer?.available
       ? ''
@@ -1217,6 +1395,10 @@ export class MontfauconSceneController {
     target: [number, number, number],
     fov = 44,
   ): void {
+    if (this.freeView) {
+      this.setFreeView(false);
+      this.callbacks.onFreeViewExit?.();
+    }
     this.targetCamPos.set(position[0], position[1], position[2]);
     this.targetLookAt.set(target[0], target[1], target[2]);
     this.baseFov = fov;
@@ -1273,8 +1455,9 @@ export class MontfauconSceneController {
    * vault first brightens the image, then everything settles back to the preset's own exposure.
    */
   private updateEyeAdaptation(delta: number): void {
-    if (this.postFx && !this.adaptPending && (this.adaptFrame++ & 7) === 0 && this.flash < 0.05 && !document.hidden) {
+    if (!this.probeNoAdapt && this.postFx && !this.adaptPending && (this.adaptFrame++ & 7) === 0 && this.flash < 0.05 && !document.hidden) {
       this.adaptPending = true;
+      this.probeReadback = true;
       void this.postFx
         .measureLuminance()
         .then((live) => {
@@ -1420,7 +1603,106 @@ export class MontfauconSceneController {
     this.windStrength = THREE.MathUtils.clamp(value, 0, 1);
   }
 
-  public setCutaway(enabled: boolean): void {
+  /** First-person style camera. Limits are listed in FREE_VIEW_LIMITS (ground, ceiling, radius, monument keep-out). */
+  public setFreeView(enabled: boolean): void {
+    if (enabled === this.freeView) return;
+    this.freeView = enabled;
+    this.fvKeys.clear();
+    this.fvPointers.clear();
+    this.fvVel.set(0, 0, 0);
+    this.fvImpulse.set(0, 0, 0);
+    if (enabled) {
+      this.isTransitioning = false;
+      if (this.autoOrbit) {
+        this.autoOrbit = false;
+        this.callbacks.onManualCameraControl?.();
+      }
+      this.controls.enabled = false;
+      this.fvEuler.setFromQuaternion(this.camera.quaternion, 'YXZ');
+      this.fvYaw = this.fvEuler.y;
+      this.fvPitch = THREE.MathUtils.clamp(this.fvEuler.x, -FREE_VIEW_LIMITS.maxPitch, FREE_VIEW_LIMITS.maxPitch);
+      this.constrainFreeView(this.camera.position);
+    } else {
+      // Hand over to the orbit controls: orbit around a point 14 m ahead of where we stand
+      this.camera.getWorldDirection(_fvDir);
+      this.controls.target.copy(this.camera.position).addScaledVector(_fvDir, 14);
+      this.controls.enabled = true;
+      this.controls.update();
+    }
+  }
+
+  private updateFreeView(delta: number): void {
+    const keys = this.fvKeys;
+    const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+    const strafe = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+    const rise = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0);
+    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') ? FREE_VIEW_LIMITS.sprintFactor : 1;
+    const speed = FREE_VIEW_LIMITS.walkSpeed * sprint;
+
+    const sy = Math.sin(this.fvYaw);
+    const cy = Math.cos(this.fvYaw);
+    _fvWish.set(-sy * fwd + cy * strafe, rise, -cy * fwd - sy * strafe);
+    if (_fvWish.lengthSq() > 1) _fvWish.normalize();
+    _fvWish.multiplyScalar(speed);
+
+    // Smooth acceleration
+    this.fvVel.lerp(_fvWish, 1 - Math.exp(-9 * delta));
+    this.camera.position.addScaledVector(this.fvVel, delta);
+    // Touch / wheel impulses are distances, spent over a few frames
+    if (this.fvImpulse.lengthSq() > 1e-6) {
+      const take = 1 - Math.exp(-14 * delta);
+      this.camera.position.addScaledVector(this.fvImpulse, take);
+      this.fvImpulse.multiplyScalar(1 - take);
+    }
+
+    this.constrainFreeView(this.camera.position);
+    this.fvEuler.set(this.fvPitch, this.fvYaw, 0, 'YXZ');
+    this.camera.quaternion.setFromEuler(this.fvEuler);
+  }
+
+  /** Applies the free view limits to a position in place. */
+  private constrainFreeView(p: THREE.Vector3): void {
+    const L = FREE_VIEW_LIMITS;
+    const r = Math.hypot(p.x, p.z);
+    if (r > L.maxRadius) {
+      p.x *= L.maxRadius / r;
+      p.z *= L.maxRadius / r;
+    }
+    // Keep out of the building (push to the nearest face) unless flying above it
+    for (const [x0, x1, z0, z1, top] of L.keepOut) {
+      if (p.y < top && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) {
+        const dl = p.x - x0;
+        const dr = x1 - p.x;
+        const dn = p.z - z0;
+        const df = z1 - p.z;
+        const m = Math.min(dl, dr, dn, df);
+        if (m === dl) p.x = x0;
+        else if (m === dr) p.x = x1;
+        else if (m === dn) p.z = z0;
+        else p.z = z1;
+      }
+    }
+    p.y = THREE.MathUtils.clamp(p.y, groundHeightAt(p.x, p.z) + L.eyeHeight, L.maxY);
+  }
+
+  /** A cutaway chosen by a preset/hotspot follows the camera: off when far from the vault, back on when near. */
+  private updateAutoCutaway(): void {
+    if (!this.cutawayAuto || (this.cutawayCheckTick++ & 7) !== 0) return;
+    const p = this.camera.position;
+    const dist = Math.hypot(p.x, p.y - 2.5, p.z);
+    if (this.cutawayEnabled && dist > CUTAWAY_AUTO_OFF_DIST) {
+      this.cutawayAutoOff = true;
+      this.callbacks.onCutawayAuto?.(false);
+    } else if (!this.cutawayEnabled && this.cutawayAutoOff && dist < CUTAWAY_AUTO_ON_DIST) {
+      this.cutawayAutoOff = false;
+      this.callbacks.onCutawayAuto?.(true);
+    }
+  }
+
+  /** `auto`: the state was chosen by a preset/hotspot, so the scene may revert it as the camera moves away. */
+  public setCutaway(enabled: boolean, auto = false): void {
+    this.cutawayAuto = auto;
+    if (!auto) this.cutawayAutoOff = false;
     if (this.cutawayEnabled === enabled) return;
     this.cutawayEnabled = enabled;
     this.monument?.setVaultLightActive(enabled);
@@ -1632,6 +1914,7 @@ export class MontfauconSceneController {
 
     if (sunMoved || this.shadowDirty) {
       this.renderer.shadowMap.needsUpdate = true;
+      this.probeShadow = true;
       this.shadowInitialized = true;
       this.lastShadowSunX = sun.x;
       this.lastShadowSunY = sun.y;
@@ -1690,6 +1973,7 @@ export class MontfauconSceneController {
 
   private tick = (): void => {
     if (this.disposed || this.paused) return;
+    const jsStart = performance.now();
 
     this.timer.update();
     const rawDelta = this.timer.getDelta();
@@ -1730,7 +2014,9 @@ export class MontfauconSceneController {
       this.camera.position.z = this.controls.target.z + offsetX * sin + offsetZ * cos;
     }
 
-    this.controls.update();
+    if (this.freeView) this.updateFreeView(delta);
+    else this.controls.update();
+    this.updateAutoCutaway();
 
     // Prevent camera from dipping beneath the hilltop terrain
     const minGroundY = groundHeightAt(this.camera.position.x, this.camera.position.z) + 1.25;
@@ -1791,6 +2077,17 @@ export class MontfauconSceneController {
       this.callbacks.onListenerUpdate(p.x, p.y, p.z, _listenerFwd.x, _listenerFwd.y, _listenerFwd.z);
     }
 
+    if (this.hitchSink) {
+      this.hitchSink.push({
+        delta: rawDelta * 1000,
+        js: performance.now() - jsStart,
+        readback: this.probeReadback,
+        shadow: this.probeShadow,
+      });
+    }
+    this.probeReadback = false;
+    this.probeShadow = false;
+
     if (this.isSoftwareGl) {
       this.afterDraw(this.tick);
     } else {
@@ -1814,6 +2111,14 @@ export class MontfauconSceneController {
       canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
       canvas.removeEventListener('pointerdown', this.handleTapDown);
       canvas.removeEventListener('pointerup', this.handleTapUp);
+      canvas.removeEventListener('pointerdown', this.handleFvDown);
+      canvas.removeEventListener('pointermove', this.handleFvMove);
+      canvas.removeEventListener('pointerup', this.handleFvUp);
+      canvas.removeEventListener('pointercancel', this.handleFvUp);
+      canvas.removeEventListener('wheel', this.handleFvWheel);
+      window.removeEventListener('keydown', this.handleFvKeyDown);
+      window.removeEventListener('keyup', this.handleFvKeyUp);
+      window.removeEventListener('blur', this.handleFvBlur);
       if (canvas.parentElement === this.container) {
         this.container.removeChild(canvas);
       }

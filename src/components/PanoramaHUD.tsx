@@ -14,6 +14,7 @@ import {
   EyeOff,
   Image as ImageIcon,
   Layers,
+  Footprints,
   Moon,
   RotateCw,
   Sunset,
@@ -42,6 +43,7 @@ interface PanoramaHUDProps {
   activeCamera: CameraPresetId | null;
   atmosphere: AtmosphereId;
   cutaway: boolean;
+  freeView: boolean;
   autoOrbit: boolean;
   showHotspots: boolean;
   showBirds: boolean;
@@ -58,6 +60,7 @@ interface PanoramaHUDProps {
   onSelectCamera: (id: CameraPresetId) => void;
   onSelectAtmosphere: (id: AtmosphereId) => void;
   onToggleCutaway: () => void;
+  onToggleFreeView: () => void;
   onToggleAutoOrbit: () => void;
   onToggleHotspots: () => void;
   onToggleBirds: () => void;
@@ -99,6 +102,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   activeCamera,
   atmosphere,
   cutaway,
+  freeView,
   autoOrbit,
   showHotspots,
   showBirds,
@@ -114,6 +118,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
   onSelectCamera,
   onSelectAtmosphere,
   onToggleCutaway,
+  onToggleFreeView,
   onToggleAutoOrbit,
   onToggleHotspots,
   onToggleBirds,
@@ -431,6 +436,23 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                 >
                   <Layers className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">{t.dock.cutaway}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleFreeView}
+                  aria-pressed={freeView}
+                  className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    freeView
+                      ? 'border-[#c8a26a]/60 bg-[#c8a26a]/18 text-[#f2dfbe]'
+                      : 'border-white/10 bg-white/[0.03] text-[#c2bcb1] hover:bg-white/[0.08] hover:text-white'
+                  }`}
+                  title={t.dock.freeViewTooltip}
+                  aria-label={t.dock.freeView}
+                  data-testid="free-view-toggle"
+                >
+                  <Footprints className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">{t.dock.freeView}</span>
                 </button>
 
                 <button

@@ -7,6 +7,7 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 ## [Unreleased]
 
 ### Added
+- Hitch probe (key `J`): records 8 s of frames, then 8 s with the eye-adaptation luminance readback off, and reports how many frames take > 2.5× the median, how often they repeat, and whether they line up with the readback, a shadow-map redraw or time inside the JS tick. Built to find out why `B` showed p95 150–200 ms against a 40 ms average at tier 0.
 - Pointed-arch gateway over the stair foot, joining the two newel piers (the "Arched Portal & Staircase" view had no arch): coursed-ashlar spandrel wall trimmed around the opening, moulded archivolt ring, keystone and a cornice slab; it springs above the oak leaves.
 - Easter-egg monk, reworked: the portrait is cropped to face + cowl rim so the face fills the hood, framed by a rolled cowl rim and lifted by a little emissive so it reads in overcast shade and on dim phone screens. Tap or click the monk (any device; invisible finger-sized hit volume, a faint golden ring at his feet hints at him) and the camera flies to a face close-up with a short RU/EN/FR toast. The portrait loads at once on tap, otherwise ~3 s after start-up.
 - Roadside travellers now have faces (skin, hair, beard or a pilgrim's felt hat, hood worn back) and wear a coarse wool weave with relief instead of flat colour (`proceduralSurfaces.ts`).

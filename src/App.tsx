@@ -98,6 +98,11 @@ export default function App() {
   const [cutaway, setCutaway] = useState(saved.cutaway ?? false);
   const [autoOrbit, setAutoOrbit] = useState(false);
   const [easterEggToast, setEasterEggToast] = useState(false);
+  const [freeView, setFreeView] = useState(false);
+  const [freeViewHint, setFreeViewHint] = useState(false);
+  const freeViewHintTimer = useRef<number>(0);
+  // True while the cutaway was switched on by a preset/hotspot (the scene may then switch it off again when the camera leaves)
+  const cutawayAutoRef = useRef(false);
   const easterEggTimer = useRef<number>(0);
   const [showHotspots, setShowHotspots] = useState(saved.showHotspots ?? true);
   const [showBirds, setShowBirds] = useState(saved.showBirds ?? true);
@@ -170,6 +175,8 @@ export default function App() {
           setAutoOrbit(false);
           setActiveCamera(null);
         },
+        onCutawayAuto: (enabled) => setCutaway(enabled),
+        onFreeViewExit: () => setFreeView(false),
         onEasterEgg: () => {
           setActiveCamera(null);
           setEasterEggToast(true);
@@ -231,8 +238,19 @@ export default function App() {
   }, [sceneReady]);
 
   useEffect(() => {
-    controllerRef.current?.setCutaway(cutaway);
+    controllerRef.current?.setCutaway(cutaway, cutawayAutoRef.current);
   }, [cutaway, sceneReady]);
+
+  useEffect(() => {
+    controllerRef.current?.setFreeView(freeView);
+    window.clearTimeout(freeViewHintTimer.current);
+    if (freeView) {
+      setFreeViewHint(true);
+      freeViewHintTimer.current = window.setTimeout(() => setFreeViewHint(false), 9000);
+    } else {
+      setFreeViewHint(false);
+    }
+  }, [freeView, sceneReady]);
 
   useEffect(() => {
     controllerRef.current?.setAutoOrbit(autoOrbit);
@@ -262,7 +280,9 @@ export default function App() {
     setActiveCamera(id);
     setSelectedHotspot(null);
     writeDeepLink(id);
+    setFreeView(false);
     if (typeof preset.suggestCutaway === 'boolean') {
+      cutawayAutoRef.current = preset.suggestCutaway;
       setCutaway(preset.suggestCutaway);
     }
     controllerRef.current?.setCameraPreset(id);
@@ -272,7 +292,9 @@ export default function App() {
     setSelectedHotspot(hotspot);
     setActiveCamera(null);
     writeDeepLink(hotspot.id);
+    setFreeView(false);
     if (hotspot.requiresCutaway) {
+      cutawayAutoRef.current = true;
       setCutaway(true);
     }
     controllerRef.current?.flyTo(hotspot.cameraPos, hotspot.cameraTarget, 44);
@@ -306,12 +328,15 @@ export default function App() {
         controllerRef.current?.togglePerfOverlay();
       } else if (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И') {
         void controllerRef.current?.runBenchmark();
+      } else if (e.key === 'j' || e.key === 'J' || e.key === 'о' || e.key === 'О') {
+        void controllerRef.current?.runHitchProbe();
       } else if (e.key === 'g' || e.key === 'G' || e.key === 'п' || e.key === 'П') {
         void controllerRef.current?.runCostBreakdown();
       } else if (e.key === 'q' || e.key === 'Q' || e.key === 'й' || e.key === 'Й') {
         controllerRef.current?.cycleQuality();
       } else if (e.key === 'Escape') {
         setSelectedHotspot(null);
+        setFreeView(false);
       } else if (e.key >= '1' && e.key <= '7') {
         const idx = parseInt(e.key, 10) - 1;
         const preset = CAMERA_PRESETS[idx];
@@ -357,6 +382,22 @@ export default function App() {
         >
           <p className="font-serif text-base text-[#e8c987]">{locale.easterEgg.title}</p>
           <p className="mt-1 text-[13px] leading-snug text-white/80">{locale.easterEgg.text}</p>
+        </div>
+      )}
+
+      {/* Free view how-to: input scheme and the limits, shown for a few seconds after switching on */}
+      {freeViewHint && freeView && !webglUnavailable && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="free-view-hint"
+          className="pointer-events-auto fixed inset-x-3 bottom-24 z-30 mx-auto max-w-sm rounded-xl border border-white/15 bg-[#15171b]/92 px-4 py-3 text-left shadow-2xl backdrop-blur-md sm:bottom-28"
+          onClick={() => setFreeViewHint(false)}
+        >
+          <p className="font-serif text-base text-[#f2dfbe]">{locale.freeView.title}</p>
+          <p className="mt-1 text-[13px] leading-snug text-white/80">
+            {window.matchMedia('(pointer: coarse)').matches ? locale.freeView.touch : locale.freeView.desktop}
+          </p>
         </div>
       )}
 
@@ -498,7 +539,12 @@ export default function App() {
           setTimeOfDay(t);
           controllerRef.current?.setTimeOfDay(t);
         }}
-        onToggleCutaway={() => setCutaway((prev) => !prev)}
+        onToggleCutaway={() => {
+          cutawayAutoRef.current = false; // a manual choice is never reverted by the scene
+          setCutaway((prev) => !prev);
+        }}
+        onToggleFreeView={() => setFreeView((prev) => !prev)}
+        freeView={freeView}
         onToggleAutoOrbit={() => setAutoOrbit((prev) => !prev)}
         onToggleHotspots={() => {
           setShowHotspots((prev) => {

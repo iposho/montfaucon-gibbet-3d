@@ -43,6 +43,8 @@ export interface LocaleBundle {
   documentTitle: string;
   /** Toast shown when the author's easter-egg monk is tapped. */
   easterEgg: { title: string; text: string };
+  /** Free-view mode: button texts live in `dock`, the how-to toast here (limits must match FREE_VIEW_LIMITS). */
+  freeView: { title: string; desktop: string; touch: string };
   canvasAriaLabel: string;
   header: {
     title: string;
@@ -62,6 +64,8 @@ export interface LocaleBundle {
     toggleTooltip: string;
     cutaway: string;
     cutawayTooltip: string;
+    freeView: string;
+    freeViewTooltip: string;
     autoOrbit: string;
     autoOrbitTooltip: string;
     birds: string;
@@ -112,6 +116,11 @@ export interface LocaleBundle {
 export const LOCALES: Record<Language, LocaleBundle> = {
   ru: {
     documentTitle: 'Монфокон — 3D Панорама',
+    freeView: {
+      title: 'Свободный обзор',
+      desktop: 'Мышь — осмотреться, W A S D или стрелки — идти, R / F — вверх и вниз, Shift — быстрее, колесо — вперёд и назад, Esc — выход. Нельзя: дальше 88 м от холма, ниже земли и сквозь здание (над крышей можно).',
+      touch: 'Один палец — осмотреться. Два пальца: сдвиг — вбок и вверх-вниз, щипок — вперёд и назад. Нельзя: дальше 88 м от холма, ниже земли и сквозь здание (над крышей можно).',
+    },
     easterEgg: { title: 'Вы нашли монаха', text: 'Пасхалка автора. Стоит на площадке у лестницы и молча приглядывает за виселицей.' },
     canvasAriaLabel: 'Интерактивная 3D панорама Монфокона',
     header: {
@@ -132,6 +141,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       toggleTooltip: 'Скрыть или показать панель управления (клавиша H)',
       cutaway: 'Разрез',
       cutawayTooltip: 'Показать сводчатый склеп-костницу внутри каменного цоколя',
+      freeView: 'Свободный обзор',
+      freeViewTooltip: 'Свободная камера: ходьба и полёт над холмом с ограничениями (Esc — выход)',
       autoOrbit: 'Облёт',
       autoOrbitTooltip: 'Плавный круговой облёт памятника',
       birds: 'Птицы',
@@ -347,6 +358,11 @@ export const LOCALES: Record<Language, LocaleBundle> = {
 
   en: {
     documentTitle: 'Montfaucon Gibbet — Interactive 3D Panorama',
+    freeView: {
+      title: 'Free view',
+      desktop: 'Mouse: look around. W A S D or arrows: walk. R / F: up and down. Shift: faster. Wheel: forward / back. Esc: leave. Limits: no further than 88 m from the hill, never below ground, never through the building (flying over the roof is fine).',
+      touch: 'One finger: look around. Two fingers: drag to move sideways and up / down, pinch to go forward / back. Limits: no further than 88 m from the hill, never below ground, never through the building (flying over the roof is fine).',
+    },
     easterEgg: { title: 'You found the monk', text: 'The author’s easter egg. He stands on the platform by the stair and quietly watches over the gibbet.' },
     canvasAriaLabel: 'Interactive 3D panorama of the Gibbet of Montfaucon',
     header: {
@@ -367,6 +383,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       toggleTooltip: 'Collapse or expand controls (Key H)',
       cutaway: 'Cutaway',
       cutawayTooltip: 'Reveal the vaulted underground charnel house inside the stone base',
+      freeView: 'Free view',
+      freeViewTooltip: 'Free camera: walk and fly over the hill within limits (Esc to leave)',
       autoOrbit: 'Orbit',
       autoOrbitTooltip: 'Smoothly orbit around the monument',
       birds: 'Birds',
@@ -582,6 +600,11 @@ export const LOCALES: Record<Language, LocaleBundle> = {
 
   fr: {
     documentTitle: 'Gibet de Montfaucon — Panorama 3D interactif',
+    freeView: {
+      title: 'Vue libre',
+      desktop: 'Souris : regarder autour. W A S D ou flèches : avancer. R / F : monter et descendre. Maj : plus vite. Molette : avant / arrière. Échap : quitter. Limites : pas plus de 88 m de la colline, jamais sous le sol, jamais à travers le bâtiment (survol du toit possible).',
+      touch: 'Un doigt : regarder autour. Deux doigts : glisser pour aller de côté et monter / descendre, pincer pour avancer / reculer. Limites : pas plus de 88 m de la colline, jamais sous le sol, jamais à travers le bâtiment (survol du toit possible).',
+    },
     easterEgg: { title: 'Vous avez trouvé le moine', text: 'L’easter egg de l’auteur. Il se tient sur la plate-forme, près de l’escalier, et veille en silence sur le gibet.' },
     canvasAriaLabel: 'Panorama 3D interactif du gibet de Montfaucon',
     header: {
@@ -602,6 +625,8 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       toggleTooltip: 'Afficher ou masquer la barre de commandes (touche H)',
       cutaway: 'Coupe',
       cutawayTooltip: 'Révéler le caveau voûté (charnier) à l’intérieur du massif de pierre',
+      freeView: 'Vue libre',
+      freeViewTooltip: 'Caméra libre : marcher et voler au-dessus de la colline, avec des limites (Échap pour quitter)',
       autoOrbit: 'Orbite',
       autoOrbitTooltip: 'Rotation panoramique lente autour du monument',
       birds: 'Oiseaux',
