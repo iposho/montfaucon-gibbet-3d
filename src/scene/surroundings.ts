@@ -543,7 +543,7 @@ function buildMicroDetails(
       // Flanking the entrance staircase footings
       const sgn = i % 2 === 0 ? 1 : -1;
       rx = sgn * (2.2 + rand() * 2.0);
-      rz = 6.8 + rand() * 5.8;
+      rz = -(6.8 + rand() * 5.8);
     } else {
       // Near the wayside stone cross beside the approach road (3.6, 20.5)
       const a = rand() * Math.PI * 2;
@@ -1879,7 +1879,7 @@ export function buildSurroundings(
     [-4.0, 24.5, 0.58, 0x3b3025],
     [-5.6, 29.0, -2.26, 0x453b2f],
     [-6.0, 33.0, 0.35, 0x35312c],
-    [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
+    [2.4, -2.6, 0.42 + Math.PI, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
   ];
   const roadsideTravelers: THREE.Group[] = [];
   // One shared wool weave for every cloak (tinted per person)

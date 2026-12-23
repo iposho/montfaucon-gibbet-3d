@@ -1,4 +1,4 @@
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { CAMERA_PRESETS } from '../src/data/montfauconData.ts';
 
@@ -21,9 +21,25 @@ for (const preset of CAMERA_PRESETS) {
     });
     await page.goto(`/#${preset.id}`);
     await page.getByTestId('loader').waitFor({ state: 'detached', timeout: 200_000 });
+    // Fix the quality tier (high): the adaptive governor would otherwise drop tiers on slow software GL
+    await page.evaluate(() => (window as unknown as { __mf?: { cycleQuality(): string } }).__mf?.cycleQuality());
     // Hide every HUD layer: only the WebGL canvas stays.
     await page.addStyleTag({ content: 'main > *:not(:first-child) { display: none !important; }' });
-    await page.waitForTimeout(7_000);
+    // Wait for the fly-in to finish (slow on software GL), then a few settled frames.
+    const [px, py, pz] = preset.position;
+    await expect
+      .poll(
+        async () => {
+          const pos = await page.evaluate(() => {
+            const mf = (window as unknown as { __mf?: { camera: { position: { toArray(): number[] } } } }).__mf;
+            return mf?.camera.position.toArray() ?? null;
+          });
+          return pos ? Math.hypot(pos[0] - px, pos[1] - py, pos[2] - pz) : Infinity;
+        },
+        { timeout: 90_000, intervals: [2_000] },
+      )
+      .toBeLessThan(1.5);
+    await page.waitForTimeout(4_000);
     await page.locator('canvas').first().screenshot({ path: `${OUT}/${preset.id}.png` });
   });
 }

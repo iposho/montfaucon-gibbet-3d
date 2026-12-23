@@ -7,6 +7,7 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 ## [Unreleased]
 
 ### Added
+- Pointed-arch gateway over the stair foot, joining the two newel piers (the "Arched Portal & Staircase" view had no arch): coursed-ashlar spandrel wall trimmed around the opening, moulded archivolt ring, keystone and a cornice slab; it springs above the oak leaves.
 - Easter-egg monk, reworked: the portrait is cropped to face + cowl rim so the face fills the hood, framed by a rolled cowl rim and lifted by a little emissive so it reads in overcast shade and on dim phone screens. Tap or click the monk (any device; invisible finger-sized hit volume, a faint golden ring at his feet hints at him) and the camera flies to a face close-up with a short RU/EN/FR toast. The portrait loads at once on tap, otherwise ~3 s after start-up.
 - Roadside travellers now have faces (skin, hair, beard or a pilgrim's felt hat, hood worn back) and wear a coarse wool weave with relief instead of flat colour (`proceduralSurfaces.ts`).
 - Procedural tree bark: furrowed albedo + normal map from one height field (`createBarkMaps`), replacing the smooth tan tube.
@@ -25,6 +26,7 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 - The WebGL fallback, *Plate 04* and the Open Graph image no longer show the unattributed closed four-sided gallows: they are now captures of the project's own model (*Engraving* view, U-shaped colonnade with the open stair). `model-render.webp` (112 KB) serves the fallback and Plate 04, `og-image.jpg` is 1200×630 / 120 KB (was a 1.1 MB PNG). Plate 04 is labelled in RU/EN/FR as an illustration of this project, not a historical source.
 
 ### Fixed
+- e2e screenshots are now taken at the fixed high quality tier (the adaptive governor dropped tiers on slow software GL, which made the same view differ by 15 %); baselines regenerated, `entrance.jpg` share image refreshed.
 - Moss on the stone: removed the flattened instanced blobs on the west face (they rendered as black specks) and rewrote the shader moss. It used to paint whole blocks one flat saturated green with hard edges; it now uses three noise scales (zone / clump / speckle), gathers in dark joints (follows the stone's own brightness), keeps the stone's texture through a dull olive tint, and is weaker overall.
 - The compressed `skull.glb` (quantized Int16 attributes) could not be merged with the Float32 bones/skeleton meshes (console errors, risk of clamped vertices); `mergeStaticByMaterial` now expands such attributes to Float32 first. Found by the new e2e console check.
 - History texts verified claim by claim against the French and English Wikipedia articles (log in `docs/HISTORICAL_SOURCES.md`): 1425 enclosure and whitewashing, plaque street name, the 1954 find, Pierre Rémy's role, Villon (now *La Repeue faicte auprès de Montfaulcon*, the poem actually cited).

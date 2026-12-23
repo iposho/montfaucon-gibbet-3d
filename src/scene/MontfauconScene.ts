@@ -83,6 +83,11 @@ export interface LoadProgress {
   totalAssets?: number;
 }
 
+/** Monument-local point -> world point, for a monument group turned 180° about Y. */
+function turnedToWorld(v: THREE.Vector3): THREE.Vector3 {
+  return new THREE.Vector3(-v.x, v.y, -v.z);
+}
+
 export interface SceneCallbacks {
   onHotspotsProjected?: (points: ProjectedHotspot[]) => void;
   onWebglUnavailable?: () => void;
@@ -499,6 +504,10 @@ export class MontfauconSceneController {
     await yieldFrame();
     if (this.disposed) return;
     this.monument = buildMontfauconMonument(this.materials);
+    // The monument is modelled with the stair on +Z; Viollet-le-Duc's plate 2 (road, cross, camera) shows its plain
+    // faces towards the viewer, so the whole building is turned 180° about Y. Everything the monument reports in its
+    // own local frame (lights, chains, raven perches) is therefore mirrored (x, z) -> (-x, -z) for world use.
+    this.monument.group.rotation.y = Math.PI;
     this.monument.setFiguresVisible(this.showFigures);
     // Daytime presets have torchIntensity 0: keep torch PointLights out of the light loop
     this.torchesActive = initialAtmo.torchIntensity > 0.05;
@@ -510,7 +519,7 @@ export class MontfauconSceneController {
     if (this.disposed) return;
     this.surroundings = buildSurroundings(
       this.materials,
-      this.monument.perchPoints,
+      this.monument.perchPoints.map(turnedToWorld),
       initialAtmo,
       // Perched raven GLB swaps in asynchronously and casts shadows — refresh the map once
       () => {
@@ -522,8 +531,8 @@ export class MontfauconSceneController {
     this.scene.add(this.surroundings.group);
 
     // GPU-driven instanced grass, wind dust particles & torch embers/glow (mobile-budgeted)
-    const torchPositions = this.monument.torchLights.map((l) => l.position.clone());
-    const dripPositions = this.monument.swayingChains.map((c) => c.pivot.position);
+    const torchPositions = this.monument.torchLights.map((l) => turnedToWorld(l.position));
+    const dripPositions = this.monument.swayingChains.map((c) => turnedToWorld(c.pivot.position));
     this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice, dripPositions);
     this.scene.add(this.atmoEffects.group);
 
@@ -1094,7 +1103,7 @@ export class MontfauconSceneController {
 
   /** World positions of the hanging chains/ropes, used as spatial audio sources. */
   public getChainPositions(): { x: number; y: number; z: number }[] {
-    return this.monument ? this.monument.swayingChains.map((c) => c.pivot.position) : [];
+    return this.monument ? this.monument.swayingChains.map((c) => turnedToWorld(c.pivot.position)) : [];
   }
 
   /** Applies a quality tier: render resolution, MSAA and the optional post effects. */

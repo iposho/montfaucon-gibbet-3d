@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.1, animations: 'disabled' } },
+  expect: { toMatchSnapshot: { maxDiffPixelRatio: 0.1 } },
   use: {
     baseURL: 'http://localhost:4173',
     viewport: { width: 1200, height: 630 },

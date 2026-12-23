@@ -964,7 +964,7 @@ export function buildHilltopTerrain(
     const sx = Math.cos(angle) * dist;
     const sz = Math.sin(angle) * dist;
     if (roadInfluenceAt(sx, sz) > 0.34) continue;
-    if (Math.abs(sx) < 9.0 && sz > -7.8 && sz < 11.8) continue;
+    if (Math.abs(sx) < 9.0 && sz > -11.8 && sz < 7.8) continue;
 
     const sy = groundHeightAt(sx, sz);
     const sc = 0.45 + rand() * 0.95;

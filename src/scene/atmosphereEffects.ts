@@ -192,13 +192,13 @@ export function buildAtmosphereEffects(
         gz = -7.5 + rand() * 15.0;
       }
       // Keep clear of the entrance stairs footprint
-      if (gz > 5.8 && gz < 12.6 && Math.abs(gx) < 2.2) continue;
+      if (gz < -5.8 && gz > -12.6 && Math.abs(gx) < 2.2) continue;
     } else if (placed < grassCount * 0.65) {
-      // Around the wayside stone cross (-11.5, -9.5)
+      // Around the wayside stone cross beside the approach road (3.6, 20.5)
       const a = rand() * Math.PI * 2;
       const d = 1.1 + rand() * 5.2;
-      gx = -11.5 + Math.cos(a) * d;
-      gz = -9.5 + Math.sin(a) * d;
+      gx = 3.6 + Math.cos(a) * d;
+      gz = 20.5 + Math.sin(a) * d;
     } else {
       // Scattered hilltop tufts outside the podium footprint
       const a = rand() * Math.PI * 2;

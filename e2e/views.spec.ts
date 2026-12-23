@@ -21,6 +21,8 @@ async function openView(page: Page, id: string) {
   });
   await page.goto(`/#${id}`);
   await page.getByTestId('loader').waitFor({ state: 'detached', timeout: 200_000 });
+  // Fix the quality tier (high): the adaptive governor would otherwise drop tiers on slow software GL
+  await page.evaluate(() => (window as unknown as { __mf?: { cycleQuality(): string } }).__mf?.cycleQuality());
   await page.waitForTimeout(6_000); // camera fly-in + a few settled frames
   return errors;
 }
@@ -47,6 +49,8 @@ for (const preset of CAMERA_PRESETS) {
     await page.waitForTimeout(3_000);
 
     expect(errors).toEqual([]);
-    await expect(page.locator('canvas').first()).toHaveScreenshot(`${preset.id}.png`);
+    // One shot, no stabilisation loop: the scene always moves (clouds, smoke, sails), so waiting for two identical
+    // frames never ends on slow software GL. The pixel tolerance in playwright.config.ts absorbs the drift.
+    expect(await page.locator('canvas').first().screenshot()).toMatchSnapshot(`${preset.id}.png`);
   });
 }

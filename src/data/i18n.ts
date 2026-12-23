@@ -234,7 +234,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     },
     cameras: {
       panorama: { label: 'Панорама холма', shortLabel: 'Панорама' },
-      engraving: { label: 'Вид с госпиталя Сен-Луи (гравюра XVII в.)', shortLabel: 'Гравюра' },
+      engraving: { label: 'Вид со стороны госпиталя Сен-Луи (сверху, с юго-востока)', shortLabel: 'С госпиталя' },
       entrance: { label: 'Лестница и цоколь', shortLabel: 'Вход' },
       vault: { label: 'Разрез цоколя и склеп', shortLabel: 'Склеп' },
       parisView: { label: 'Вид на средневековый Париж', shortLabel: 'На Париж' },
@@ -469,7 +469,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     },
     cameras: {
       panorama: { label: 'Hilltop Panorama', shortLabel: 'Panorama' },
-      engraving: { label: 'View from Hôpital Saint-Louis (17th-c. engraving)', shortLabel: 'Engraving' },
+      engraving: { label: 'View from the Hôpital Saint-Louis side (raised, from the south-east)', shortLabel: 'Hospital' },
       entrance: { label: 'Staircase & Podium', shortLabel: 'Entrance' },
       vault: { label: 'Podium Cutaway & Charnel Vault', shortLabel: 'Vault' },
       parisView: { label: 'Vista of Medieval Paris', shortLabel: 'Paris' },
@@ -704,7 +704,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
     },
     cameras: {
       panorama: { label: 'Panorama de la butte', shortLabel: 'Panorama' },
-      engraving: { label: 'Vue depuis l’hôpital Saint-Louis (gravure XVIIe s.)', shortLabel: 'Gravure' },
+      engraving: { label: 'Vue du côté de l’hôpital Saint-Louis (en hauteur, depuis le sud-est)', shortLabel: 'Hôpital' },
       entrance: { label: 'Escalier et massif', shortLabel: 'Entrée' },
       vault: { label: 'Coupe du massif et caveau', shortLabel: 'Caveau' },
       parisView: { label: 'Vue sur le Paris médiéval', shortLabel: 'Paris' },
