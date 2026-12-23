@@ -18,6 +18,16 @@
         "--port=3100"
       ],
       "port": 3100
+    },
+    {
+      "name": "preview-build",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--port=4173"
+      ],
+      "port": 4173
     }
   ]
 }

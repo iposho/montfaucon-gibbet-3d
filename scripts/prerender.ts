@@ -7,7 +7,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCALES, type Language } from '../src/data/i18n.ts';
 import { CAMERA_PRESETS } from '../src/data/montfauconData.ts';
-import { LANGUAGES, OG_IMAGE, SEO, SITE_URL, pathForLanguage, urlForLanguage } from '../src/data/seo.ts';
+import { ARTICLE_UI, LANGUAGES, OG_IMAGE, SEO, SITE_URL, articlePath, pathForLanguage, urlForLanguage } from '../src/data/seo.ts';
+import { renderArticlePage } from './article.ts';
 
 const dist = join(process.cwd(), 'dist');
 const template = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -96,6 +97,7 @@ ${li(a.timeline.map((t) => `<strong>${esc(t.year)} — ${esc(t.title)}.</strong>
 ${li(a.notableFigures.map((n) => `<strong>${esc(n.year)} — ${esc(n.name)}</strong>, ${esc(n.role)}`))}
 <h2>${esc(a.literatureTitle)}</h2>
 <p>${esc(a.literatureText)}</p>
+<p><a href="${articlePath(lang)}">${esc(ARTICLE_UI[lang].link)}: ${esc(ARTICLE_UI[lang].tooltip)}</a></p>
 <p>${LANGUAGES.map((x) => `<a href="${pathForLanguage(x)}">${x.toUpperCase()}</a>`).join(' · ')}</p>
 </main>`;
 }
@@ -109,6 +111,16 @@ for (const lang of LANGUAGES) {
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(outDir, 'index.html'), html);
   console.log(`prerender: ${pathForLanguage(lang)} (${html.length} bytes)`);
+}
+
+// The technical article: a static page per language, styled by the app's stylesheet for the self-hosted fonts.
+const stylesheets = (template.match(/<link rel="stylesheet"[^>]*>/g) ?? []).map((tag) => `    ${tag}\n`).join('');
+for (const lang of LANGUAGES) {
+  const dir = join(lang === 'ru' ? dist : join(dist, lang), 'article');
+  mkdirSync(dir, { recursive: true });
+  const html = renderArticlePage(lang, { headExtra: stylesheets });
+  writeFileSync(join(dir, 'index.html'), html);
+  console.log(`prerender: ${articlePath(lang)} (${html.length} bytes)`);
 }
 
 /**

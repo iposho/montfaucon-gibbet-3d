@@ -23,6 +23,7 @@ import {
   VolumeX,
   Wind,
   X,
+  FileText,
 } from 'lucide-react';
 import {
   ARCHIVAL_PLATES,
@@ -33,6 +34,7 @@ import {
   type CameraPresetId,
 } from '../data/montfauconData';
 import { LOCALES, SUPPORTED_LANGUAGES, type Language } from '../data/i18n';
+import { ARTICLE_UI, articlePath } from '../data/seo';
 
 const GITHUB_REPO_URL: string =
   (import.meta.env.VITE_GITHUB_URL as string | undefined)?.trim() ||
@@ -233,6 +235,17 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             <BookOpen className="w-3.5 h-3.5 text-[#c8a26a]" />
             <span className="hidden sm:inline">{t.header.archiveButton}</span>
           </button>
+
+          <a
+            href={articlePath(language)}
+            className="hidden sm:flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-2 text-xs font-medium text-[#c9c3b8] transition-colors hover:border-[#c8a26a]/50 hover:text-white whitespace-nowrap shrink-0"
+            style={{ backgroundColor: 'rgba(14, 15, 18, 0.84)' }}
+            title={ARTICLE_UI[language].tooltip}
+            aria-label={ARTICLE_UI[language].tooltip}
+          >
+            <FileText className="w-3.5 h-3.5 text-[#c8a26a]" />
+            <span className="hidden xl:inline">{ARTICLE_UI[language].link}</span>
+          </a>
 
           <a
             href={GITHUB_REPO_URL}
@@ -822,6 +835,13 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
             {/* Modal Footer with Source Attribution & GitHub Link */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[11px] text-[#968f83]">
               <span>{t.archiveModal.wikiNote}</span>
+              <a
+                href={articlePath(language)}
+                className="inline-flex items-center gap-1.5 text-[#c8a26a] hover:text-[#e6c48c] transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{ARTICLE_UI[language].link}</span>
+              </a>
               <a
                 href={GITHUB_REPO_URL}
                 target="_blank"

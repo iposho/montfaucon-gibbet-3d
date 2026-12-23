@@ -3,12 +3,27 @@ import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
+import {renderArticlePage} from './scripts/article.ts';
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      // Serves the prerendered technical article (/article/, /en/article/, /fr/article/) in dev;
+      // production gets the same pages from scripts/prerender.ts.
+      {
+        name: 'article-dev-pages',
+        apply: 'serve',
+        configureServer(server): void {
+          server.middlewares.use((req, res, next) => {
+            const match = /^\/(?:(en|fr)\/)?article\/?(?:\?.*)?$/.exec(req.url ?? '');
+            if (!match) return next();
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.end(renderArticlePage((match[1] as 'en' | 'fr' | undefined) ?? 'ru', {root: __dirname}));
+          });
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
