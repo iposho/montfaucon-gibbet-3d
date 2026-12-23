@@ -94,6 +94,8 @@ export interface SceneCallbacks {
   onThunder?: (delaySec: number, loudness: number) => void;
   /** Camera pose for the spatial audio listener (called every few frames). */
   onListenerUpdate?: (px: number, py: number, pz: number, fx: number, fy: number, fz: number) => void;
+  /** The author's easter-egg monk was tapped / clicked (camera is already flying to his face). */
+  onEasterEgg?: () => void;
 }
 
 /**
@@ -173,6 +175,31 @@ export class MontfauconSceneController {
   private terrain!: ReturnType<typeof buildHilltopTerrain>;
   private monument!: ReturnType<typeof buildMontfauconMonument>;
   private surroundings!: ReturnType<typeof buildSurroundings>;
+  // Tap-to-focus on the easter-egg monk (works for mouse and touch)
+  private readonly tapRaycaster = new THREE.Raycaster();
+  private readonly tapNdc = new THREE.Vector2();
+  private tapDown: { x: number; y: number; t: number } | null = null;
+  private readonly handleTapDown = (e: PointerEvent): void => {
+    this.tapDown = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  };
+  private readonly handleTapUp = (e: PointerEvent): void => {
+    const down = this.tapDown;
+    this.tapDown = null;
+    const egg = this.surroundings?.easterEgg;
+    if (!down || !egg || !e.isPrimary) return;
+    // A tap, not a drag or long press
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 10 || performance.now() - down.t > 450) return;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.tapNdc.set(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.tapRaycaster.setFromCamera(this.tapNdc, this.camera);
+    if (this.tapRaycaster.intersectObject(egg.hit, false).length === 0) return;
+    egg.ensureFace();
+    this.flyTo(egg.focus.position, egg.focus.target, egg.focus.fov);
+    this.callbacks.onEasterEgg?.();
+  };
   private atmoEffects: AtmosphereEffectsResult | null = null;
   // Sky PMREM maps are cached per atmosphere preset so weather switches never rebuild on click
   private envCache = new Map<AtmosphereId, THREE.WebGLRenderTarget>();
@@ -359,6 +386,8 @@ export class MontfauconSceneController {
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+    canvas.addEventListener('pointerdown', this.handleTapDown);
+    canvas.addEventListener('pointerup', this.handleTapUp);
 
     // Scene & horizon-matched fog
     this.scene = new THREE.Scene();
@@ -1774,6 +1803,8 @@ export class MontfauconSceneController {
       const canvas = this.renderer.domElement;
       canvas.removeEventListener('webglcontextlost', this.handleContextLost);
       canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+      canvas.removeEventListener('pointerdown', this.handleTapDown);
+      canvas.removeEventListener('pointerup', this.handleTapUp);
       if (canvas.parentElement === this.container) {
         this.container.removeChild(canvas);
       }

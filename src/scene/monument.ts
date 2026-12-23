@@ -1606,6 +1606,144 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
     entranceGroup.add(newelPyramid);
   }
 
+  // Pointed-arch gateway joining the two newel piers over the stair foot ("arched portal & staircase"): an ashlar
+  // spandrel wall between the piers, a moulded archivolt ring and a keystone, topped by a cornice slab. It springs
+  // above the oak leaves (they reach y ~ 3.0) and its top meets the pier necks at y = 5.08..5.3.
+  {
+    const gwHalf = 1.5;
+    const gwSpringY = 3.25;
+    const gwApexY = 4.85;
+    const gwTopY = 5.3;
+    const gwRise = gwApexY - gwSpringY;
+    const gwDepth = 0.78; // same as the newel shafts, so the dressed ashlar faces line up with the piers
+    const pointedTo = (shape: THREE.Shape | THREE.Path, half: number, springY: number, apexY: number, fromRight: boolean) => {
+      const rise = apexY - springY;
+      if (fromRight) {
+        shape.quadraticCurveTo(half * 0.86, springY + rise * 0.78, 0, apexY);
+        shape.quadraticCurveTo(-half * 0.86, springY + rise * 0.78, -half, springY);
+      } else {
+        shape.quadraticCurveTo(-half * 0.86, springY + rise * 0.78, 0, apexY);
+        shape.quadraticCurveTo(half * 0.86, springY + rise * 0.78, half, springY);
+      }
+    };
+    const finishGeo = (geo: THREE.BufferGeometry, tileU = CORNICE_TILE, tileV = CORNICE_TILE) => {
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / tileU, uv.getY(i) / tileV);
+      syncAoUv1(geo);
+      return geo;
+    };
+
+    const spandrel = new THREE.Shape();
+    spandrel.moveTo(-gwHalf, gwSpringY);
+    spandrel.lineTo(-gwHalf, gwTopY);
+    spandrel.lineTo(gwHalf, gwTopY);
+    spandrel.lineTo(gwHalf, gwSpringY);
+    pointedTo(spandrel, gwHalf, gwSpringY, gwApexY, true);
+    spandrel.closePath();
+    const spandrelGeo = finishGeo(
+      trackGeo(new THREE.ExtrudeGeometry(spandrel, { depth: gwDepth - 0.06, bevelEnabled: false, curveSegments: 24 })),
+      PODIUM_TILE_U,
+      PODIUM_TILE_V,
+    );
+    // Mortar core like the pier shafts and parapets; the dressed blocks below stand proud of it
+    const spandrelMesh = new THREE.Mesh(spandrelGeo, materials.podiumStone);
+    spandrelMesh.position.set(0, 0, parapetEndZ - (gwDepth - 0.06) / 2);
+    spandrelMesh.castShadow = true;
+    spandrelMesh.receiveShadow = true;
+    entranceGroup.add(spandrelMesh);
+
+    // Dress both faces with the same coursed ashlar as the piers, trimmed around the pointed opening
+    const arcSamples: [number, number][] = [];
+    for (let i = 0; i <= 48; i++) {
+      const t = i / 48;
+      const u = 1 - t;
+      arcSamples.push([
+        u * u * gwHalf + 2 * u * t * gwHalf * 0.86,
+        u * u * gwSpringY + 2 * u * t * (gwSpringY + gwRise * 0.78) + t * t * gwApexY,
+      ]);
+    }
+    const ringW2 = 0.17;
+    const avoidGateway = (y: number): [number, number] | null => {
+      if (y >= gwApexY) return null;
+      let half = gwHalf;
+      for (let i = 1; i < arcSamples.length; i++) {
+        if (arcSamples[i][1] >= y) {
+          const [x0, y0] = arcSamples[i - 1];
+          const [x1, y1] = arcSamples[i];
+          half = x0 + ((x1 - x0) * (y - y0)) / Math.max(1e-6, y1 - y0);
+          break;
+        }
+      }
+      const w = half + ringW2 + 0.04;
+      return [-w, w];
+    };
+    for (const nz of [-1, 1] as const) {
+      addWallAshlarCourses(solidBlocks, {
+        axis: 'x',
+        start: -gwHalf - 0.03,
+        end: gwHalf + 0.03,
+        fixedCoord: parapetEndZ + nz * 0.45,
+        normalSign: nz,
+        yStart: gwSpringY,
+        yEnd: gwTopY,
+        rows: Math.round((gwTopY - gwSpringY) / 0.37),
+        thickness: 0.3,
+        avoid: avoidGateway,
+      });
+    }
+
+    // Archivolt: a moulded ring just inside the opening, proud of the wall on both faces
+    const ringW = 0.17;
+    const ring = new THREE.Shape();
+    ring.moveTo(-gwHalf, gwSpringY - 0.35);
+    ring.lineTo(-gwHalf, gwSpringY);
+    pointedTo(ring, gwHalf, gwSpringY, gwApexY, false);
+    ring.lineTo(gwHalf, gwSpringY - 0.35);
+    ring.lineTo(gwHalf - ringW, gwSpringY - 0.35);
+    ring.lineTo(gwHalf - ringW, gwSpringY);
+    const innerRise = gwRise - ringW * 1.1;
+    ring.quadraticCurveTo((gwHalf - ringW) * 0.86, gwSpringY + innerRise * 0.78, 0, gwApexY - ringW * 1.1);
+    ring.quadraticCurveTo(-(gwHalf - ringW) * 0.86, gwSpringY + innerRise * 0.78, -(gwHalf - ringW), gwSpringY);
+    ring.lineTo(-(gwHalf - ringW), gwSpringY - 0.35);
+    ring.closePath();
+    const ringGeo = finishGeo(
+      trackGeo(
+        new THREE.ExtrudeGeometry(ring, {
+          depth: gwDepth + 0.16,
+          bevelEnabled: true,
+          bevelThickness: 0.025,
+          bevelSize: 0.02,
+          bevelSegments: 2,
+          curveSegments: 24,
+        }),
+      ),
+    );
+    const ringMesh = new THREE.Mesh(ringGeo, materials.ashlarStone);
+    ringMesh.position.set(0, 0, parapetEndZ - (gwDepth + 0.16) / 2);
+    ringMesh.castShadow = true;
+    ringMesh.receiveShadow = true;
+    entranceGroup.add(ringMesh);
+
+    // Keystone and a projecting cornice slab along the top, tying into the pier caps
+    const keystone = new THREE.Mesh(
+      trackGeo(createMetricBox(0.34, 0.5, gwDepth + 0.22, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    keystone.position.set(0, gwApexY - 0.2, parapetEndZ);
+    keystone.castShadow = true;
+    keystone.receiveShadow = true;
+    entranceGroup.add(keystone);
+
+    const gwCornice = new THREE.Mesh(
+      trackGeo(createMetricBox(gwHalf * 2 + 0.2, 0.16, gwDepth + 0.26, CORNICE_TILE, CORNICE_TILE)),
+      materials.ashlarStone,
+    );
+    gwCornice.position.set(0, gwTopY + 0.08, parapetEndZ);
+    gwCornice.castShadow = true;
+    gwCornice.receiveShadow = true;
+    entranceGroup.add(gwCornice);
+  }
+
   // Double-leaf oak gate (vantaux) closing the stair foot between the newel piers — Sauval's ramp
   // "que fermait une porte solide", Viollet-le-Duc's "porte, munie de vantaux". Leaves stand ajar
   // (swung outward) so the stair stays readable.

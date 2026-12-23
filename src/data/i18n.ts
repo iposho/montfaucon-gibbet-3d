@@ -41,6 +41,8 @@ export interface NotableFigure {
 
 export interface LocaleBundle {
   documentTitle: string;
+  /** Toast shown when the author's easter-egg monk is tapped. */
+  easterEgg: { title: string; text: string };
   canvasAriaLabel: string;
   header: {
     title: string;
@@ -110,6 +112,7 @@ export interface LocaleBundle {
 export const LOCALES: Record<Language, LocaleBundle> = {
   ru: {
     documentTitle: 'Монфокон — 3D Панорама',
+    easterEgg: { title: 'Вы нашли монаха', text: 'Пасхалка автора. Стоит на площадке у лестницы и молча приглядывает за виселицей.' },
     canvasAriaLabel: 'Интерактивная 3D панорама Монфокона',
     header: {
       title: 'Монфокон',
@@ -344,6 +347,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
 
   en: {
     documentTitle: 'Montfaucon Gibbet — Interactive 3D Panorama',
+    easterEgg: { title: 'You found the monk', text: 'The author’s easter egg. He stands on the platform by the stair and quietly watches over the gibbet.' },
     canvasAriaLabel: 'Interactive 3D panorama of the Gibbet of Montfaucon',
     header: {
       title: 'Gibbet of Montfaucon',
@@ -578,6 +582,7 @@ export const LOCALES: Record<Language, LocaleBundle> = {
 
   fr: {
     documentTitle: 'Gibet de Montfaucon — Panorama 3D interactif',
+    easterEgg: { title: 'Vous avez trouvé le moine', text: 'L’easter egg de l’auteur. Il se tient sur la plate-forme, près de l’escalier, et veille en silence sur le gibet.' },
     canvasAriaLabel: 'Panorama 3D interactif du gibet de Montfaucon',
     header: {
       title: 'Gibet de Montfaucon',

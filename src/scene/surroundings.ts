@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { AtmospherePreset } from '../data/montfauconData';
 import type { MaterialLibrary } from './textures';
 import { groundHeightAt, PARIS_PLAIN_Y } from './terrain';
+import { createClothMaps } from './proceduralSurfaces';
 
 interface FlyingRaven {
   root: THREE.Group;
@@ -26,9 +27,20 @@ interface PerchedRaven {
   phase: number;
 }
 
+export interface EasterEggHandle {
+  /** Invisible, finger-sized volume to raycast against. */
+  hit: THREE.Object3D;
+  /** Camera pose for a face close-up (world space). */
+  focus: { position: [number, number, number]; target: [number, number, number]; fov: number };
+  /** Starts fetching the portrait now (it otherwise loads a few seconds after start-up). */
+  ensureFace: () => void;
+}
+
 export interface SurroundingsBuildResult {
   group: THREE.Group;
   skyMaterial: THREE.ShaderMaterial;
+  /** The author's easter-egg monk: tap target, close-up shot and on-demand portrait loading. */
+  easterEgg: EasterEggHandle | null;
   setBirdsVisible: (visible: boolean) => void;
   /** Lightning flash level 0..1 that lights up the sky dome. */
   setFlash: (value: number) => void;
@@ -165,6 +177,8 @@ function buildWaysideCross(
   return cross;
 }
 
+type ClothMaps = ReturnType<typeof createClothMaps>;
+
 /**
  * Builds a subtle cloaked medieval traveler silhouette with wooden staff.
  * When `faceTexturePath` is supplied, adds an Easter egg monk portrait inside the hood
@@ -177,11 +191,17 @@ function buildMedievalTraveler(
   ownedMats: THREE.Material[],
   faceTexturePath?: string,
   ownedTex?: THREE.Texture[],
+  cloth?: ClothMaps,
+  variant = 0,
 ): THREE.Group {
   const person = new THREE.Group();
   const cloakMat = new THREE.MeshStandardMaterial({
-    color: cloakColor,
-    roughness: 0.94,
+    // Tint is multiplied into a neutral wool weave, so lift it a little to keep the cloak colour
+    color: new THREE.Color(cloakColor).multiplyScalar(2.1),
+    map: cloth?.map,
+    normalMap: cloth?.normalMap,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughness: 0.97,
     metalness: 0.0,
   });
   ownedMats.push(cloakMat);
@@ -233,7 +253,8 @@ function buildMedievalTraveler(
   person.add(mantle);
 
   // Sleek sculpted medieval hood (tapered gently toward the back-top, no puffy torus rings)
-  const hoodGeo = trackGeo(new THREE.SphereGeometry(0.15, 18, 14));
+  const hoodR = faceTexturePath ? 0.165 : 0.15;
+  const hoodGeo = trackGeo(new THREE.SphereGeometry(hoodR, 22, 16));
   const hPos = hoodGeo.attributes.position;
   for (let i = 0; i < hPos.count; i++) {
     let x = hPos.getX(i);
@@ -253,7 +274,9 @@ function buildMedievalTraveler(
   }
   hoodGeo.computeVertexNormals();
   const hood = new THREE.Mesh(hoodGeo, cloakMat);
-  hood.position.set(0, 1.54, 0.01);
+  // Ordinary travellers wear the hood pushed back so the face shows; the monk keeps it up around his portrait
+  hood.position.set(0, faceTexturePath ? 1.54 : 1.5, faceTexturePath ? 0.01 : -0.1);
+  if (!faceTexturePath && variant === 1) hood.visible = false;
   hood.castShadow = true;
   person.add(hood);
 
@@ -313,67 +336,153 @@ function buildMedievalTraveler(
     cordHang.rotation.z = 0.08;
     person.add(cordHang);
 
-    // Front-facing portrait fitted cleanly inside the 3D cowl with curved oval geometry
-    // and a soft radial alphaMap so the portrait edges blend seamlessly into the dark hood
-    // The monk's portrait (~0.7 MB) is an easter egg: fetch it a few seconds after start-up
+    // The portrait (~0.7 MB) is an easter egg: it is cropped to face + cowl rim so the face fills the
+    // hood opening, and it is fetched a few seconds after start-up or immediately when someone taps the monk.
     const tex = new THREE.Texture();
     tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.repeat.set(0.66, 0.8);
+    tex.offset.set(0.17, 0.12);
     ownedTex?.push(tex);
-    window.setTimeout(() => {
+    let faceRequested = false;
+    const ensureFace = () => {
+      if (faceRequested) return;
+      faceRequested = true;
       new THREE.TextureLoader().load(faceTexturePath, (loaded) => {
         tex.image = loaded.image;
         tex.needsUpdate = true;
       });
-    }, 6000);
+    };
+    person.userData.ensureFace = ensureFace;
+    window.setTimeout(ensureFace, 3000);
 
+    // Soft oval alpha so the portrait edges melt into the wool cowl
     const alphaCanvas = document.createElement('canvas');
     alphaCanvas.width = 128;
     alphaCanvas.height = 128;
     const actx = alphaCanvas.getContext('2d')!;
-    const agrad = actx.createRadialGradient(64, 64, 34, 64, 64, 62);
+    const agrad = actx.createRadialGradient(64, 64, 38, 64, 64, 62);
     agrad.addColorStop(0, '#ffffff');
-    agrad.addColorStop(0.72, '#ffffff');
+    agrad.addColorStop(0.78, '#ffffff');
     agrad.addColorStop(1, '#000000');
     actx.fillStyle = agrad;
     actx.fillRect(0, 0, 128, 128);
     const faceAlpha = new THREE.CanvasTexture(alphaCanvas);
     ownedTex?.push(faceAlpha);
 
+    // A little self-illumination keeps the face readable in overcast shade and on dim phone screens
     const faceMat = new THREE.MeshStandardMaterial({
       map: tex,
+      emissiveMap: tex,
+      emissive: new THREE.Color(0x4a4a4a),
       alphaMap: faceAlpha,
       transparent: true,
-      roughness: 0.92,
+      roughness: 0.9,
       metalness: 0.0,
       depthWrite: false,
     });
     ownedMats.push(faceMat);
 
-    // Subtle curved oval cap sitting flush inside the front of the hood
-    const faceCapGeo = trackGeo(new THREE.CircleGeometry(0.118, 28));
+    const faceR = 0.134;
+    const faceCapGeo = trackGeo(new THREE.CircleGeometry(faceR, 32));
     const fPos = faceCapGeo.attributes.position;
     for (let i = 0; i < fPos.count; i++) {
       const fx = fPos.getX(i);
       const fy = fPos.getY(i);
-      const r2 = (fx * fx + fy * fy) / (0.118 * 0.118);
+      const r2 = (fx * fx + fy * fy) / (faceR * faceR);
       // Gentle convex facial curvature + subtle oval narrowing
-      fPos.setXYZ(i, fx * 0.88, fy * 1.04, (1.0 - Math.min(1, r2)) * 0.022);
+      fPos.setXYZ(i, fx * 0.9, fy * 1.05, (1.0 - Math.min(1, r2)) * 0.026);
     }
     faceCapGeo.computeVertexNormals();
     const faceDisc = new THREE.Mesh(faceCapGeo, faceMat);
-    faceDisc.position.set(0, 1.54, 0.128);
+    faceDisc.position.set(0, 1.54, 0.126);
     person.add(faceDisc);
-  } else {
-    // Deep shadowed interior inside regular travelers' hoods
-    const shadowMat = new THREE.MeshStandardMaterial({
-      color: 0x16120e,
-      roughness: 1.0,
-      metalness: 0.0,
+
+    // Rolled cowl rim framing the face
+    const rim = new THREE.Mesh(trackGeo(new THREE.TorusGeometry(0.134, 0.021, 8, 32)), cloakMat);
+    rim.scale.set(0.9, 1.07, 1);
+    rim.position.set(0, 1.54, 0.118);
+    rim.castShadow = true;
+    person.add(rim);
+
+    // Generous invisible hit volume so a finger tap on a phone lands (see MontfauconScene pointer pick)
+    const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+    ownedMats.push(hitMat);
+    const hit = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.6, 0.6, 2.1, 8)), hitMat);
+    hit.position.y = 1.0;
+    person.add(hit);
+    person.userData.hit = hit;
+
+    // Faint golden ground ring: a quiet "something is here" hint that survives small phone screens
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xe8c987,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+      toneMapped: false,
     });
-    ownedMats.push(shadowMat);
-    const darkFace = new THREE.Mesh(trackGeo(new THREE.CircleGeometry(0.112, 16)), shadowMat);
-    darkFace.position.set(0, 1.54, 0.14);
-    person.add(darkFace);
+    ownedMats.push(ringMat);
+    const ring = new THREE.Mesh(trackGeo(new THREE.RingGeometry(0.62, 0.7, 48)), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.035;
+    person.add(ring);
+  } else {
+    // Ordinary traveller: face, hair, optional beard or pilgrim hat (hood is pushed back)
+    const skinTones = [0xb98c6a, 0xa57b5c, 0xc39a7a];
+    const hairTones = [0x2a2018, 0x4a3a2a, 0x6b5a45];
+    const skin = new THREE.MeshStandardMaterial({ color: skinTones[variant % 3], roughness: 0.85, metalness: 0 });
+    const hair = new THREE.MeshStandardMaterial({ color: hairTones[variant % 3], roughness: 1, metalness: 0 });
+    ownedMats.push(skin, hair);
+
+    const head = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.085, 16, 12)), skin);
+    head.scale.set(0.92, 1.1, 1.0);
+    head.position.set(0, 1.53, 0.04);
+    head.castShadow = true;
+    person.add(head);
+
+    const nose = new THREE.Mesh(trackGeo(new THREE.ConeGeometry(0.014, 0.035, 6)), skin);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 1.52, 0.128);
+    person.add(nose);
+
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0x1b1612, roughness: 1, metalness: 0 });
+    ownedMats.push(eyeMat);
+    const eyeGeo = trackGeo(new THREE.SphereGeometry(0.01, 6, 5));
+    for (const sx of [-0.032, 0.032]) {
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      eye.position.set(sx, 1.548, 0.113);
+      person.add(eye);
+    }
+
+    const hairCap = new THREE.Mesh(
+      trackGeo(new THREE.SphereGeometry(0.093, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56)),
+      hair,
+    );
+    hairCap.scale.set(0.95, 1.1, 1.02);
+    hairCap.rotation.x = -0.3;
+    hairCap.position.set(0, 1.545, 0.032);
+    person.add(hairCap);
+
+    if (variant !== 1) {
+      const beard = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.066, 10, 8)), hair);
+      beard.scale.set(1.0, 0.95, 0.72);
+      beard.position.set(0, 1.465, 0.075);
+      person.add(beard);
+    }
+
+    if (variant === 1) {
+      // Wide-brimmed pilgrim's felt hat
+      const felt = new THREE.MeshStandardMaterial({ color: 0x2b2622, roughness: 1, metalness: 0 });
+      ownedMats.push(felt);
+      const brim = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 22)), felt);
+      brim.position.set(0, 1.62, 0.035);
+      brim.castShadow = true;
+      person.add(brim);
+      const crown = new THREE.Mesh(trackGeo(new THREE.CylinderGeometry(0.082, 0.098, 0.12, 16)), felt);
+      crown.position.set(0, 1.685, 0.035);
+      crown.castShadow = true;
+      person.add(crown);
+    }
   }
 
   // Wooden walking staff held in the right hand
@@ -1740,6 +1849,7 @@ export function buildSurroundings(
   const group = new THREE.Group();
   const ownedGeos: THREE.BufferGeometry[] = [];
   const ownedMats: THREE.Material[] = [];
+  const ownedTex: THREE.Texture[] = [];
   const rand = mulberry32(1450);
 
   const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
@@ -1772,12 +1882,29 @@ export function buildSurroundings(
     [-2.4, 2.6, 0.42, 0x3b3025, '/assets/easter-egg-monk.jpg', 4.62],
   ];
   const roadsideTravelers: THREE.Group[] = [];
+  // One shared wool weave for every cloak (tinted per person)
+  const clothMaps = createClothMaps(128, 4);
+  clothMaps.map.repeat.set(4, 3);
+  clothMaps.normalMap.repeat.set(4, 3);
+  ownedTex.push(clothMaps.map, clothMaps.normalMap);
+  let easterEggMonk: THREE.Group | null = null;
+  let travelerVariant = 0;
   for (const [tx, tz, rotY, color, faceTex, fixedY] of travelerSpecs) {
-    const traveler = buildMedievalTraveler(color, materials, trackGeo, ownedMats, faceTex);
+    const traveler = buildMedievalTraveler(
+      color,
+      materials,
+      trackGeo,
+      ownedMats,
+      faceTex,
+      ownedTex,
+      clothMaps,
+      faceTex ? 0 : travelerVariant++,
+    );
     traveler.position.set(tx, fixedY ?? groundHeightAt(tx, tz), tz);
     traveler.rotation.y = rotY;
     group.add(traveler);
-    if (!faceTex) roadsideTravelers.push(traveler);
+    if (faceTex) easterEggMonk = traveler;
+    else roadsideTravelers.push(traveler);
   }
   // Road travelers pace slowly back and forth along their heading (cloaked: no leg rig needed)
   const walkers = roadsideTravelers.map((t, i) => ({
@@ -2126,9 +2253,28 @@ export function buildSurroundings(
   const targetSunGlow = new THREE.Color(initialAtmosphere.sunGlowColor);
   const targetSunDir = new THREE.Vector3(...initialAtmosphere.sunPosition).normalize();
 
+  let easterEgg: EasterEggHandle | null = null;
+  if (easterEggMonk) {
+    const monk: THREE.Group = easterEggMonk;
+    // Close-up in front of the monk along his facing direction, slightly below eye level so the hood reads
+    const fwd = new THREE.Vector3(Math.sin(monk.rotation.y), 0, Math.cos(monk.rotation.y));
+    const eye = monk.position.clone().add(new THREE.Vector3(0, 1.54, 0));
+    const cam = eye.clone().addScaledVector(fwd, 1.75).add(new THREE.Vector3(0, 0.05, 0));
+    easterEgg = {
+      hit: monk.userData.hit as THREE.Object3D,
+      focus: {
+        position: [cam.x, cam.y, cam.z],
+        target: [eye.x, eye.y - 0.02, eye.z],
+        fov: 32,
+      },
+      ensureFace: monk.userData.ensureFace as () => void,
+    };
+  }
+
   return {
     group,
     skyMaterial: sky.material,
+    easterEgg,
     setBirdsVisible: (visible: boolean) => {
       birdsGroup.visible = visible;
     },
@@ -2277,6 +2423,7 @@ export function buildSurroundings(
     dispose: () => {
       ownedGeos.forEach((g) => g.dispose());
       ownedMats.forEach((m) => m.dispose());
+      ownedTex.forEach((t) => t.dispose());
     },
   };
 }

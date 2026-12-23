@@ -1338,7 +1338,7 @@ export function createMaterialLibrary(
   barkMaps.normalMap.repeat.set(2.5, 1);
   ownedTextures.push(barkMaps.map, barkMaps.normalMap);
   const treeBark = new THREE.MeshStandardMaterial({
-    color: 0xcfc4b4,
+    color: 0xc4baac,
     map: barkMaps.map,
     normalMap: barkMaps.normalMap,
     normalScale: new THREE.Vector2(1.25, 1.25),

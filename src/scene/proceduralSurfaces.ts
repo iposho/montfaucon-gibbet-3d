@@ -122,9 +122,9 @@ export function createBarkMaps(size = 256, anisotropy = 4): SurfaceMaps {
       // Deep furrows nearly black-brown, ridges warm grey-brown with lichen speckle
       const lichen = n3(u * 40 + 3, v * 40) > 0.8 ? 0.12 : 0;
       const k = 0.18 + h * 0.82;
-      out[0] = Math.min(255, (58 + 78 * k + lichen * 90) * 1.0);
-      out[1] = Math.min(255, 46 + 66 * k + lichen * 110);
-      out[2] = Math.min(255, 36 + 52 * k + lichen * 70);
+      out[0] = Math.min(255, 50 + 64 * k + lichen * 90);
+      out[1] = Math.min(255, 44 + 58 * k + lichen * 110);
+      out[2] = Math.min(255, 38 + 50 * k + lichen * 70);
     },
     7.5,
     anisotropy,

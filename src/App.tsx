@@ -97,6 +97,8 @@ export default function App() {
   const [atmosphere, setAtmosphere] = useState<AtmosphereId>(saved.atmosphere ?? 'overcast');
   const [cutaway, setCutaway] = useState(saved.cutaway ?? false);
   const [autoOrbit, setAutoOrbit] = useState(false);
+  const [easterEggToast, setEasterEggToast] = useState(false);
+  const easterEggTimer = useRef<number>(0);
   const [showHotspots, setShowHotspots] = useState(saved.showHotspots ?? true);
   const [showBirds, setShowBirds] = useState(saved.showBirds ?? true);
   const [showFigures, setShowFigures] = useState(saved.showFigures ?? true);
@@ -167,6 +169,12 @@ export default function App() {
         onManualCameraControl: () => {
           setAutoOrbit(false);
           setActiveCamera(null);
+        },
+        onEasterEgg: () => {
+          setActiveCamera(null);
+          setEasterEggToast(true);
+          window.clearTimeout(easterEggTimer.current);
+          easterEggTimer.current = window.setTimeout(() => setEasterEggToast(false), 6500);
         },
         onThunder: (delay, loudness) => audio.playThunder(delay, loudness),
         onRavenCaw: (x, y, z) => audio.playRavenCawAt(x, y, z),
@@ -335,6 +343,20 @@ export default function App() {
             className="h-full w-full object-contain select-none"
             style={{ opacity: engravingOpacity, mixBlendMode: 'luminosity' }}
           />
+        </div>
+      )}
+
+      {/* Easter egg toast (author's monk): sits above the bottom dock, readable on phones */}
+      {easterEggToast && !webglUnavailable && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="easter-egg-toast"
+          className="pointer-events-auto fixed inset-x-3 bottom-24 z-30 mx-auto max-w-sm rounded-xl border border-[#e8c987]/40 bg-[#15171b]/92 px-4 py-3 text-left shadow-2xl backdrop-blur-md sm:bottom-28"
+          onClick={() => setEasterEggToast(false)}
+        >
+          <p className="font-serif text-base text-[#e8c987]">{locale.easterEgg.title}</p>
+          <p className="mt-1 text-[13px] leading-snug text-white/80">{locale.easterEgg.text}</p>
         </div>
       )}
 
