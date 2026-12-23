@@ -772,13 +772,13 @@ export class MontfauconSceneController {
     const fog = this.realismUniforms;
     const stoneOpts = {
       macroScale: 0.16,
-      macroStrength: 0.11,
+      macroStrength: 0.15,
       groundDampness: 0.85,
       rainStreaks: 0.72,
       detailGrain: 0.24,
-      edgeWear: 0.7,
+      edgeWear: 0.88,
       architecturalGrime: 0.9,
-      parallaxDepth: this.isMobileDevice ? 0 : 0.018,
+      parallaxDepth: this.isMobileDevice ? 0 : 0.032,
       heightFog: fog,
     };
 
@@ -832,23 +832,27 @@ export class MontfauconSceneController {
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.parisWallStone, {
-      macroScale: 0.08,
-      macroStrength: 0.1,
+      macroScale: 0.075,
+      macroStrength: 0.16,
+      groundDampness: 0.42,
+      rainStreaks: 0.45,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.parisRampartStone, {
-      macroScale: 0.07,
-      macroStrength: 0.11,
+      macroScale: 0.065,
+      macroStrength: 0.16,
+      groundDampness: 0.5,
+      rainStreaks: 0.5,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.parisClayRoof, {
-      macroScale: 0.1,
-      macroStrength: 0.1,
+      macroScale: 0.09,
+      macroStrength: 0.15,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.materials.parisSlateRoof, {
-      macroScale: 0.1,
-      macroStrength: 0.09,
+      macroScale: 0.09,
+      macroStrength: 0.14,
       heightFog: fog,
     });
     applyRealismShaderPatch(this.terrain.groundMaterial, {

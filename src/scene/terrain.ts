@@ -1020,6 +1020,7 @@ export function buildHilltopTerrain(
     rotY: number;
     tint: number;
   }
+  const grassPalette = [0xc2b27c, 0x8e8d58, 0x6f7d48, 0xa89b6a, 0x5c6d3d];
   const grassPlacements: GrassPlacement[] = [];
   let grassGuard = 0;
   while (grassPlacements.length < 520 && grassGuard < 5000) {
@@ -1030,8 +1031,9 @@ export function buildHilltopTerrain(
     const gz = Math.sin(angle) * dist;
     if (roadInfluenceAt(gx, gz) > 0.22) continue;
     if (Math.abs(gx) < 8.8 && gz > -7.4 && gz < 11.5) continue;
-    const gs = 0.14 + rand() * 0.28;
-    cTmp.setHex(0xc8c4a6).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.12);
+    const gs = 0.12 + rand() * 0.36;
+    const baseHex = grassPalette[Math.floor(rand() * grassPalette.length)];
+    cTmp.setHex(baseHex).offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.14);
     grassPlacements.push({
       x: gx,
       z: gz,
@@ -1046,9 +1048,11 @@ export function buildHilltopTerrain(
   grassInst.receiveShadow = true;
   for (let i = 0; i < grassPlacements.length; i++) {
     const gp = grassPlacements[i];
-    dummy.position.set(gp.x, gp.y + gp.scale * 0.28, gp.z);
-    dummy.rotation.set((rand() - 0.5) * 0.12, gp.rotY, 0);
-    dummy.scale.set(gp.scale * 1.45, gp.scale, gp.scale * 1.45);
+    const widthMult = 1.25 + rand() * 0.55;
+    const heightMult = 0.72 + rand() * 0.68;
+    dummy.position.set(gp.x, gp.y + gp.scale * heightMult * 0.26, gp.z);
+    dummy.rotation.set((rand() - 0.5) * 0.28, gp.rotY, (rand() - 0.5) * 0.24);
+    dummy.scale.set(gp.scale * widthMult, gp.scale * heightMult, gp.scale * widthMult);
     dummy.updateMatrix();
     grassInst.setMatrixAt(i, dummy.matrix);
     cTmp.setHex(gp.tint);

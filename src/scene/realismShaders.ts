@@ -214,21 +214,21 @@ export function applyRealismShaderPatch(
         #ifdef USE_AOMAP
           if (uMfParallaxDepth > 0.001 && uMfDetail > 0.75) {
             float mfPomDist = length(cameraPosition - vMfWorldPos);
-            if (mfPomDist < 18.0) {
-              float mfPomFade = 1.0 - smoothstep(10.0, 18.0, mfPomDist);
+            if (mfPomDist < 22.0) {
+              float mfPomFade = 1.0 - smoothstep(12.0, 22.0, mfPomDist);
               vec3 mfViewDir = normalize(cameraPosition - vMfWorldPos);
               float mfDotN = max(abs(dot(mfViewDir, vMfWorldNormal)), 0.28);
               vec3 mfTangent = normalize(vec3(vMfWorldNormal.z, 0.0, -vMfWorldNormal.x + 1e-4));
               vec2 mfDir = vec2(dot(mfViewDir, mfTangent), mfViewDir.y) * (uMfParallaxDepth * mfPomFade / mfDotN);
-              vec2 mfP = mfDir / 4.0;
+              vec2 mfP = mfDir / 8.0;
               vec2 mfCurUv = vMapUv;
               float mfLayer = 0.0;
               float mfH = 1.0 - texture2D(aoMap, mfCurUv).r;
-              for (int i = 0; i < 4; i++) {
+              for (int i = 0; i < 8; i++) {
                 if (mfLayer < mfH) {
                   mfCurUv -= mfP;
                   mfH = 1.0 - texture2D(aoMap, mfCurUv).r;
-                  mfLayer += 0.25;
+                  mfLayer += 0.125;
                 }
               }
               vec4 mfPomTexel = texture2D(map, mfCurUv);
@@ -292,8 +292,14 @@ export function applyRealismShaderPatch(
         diffuseColor.rgb *= (1.0 + mfEdge * 0.09 * uMfEdgeWear);
 
         // Richer Lutetian limestone ochre vs cool grey variation
-        float mfOchre = smoothstep(0.45, 0.8, uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 0.42 + vec3(2.1, 0.5, 7.3)) : 0.5);
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.0, 0.9), mfOchre * 0.32 * uMfEdgeWear);
+        float mfOchre = smoothstep(0.38, 0.78, uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 0.36 + vec3(2.1, 0.5, 7.3)) : 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.01, 0.85), mfOchre * 0.58 * uMfEdgeWear);
+        #ifdef USE_INSTANCING_COLOR
+          // Accentuate contrast between older darkened blocks and lighter repaired limestone blocks
+          float mfInstLum = dot(vColor.rgb, vec3(0.299, 0.587, 0.114));
+          float mfContrast = mix(0.84, 1.16, smoothstep(0.58, 0.92, mfInstLum));
+          diffuseColor.rgb *= mix(1.0, mfContrast, 0.65 * uMfEdgeWear);
+        #endif
 
         // Ochre-grey European limestone lichen (Caloplaca) on sun/rain-exposed top faces & cornice
         if (topWeather > 0.01 && mfDist < 45.0 && uMfDetail > 0.75) {
@@ -446,8 +452,8 @@ ${
             float mfHeightTerm = exp(-max(0.0, vMfWorldPos.y - uHeightFogBase) * uHeightFogFalloff);
             float mfEffectiveDensity = fogDensity + uHeightFogDensity * mfHeightTerm;
             float fogFactor = 1.0 - exp( - mfEffectiveDensity * mfEffectiveDensity * vFogDepth * vFogDepth );
-            // Aerial perspective: everything beyond ~110 m fades into the horizon, so a far city reads as far
-            fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 110.0) * 0.0042)) * 0.82);
+            // Aerial perspective: everything beyond ~95 m fades into the horizon, so a far city reads as far
+            fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 95.0) * 0.0052)) * 0.88);
           #else
             float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
           #endif
@@ -544,7 +550,7 @@ export function applyHeightFogToObjectTree(
                 float mfHeightTerm = exp(-max(0.0, vMfFogWorldPos.y - uHeightFogBase) * uHeightFogFalloff);
                 float mfEffectiveDensity = fogDensity + uHeightFogDensity * mfHeightTerm;
                 float fogFactor = 1.0 - exp( - mfEffectiveDensity * mfEffectiveDensity * vFogDepth * vFogDepth );
-                fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 110.0) * 0.0042)) * 0.82);
+                fogFactor = max(fogFactor, (1.0 - exp(-max(0.0, vFogDepth - 95.0) * 0.0052)) * 0.88);
               #else
                 float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
               #endif
