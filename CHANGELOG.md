@@ -19,6 +19,7 @@ entries are grouped by date. Add new work under **Unreleased** and move it under
 - The WebGL fallback, *Plate 04* and the Open Graph image no longer show the unattributed closed four-sided gallows: they are now captures of the project's own model (*Engraving* view, U-shaped colonnade with the open stair). `model-render.webp` (112 KB) serves the fallback and Plate 04, `og-image.jpg` is 1200×630 / 120 KB (was a 1.1 MB PNG). Plate 04 is labelled in RU/EN/FR as an illustration of this project, not a historical source.
 
 ### Fixed
+- Moss on the stone: removed the flattened instanced blobs on the west face (they rendered as black specks) and rewrote the shader moss. It used to paint whole blocks one flat saturated green with hard edges; it now uses three noise scales (zone / clump / speckle), gathers in dark joints (follows the stone's own brightness), keeps the stone's texture through a dull olive tint, and is weaker overall.
 - The compressed `skull.glb` (quantized Int16 attributes) could not be merged with the Float32 bones/skeleton meshes (console errors, risk of clamped vertices); `mergeStaticByMaterial` now expands such attributes to Float32 first. Found by the new e2e console check.
 - History texts verified claim by claim against the French and English Wikipedia articles (log in `docs/HISTORICAL_SOURCES.md`): 1425 enclosure and whitewashing, plaque street name, the 1954 find, Pierre Rémy's role, Villon (now *La Repeue faicte auprès de Montfaulcon*, the poem actually cited).
 

@@ -1032,45 +1032,7 @@ export function buildMontfauconMonument(materials: MaterialLibrary): MonumentBui
   if (flagInst.instanceColor) flagInst.instanceColor.needsUpdate = true;
   podiumGroup.add(flagInst);
 
-  // Subtle flattened moss & ivy attached to cutawayWallGroup (fades cleanly in Cutaway mode — never floats!)
-  const ivyMat = new THREE.MeshStandardMaterial({
-    color: 0x455233,
-    roughness: 0.95,
-    metalness: 0.0,
-  });
-  ownedMats.push(ivyMat);
-  const ivyGeo = trackGeo(new THREE.DodecahedronGeometry(0.11, 0));
-  const ivySpots: [number, number, number, number][] = [];
-  // Soft moss clusters clinging flush along damp NW podium corner (-W/2)
-  for (let i = 0; i < 32; i++) {
-    const t = rand();
-    const iy = 0.25 + t * 2.8;
-    const iz = -D / 2 + 0.18 + rand() * (2.9 * (1 - t * 0.55));
-    ivySpots.push([-W / 2 - 0.12, iy, iz, 0.55 + rand() * 0.55]);
-  }
-  // Soft moss clusters framing the western cellar arch #3
-  for (let i = 0; i < 20; i++) {
-    const a = rand() * Math.PI;
-    const r = archR + 0.34 + rand() * 0.25;
-    ivySpots.push([-W / 2 - 0.12, archSpringY + Math.sin(a) * r, archCenterZ + Math.cos(a) * r, 0.45 + rand() * 0.45]);
-  }
-  const ivyInst = new THREE.InstancedMesh(ivyGeo, ivyMat, ivySpots.length);
-  ivyInst.castShadow = false;
-  ivyInst.receiveShadow = true;
-  for (let i = 0; i < ivySpots.length; i++) {
-    const [ix, iy, iz, sc] = ivySpots[i];
-    fDummy.position.set(ix, iy, iz);
-    fDummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    // Flatten tightly against the western stone face so they read as organic moss, not blocky blobs
-    fDummy.scale.set(sc * 0.28, sc * 0.85, sc * 1.15);
-    fDummy.updateMatrix();
-    ivyInst.setMatrixAt(i, fDummy.matrix);
-    fCol.setHex(i % 3 === 0 ? 0x3b482b : i % 3 === 1 ? 0x4c5a37 : 0x565736);
-    ivyInst.setColorAt(i, fCol);
-  }
-  ivyInst.instanceMatrix.needsUpdate = true;
-  if (ivyInst.instanceColor) ivyInst.instanceColor.needsUpdate = true;
-  cutawayWallGroup.add(ivyInst);
+  // (No geometry moss: flattened blobs on the west face rendered as black specks. Moss is drawn by the stone shader.)
 
   // =========================================================================
   // 2. INTERIOR GOTHIC POINTED VAULTED CHARNEL CELLAR

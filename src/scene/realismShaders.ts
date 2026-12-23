@@ -318,14 +318,20 @@ export function applyRealismShaderPatch(
             // Global rain-wetness darkening (stronger in Overcast / Fog)
             float mfRainDark = uMfWetness * smoothstep(0.15, 0.85, mfNoise3(vMfWorldPos * 0.28));
             diffuseColor.rgb *= (1.0 - mfRainDark * 0.14 * uMfGroundDamp);
-            // Moss: patchy growth on shaded/north faces, densest near the ground and after rain
-            float mfMossNoise = uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 1.05 + vec3(8.1, 1.3, 3.7)) : 0.0;
-            float mfMossFine = (mfDist < 32.0 && uMfDetail > 0.75) ? mfNoise3(vMfWorldPos * 6.0) : 0.5;
-            float mfMossMask = smoothstep(0.58, 0.8, mfMossNoise + (mfMossFine - 0.5) * 0.18);
-            float mfMossLow = mix(0.25, 1.0, 1.0 - smoothstep(0.4, 3.6, vMfWorldPos.y));
-            float mfMossDamp = mix(0.35, 1.0, mfNorthMask) * (0.35 + uMfWetness * 0.9);
-            float mfMoss = clamp(mfMossMask * mfMossLow * mfMossDamp * uMfGroundDamp * 0.85, 0.0, 0.7);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.30, 0.11) * (0.7 + 0.6 * mfMossFine), mfMoss);`
+            // Moss: soft cushions that gather in the dark joints and on damp, shaded, low stone. Three noise scales
+            // (zone / clump / speckle) break it up so it never fills a whole block with one flat colour.
+            float mfStoneLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+            float mfMossZone = uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 0.7 + vec3(8.1, 1.3, 3.7)) : 0.0;
+            float mfMossClump = uMfDetail > 0.25 ? mfNoise3(vMfWorldPos * 3.3 + vec3(2.7, 9.4, 5.1)) : 0.5;
+            float mfMossFine = (mfDist < 32.0 && uMfDetail > 0.75) ? mfNoise3(vMfWorldPos * 11.0) : 0.5;
+            float mfMossCrev = mix(0.45, 1.0, 1.0 - smoothstep(0.12, 0.42, mfStoneLum));
+            float mfMossMask = smoothstep(0.4, 0.78, mfMossZone) * smoothstep(0.3, 0.62, mfMossClump * 0.65 + mfMossFine * 0.35) * mfMossCrev;
+            float mfMossLow = mix(0.2, 1.0, 1.0 - smoothstep(0.4, 3.6, vMfWorldPos.y));
+            float mfMossDamp = mix(0.3, 1.0, mfNorthMask) * (0.35 + uMfWetness * 0.9);
+            float mfMoss = clamp(mfMossMask * mfMossLow * mfMossDamp * uMfGroundDamp * 1.0, 0.0, 0.62);
+            // Dull olive that keeps the stone's own brightness variation instead of a flat paint
+            vec3 mfMossCol = mix(vec3(0.15, 0.19, 0.09), vec3(0.30, 0.33, 0.15), mfMossFine) * (0.6 + 1.1 * mfStoneLum);
+            diffuseColor.rgb = mix(diffuseColor.rgb, mfMossCol, mfMoss);`
           : ''
       }
 
