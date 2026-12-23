@@ -360,7 +360,7 @@ function buildParisianTree(
     : isBare
       ? (4.2 + rand() * 1.8) * scale
       : (5.2 + rand() * 2.2) * scale;
-  const baseRadius = isPoplar ? 0.24 * scale : isBare ? 0.22 * scale : 0.32 * scale;
+  const baseRadius = isPoplar ? 0.3 * scale : isBare ? 0.3 * scale : 0.46 * scale;
   const leanX = (rand() - 0.35) * (isPoplar ? 0.35 : 0.95) * scale;
   const leanZ = (rand() - 0.5) * (isPoplar ? 0.35 : 0.85) * scale;
 
@@ -371,14 +371,14 @@ function buildParisianTree(
     new THREE.Vector3(leanX * 0.72, trunkH * 0.68, leanZ * 0.62),
     new THREE.Vector3(leanX, trunkH, leanZ),
   ]);
-  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 12, baseRadius, 7, false);
+  const trunkGeo = new THREE.TubeGeometry(trunkCurve, 16, baseRadius, 11, false);
   const tPos = trunkGeo.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     const py = tPos.getY(i);
     const t = THREE.MathUtils.clamp(py / trunkH, 0, 1);
     const center = trunkCurve.getPoint(t);
-    const flare = t < 0.14 ? 1.0 + (0.14 - t) * 3.2 : 1.0;
-    const taper = THREE.MathUtils.lerp(1.0, isPoplar ? 0.18 : 0.28, t) * flare;
+    const flare = t < 0.2 ? 1.0 + (0.2 - t) * 4.2 : 1.0;
+    const taper = THREE.MathUtils.lerp(1.0, isPoplar ? 0.22 : 0.34, t) * flare;
     tPos.setXYZ(
       i,
       center.x + (tPos.getX(i) - center.x) * taper,
@@ -461,8 +461,8 @@ function buildParisianTree(
     );
 
     const bCurve = new THREE.CatmullRomCurve3([origin, mid, tip]);
-    const bRadius = baseRadius * (isPoplar ? 0.26 : 0.38) * (1.15 - tStart * 0.5);
-    const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 6, Math.max(0.03, bRadius), 5, false), barkMat);
+    const bRadius = baseRadius * (isPoplar ? 0.26 : 0.44) * (1.15 - tStart * 0.5);
+    const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 8, Math.max(0.035, bRadius), 7, false), barkMat);
     bMesh.castShadow = true;
     tree.add(bMesh);
 
@@ -506,7 +506,7 @@ function buildParisianTree(
         }
       } else {
         // Populate lush, airy Parisian botanical leaf sprigs around branch tips
-        const clustersHere = isPoplar ? 2 : 3;
+        const clustersHere = isPoplar ? 3 : 5;
         for (let k = 0; k < clustersHere; k++) {
           const offset = new THREE.Vector3(
             (rand() - 0.5) * 1.15 * scale,
@@ -515,7 +515,7 @@ function buildParisianTree(
           );
           leafPlacements.push({
             pos: localToWorld(sTip.clone().add(offset)),
-            scale: (isPoplar ? 1.55 : 2.05) * scale * (0.78 + rand() * 0.48),
+            scale: (isPoplar ? 1.6 : 2.45) * scale * (0.78 + rand() * 0.5),
             rotY: rand() * Math.PI * 2,
             rotX: (rand() - 0.5) * 0.45,
             tintHex: pickLeafTint(),
@@ -524,11 +524,22 @@ function buildParisianTree(
       }
     }
 
+    // Inner crown fill at the limb midpoint so the canopy reads as a volume, not a ring of cards
+    if (!isBare && !isPoplar) {
+      leafPlacements.push({
+        pos: localToWorld(mid.clone().add(new THREE.Vector3(0, 0.45 * scale, 0))),
+        scale: 2.1 * scale * (0.8 + rand() * 0.4),
+        rotY: rand() * Math.PI * 2,
+        rotX: (rand() - 0.5) * 0.4,
+        tintHex: pickLeafTint(),
+      });
+    }
+
     // Crown apex leaf sprigs
     if (!isBare) {
       leafPlacements.push({
         pos: localToWorld(tip),
-        scale: (isPoplar ? 1.65 : 2.35) * scale * (0.82 + rand() * 0.4),
+        scale: (isPoplar ? 1.7 : 2.7) * scale * (0.82 + rand() * 0.4),
         rotY: rand() * Math.PI * 2,
         rotX: (rand() - 0.5) * 0.35,
         tintHex: pickLeafTint(),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBarkMaps } from './proceduralSurfaces';
 
 export interface MaterialLibrary {
   podiumStone: THREE.MeshStandardMaterial;
@@ -1331,11 +1332,17 @@ export function createMaterialLibrary(
     metalness: 0.03,
   });
 
+  // Procedural furrowed bark (albedo + relief from one height field); the old flat tan tube read as plastic
+  const barkMaps = createBarkMaps(isMobile ? 192 : 256, Math.min(maxAnisotropy, 4));
+  barkMaps.map.repeat.set(2.5, 1);
+  barkMaps.normalMap.repeat.set(2.5, 1);
+  ownedTextures.push(barkMaps.map, barkMaps.normalMap);
   const treeBark = new THREE.MeshStandardMaterial({
-    color: 0x6b5d4c,
-    normalMap: oakPBR.normalMap,
-    normalScale: new THREE.Vector2(1.1, 1.1),
-    roughness: 0.95,
+    color: 0xcfc4b4,
+    map: barkMaps.map,
+    normalMap: barkMaps.normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughness: 0.97,
     metalness: 0.0,
   });
 

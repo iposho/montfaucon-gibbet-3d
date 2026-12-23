@@ -5,6 +5,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 
 const CinematicGradeShader = {
@@ -372,6 +373,8 @@ export interface PostFxFeatures {
   gtao: boolean;
   shafts: boolean;
   bloom: boolean;
+  /** Post-process SMAA on the tone-mapped image (replaces hardware MSAA of the HDR buffers). */
+  smaa: boolean;
 }
 
 export interface PostProcessingRig {
@@ -404,13 +407,13 @@ export function createPostProcessingRig(
   height: number,
   options: PostProcessingOptions = {},
 ): PostProcessingRig {
-  const msaaSamples = Math.min(options.msaaSamples ?? 4, renderer.capabilities.maxSamples ?? 0);
+  const msaaSamples = Math.min(options.msaaSamples ?? 0, renderer.capabilities.maxSamples ?? 0);
   const gtaoScale = options.gtaoScale ?? 0.65;
   const gtaoSamples = options.gtaoSamples ?? 8;
   // Cap DPR at 1.5 to cut Retina fragment load by ~44% while keeping crisp visuals
   let pixelRatio = Math.min(renderer.getPixelRatio(), 1.5);
   // Quality-tier switches (see MontfauconSceneController quality governor)
-  const features: PostFxFeatures = { dof: true, gtao: true, shafts: true, bloom: true };
+  const features: PostFxFeatures = { dof: true, gtao: true, shafts: true, bloom: true, smaa: true };
 
   // Multisampled HDR buffers restore hardware MSAA that EffectComposer's default target drops
   const composerTarget = new THREE.WebGLRenderTarget(width, height, {
@@ -486,6 +489,11 @@ export function createPostProcessingRig(
   const outputPass = new OutputPass();
   composer.addPass(outputPass);
 
+  // SMAA works on the display-referred (tone-mapped, sRGB) image, so it goes last. Far cheaper than 4x MSAA on
+  // half-float HDR targets, where the multisample resolve dominated the frame (see CHANGELOG, GPU cost breakdown).
+  const smaaPass = new SMAAPass();
+  composer.addPass(smaaPass);
+
   // While the user orbits/zooms or a camera flight runs, GTAO (extra scene pass)
   // and sun shafts are skipped to keep interaction at a high frame rate.
   let lowQuality = false;
@@ -541,6 +549,7 @@ export function createPostProcessingRig(
       gradePass.uniforms.uTime.value = elapsed;
       bloomPass.strength = bloomStrength;
       bloomPass.enabled = features.bloom && bloomStrength > 0.005;
+      smaaPass.enabled = features.smaa;
 
       gtaoPass.enabled = !lowQuality && features.gtao;
       // The distance blur reads GTAO's depth pre-pass, so it needs GTAO running as well
@@ -567,6 +576,7 @@ export function createPostProcessingRig(
       gradePass.dispose();
       meterPass.dispose();
       dofPass.dispose();
+      smaaPass.dispose();
       composer.dispose();
     },
   };

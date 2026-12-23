@@ -27,7 +27,7 @@ than another effect**.
 
 - **SEO & sharing (language URLs, hreflang, JSON-LD, prerendered text: done):** deep links and persisted time of day also done; per-view share previews done; still open — a "copy link to this view" button in the UI that uses the `/view/<id>/` pages.
 - **Load weight (~8 MB after the 1K ground/road and meshopt skull):** KTX2/Basis for the remaining 2K sets needs an encoder (`toktx`/`basisu`) that is not set up yet.
-- **Cheaper rendering:** SMAA/TAA instead of MSAA on the HDR targets; bake the stone-shader noise into a texture; try
+- **Cheaper rendering:** (SMAA replaces MSAA: done, re-measure with `G`) TAA, cheaper GTAO (fewer samples / smaller buffer on tier 0); hitches (p95 150–200 ms in `B`) still unexplained; bake the stone-shader noise into a texture; try
   half-rate shadows for the far field.
 - **Figures:** folds, hands, hair and secondary cloth motion for the hanged figures (real skinned models would need
   approved CC0 assets).

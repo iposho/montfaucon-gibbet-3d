@@ -46,15 +46,17 @@ interface QualityTier {
   gtao: boolean;
   shafts: boolean;
   bloom: boolean;
+  /** SMAA anti-aliasing pass (the HDR buffers themselves are no longer multisampled). */
+  smaa: boolean;
   /** Stone weathering shader detail (see SharedRealismUniforms.uDetail). */
   detail: number;
 }
 const QUALITY_TIERS: QualityTier[] = [
-  { dpr: 1.5, msaa: 4, dof: true, gtao: true, shafts: true, bloom: true, detail: 1 },
-  { dpr: 1.25, msaa: 4, dof: false, gtao: true, shafts: true, bloom: true, detail: 1 },
-  { dpr: 1.0, msaa: 2, dof: false, gtao: true, shafts: true, bloom: true, detail: 0.5 },
-  { dpr: 1.0, msaa: 2, dof: false, gtao: false, shafts: false, bloom: true, detail: 0.5 },
-  { dpr: 0.8, msaa: 0, dof: false, gtao: false, shafts: false, bloom: false, detail: 0 },
+  { dpr: 1.5, msaa: 0, smaa: true, dof: true, gtao: true, shafts: true, bloom: true, detail: 1 },
+  { dpr: 1.25, msaa: 0, smaa: true, dof: false, gtao: true, shafts: true, bloom: true, detail: 1 },
+  { dpr: 1.0, msaa: 0, smaa: true, dof: false, gtao: true, shafts: true, bloom: true, detail: 0.5 },
+  { dpr: 1.0, msaa: 0, smaa: true, dof: false, gtao: false, shafts: false, bloom: true, detail: 0.5 },
+  { dpr: 0.8, msaa: 0, smaa: false, dof: false, gtao: false, shafts: false, bloom: false, detail: 0 },
 ];
 
 export interface ProjectedHotspot {
@@ -1022,7 +1024,11 @@ export class MontfauconSceneController {
       rows.push(await measure('no GTAO (+DoF)', () => fx.setFeatures({ gtao: false })));
       rows.push(await measure('no sun shafts', () => fx.setFeatures({ shafts: false })));
       rows.push(await measure('no bloom', () => fx.setFeatures({ bloom: false })));
-      rows.push(await measure('MSAA off', () => fx.setMsaa(0)));
+      rows.push(await measure('SMAA off', () => fx.setFeatures({ smaa: false })));
+      rows.push(await measure('old: MSAA x4, no SMAA', () => {
+        fx.setFeatures({ smaa: false });
+        fx.setMsaa(4);
+      }));
       rows.push(await measure('stone detail 0', () => (this.realismUniforms.uDetail.value = 0)));
       rows.push(
         await measure('render scale x0.7', () => {
@@ -1072,7 +1078,7 @@ export class MontfauconSceneController {
     this.renderer.setSize(this.viewportWidth, this.viewportHeight);
     this.postFx.setPixelRatio(dpr, this.viewportWidth, this.viewportHeight);
     this.postFx.setMsaa(t.msaa);
-    this.postFx.setFeatures({ dof: t.dof, gtao: t.gtao, shafts: t.shafts, bloom: t.bloom });
+    this.postFx.setFeatures({ dof: t.dof, gtao: t.gtao, shafts: t.shafts, bloom: t.bloom, smaa: t.smaa });
     this.realismUniforms.uDetail.value = t.detail;
     this.hasLastCam = false;
     this.shadowDirty = true;
