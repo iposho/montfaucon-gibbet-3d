@@ -30,6 +30,7 @@ import {
   type PostProcessingRig,
   type SunShaftsState,
 } from './postProcessing';
+import { GpuTimer } from './gpuTimer';
 import { PerfOverlay } from './perfStats';
 import { applyWindSway, windUniforms } from './windSway';
 import { buildAtmosphereEffects, type AtmosphereEffectsResult } from './atmosphereEffects';
@@ -180,6 +181,9 @@ export class MontfauconSceneController {
   private postFx: PostProcessingRig | null = null;
   private perf: PerfOverlay | null = null;
   private benchSink: number[] | null = null;
+  /** GPU milliseconds per frame, collected during benchmark runs (EXT_disjoint_timer_query). */
+  private gpuSink: number[] | null = null;
+  private gpuTimer: GpuTimer | null = null;
   private benchRunning = false;
   private listenerTick = 0;
   // Continuous time of day (null = a discrete weather preset is active)
@@ -346,6 +350,9 @@ export class MontfauconSceneController {
     canvas.style.height = '100%';
     this.container.appendChild(canvas);
     this.perf = new PerfOverlay(this.container, this.renderer);
+    this.gpuTimer = new GpuTimer(this.renderer.getContext());
+    this.gpuTimer.onSample = (ms) => this.gpuSink?.push(ms);
+    this.perf.setGpuTimer(this.gpuTimer);
     if (import.meta.env.DEV) (window as unknown as { __mf?: unknown }).__mf = this;
 
     canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
@@ -904,13 +911,17 @@ export class MontfauconSceneController {
 
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
     const rows: string[] = [];
+    const capSamples: [number, number, number][] = [];
     const sample = async (label: string, warmupMs: number): Promise<void> => {
       this.perf?.showReport(`benchmark… ${label}`, 120000);
       await wait(warmupMs);
       this.benchSink = [];
+      this.gpuSink = [];
       await wait(3000);
       const frames = this.benchSink ?? [];
+      const gpuFrames = this.gpuSink ?? [];
       this.benchSink = null;
+      this.gpuSink = null;
       if (frames.length === 0) {
         rows.push(`${label.padEnd(22)} no frames (tab hidden?)`);
         return;
@@ -919,9 +930,12 @@ export class MontfauconSceneController {
       const avg = frames.reduce((a, b) => a + b, 0) / frames.length;
       const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
       const info = this.renderer.info.render;
+      const gpu = median(gpuFrames);
+      const gpuText = Number.isNaN(gpu) ? '' : `  gpu ${gpu.toFixed(1)} ms (~${(1000 / gpu).toFixed(0)} fps)`;
       rows.push(
-        `${label.padEnd(22)} ${(1000 / avg).toFixed(0).padStart(3)} fps  avg ${avg.toFixed(1)} ms  p95 ${p95.toFixed(1)} ms  calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k`,
+        `${label.padEnd(22)} ${(1000 / avg).toFixed(0).padStart(3)} fps  avg ${avg.toFixed(1)} ms  p95 ${p95.toFixed(1)} ms${gpuText}  calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k`,
       );
+      capSamples.push([avg, p95, gpu]);
     };
     const snapTo = (preset: (typeof CAMERA_PRESETS)[number]): void => {
       this.isTransitioning = false;
@@ -968,7 +982,7 @@ export class MontfauconSceneController {
       if (m.castShadow) shadowCasters++;
     });
     const header = `scene objects ${meshCount} (instanced ${instancedCount}, shadow casters ${shadowCasters})\nGPU/renderer: ${this.isSoftwareGl ? 'SOFTWARE (numbers not representative)' : 'hardware'}  ${this.viewportWidth}x${this.viewportHeight}  dpr ${this.renderer.getPixelRatio()}  post-fx ${this.postFx ? 'on' : 'off'}  quality tier ${this.qualityTier}${this.qualityAuto ? ' (auto, paused during run)' : ''}`;
-    const report = [header, ...rows].join('\n');
+    const report = [header, this.gpuTimerNote(), frameCapWarning(capSamples), ...rows].filter(Boolean).join('\n');
     console.info(`[Montfaucon] benchmark\n${report}`);
     this.perf.showReport(report);
     return report;
@@ -983,22 +997,25 @@ export class MontfauconSceneController {
     this.benchRunning = true; // also pauses the quality governor
     const tier = this.qualityTier;
     const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
-    const measure = async (label: string, apply: () => void, warmup = 2600): Promise<[string, number]> => {
+    const measure = async (label: string, apply: () => void, warmup = 2600): Promise<[string, number, number, boolean]> => {
       this.applyQualityTier(tier); // back to the baseline of this tier
       apply();
       this.perf?.showReport(`cost breakdown… ${label}`, 120000);
       await wait(warmup);
       this.benchSink = [];
+      this.gpuSink = [];
       await wait(3000);
       const frames = this.benchSink ?? [];
+      const gpuFrames = this.gpuSink ?? [];
       this.benchSink = null;
-      // Median, not mean: one shader-compile / reallocation hitch must not skew a variant
-      const sorted = [...frames].sort((a, b) => a - b);
-      const avg = sorted.length ? sorted[Math.floor(sorted.length / 2)] : NaN;
-      return [label, avg];
+      this.gpuSink = null;
+      // Median, not mean: one shader-compile / reallocation hitch must not skew a variant.
+      // Prefer GPU time: frame time is flat at the refresh cap when the browser limits rAF.
+      const gpu = median(gpuFrames);
+      return [label, Number.isNaN(gpu) ? median(frames) : gpu, median(frames), !Number.isNaN(gpu)];
     };
     const fx = this.postFx;
-    const rows: [string, number][] = [];
+    const rows: [string, number, number, boolean][] = [];
     try {
       rows.push(await measure('baseline', () => {}, 5000));
       rows.push(await measure('no depth of field', () => fx.setFeatures({ dof: false })));
@@ -1021,15 +1038,23 @@ export class MontfauconSceneController {
       this.benchRunning = false;
     }
     const base = rows[0][1];
+    const usingGpu = rows[0][3];
     const lines = rows.map(([label, ms]) => {
       if (Number.isNaN(ms)) return `${label.padEnd(20)} no frames (tab hidden?)`;
       const saved = label.startsWith('baseline') ? '' : `  saved ${(base - ms).toFixed(1)} ms (${(((base - ms) / base) * 100).toFixed(0)}%)`;
       return `${label.padEnd(20)} ${ms.toFixed(1).padStart(5)} ms ${(1000 / ms).toFixed(0).padStart(3)} fps${saved}`;
     });
-    const report = [`cost breakdown, tier ${tier}, ${this.viewportWidth}x${this.viewportHeight}`, ...lines].join('\n');
+    const header = `cost breakdown, tier ${tier}, ${this.viewportWidth}x${this.viewportHeight}  [${usingGpu ? 'GPU time per frame' : 'frame time (no GPU timer in this browser)'}]`;
+    const report = [header, ...lines].join('\n');
     console.info(`[Montfaucon] ${report}`);
     this.perf.showReport(report);
     return report;
+  }
+
+  private gpuTimerNote(): string {
+    return this.gpuTimer?.available
+      ? ''
+      : 'GPU timer unavailable in this browser (use Chrome/Edge): only frame time is shown';
   }
 
   /** World positions of the hanging chains/ropes, used as spatial audio sources. */
@@ -1698,6 +1723,9 @@ export class MontfauconSceneController {
 
     // 3. Render & project 3D architectural hotspots
     this.perf?.beginFrame();
+    // GPU timing only while someone looks at it (overlay or a benchmark run): queries are not free
+    const timeGpu = !!this.gpuTimer?.available && (this.perf?.isEnabled || this.gpuSink !== null);
+    if (timeGpu) this.gpuTimer!.begin();
     this.updateShadowMap(delta);
     this.postFx?.setLowQuality(this.pointerInteracting || this.isTransitioning);
     if (this.postFx) {
@@ -1709,6 +1737,7 @@ export class MontfauconSceneController {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    if (timeGpu) this.gpuTimer!.end();
     this.perf?.endFrame(rawDelta);
     this.projectHotspots();
 
@@ -1756,6 +1785,8 @@ export class MontfauconSceneController {
     this.externalPbr = null;
     this.postFx?.dispose();
     this.postFx = null;
+    this.gpuTimer?.dispose();
+    this.gpuTimer = null;
     this.perf?.dispose();
     this.perf = null;
     if (this.bolt) {
@@ -1779,4 +1810,25 @@ export class MontfauconSceneController {
     }
     this.envCache.clear();
   }
+}
+
+function median(values: number[]): number {
+  if (!values.length) return NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+/**
+ * Detects a capped frame rate: nearly every frame lasts one refresh interval (16.7 / 33.3 / 8.3 ms) even though
+ * the GPU needs far less. Then fps numbers say nothing about the scene.
+ */
+function frameCapWarning(samples: [number, number, number][]): string {
+  const capped = samples.filter(([avg, p95, gpu]) => {
+    if (Number.isNaN(gpu)) return false;
+    const nearCap = [1000 / 30, 1000 / 60, 1000 / 120].some((c) => Math.abs(avg - c) < 1.2 && p95 - avg < 2);
+    return nearCap && gpu < avg * 0.75;
+  });
+  if (capped.length < Math.max(2, samples.length / 2)) return '';
+  const gpuMedian = median(capped.map((s) => s[2]));
+  return `!! frame rate is capped by the browser or display (Low Power Mode / vsync / 30 Hz). GPU needs only ${gpuMedian.toFixed(1)} ms per frame (~${(1000 / gpuMedian).toFixed(0)} fps of headroom): trust the gpu column, not fps.`;
 }

@@ -13,7 +13,7 @@ than another effect**.
 
 ## Now (do first)
 
-1. **Real-GPU performance baseline.** Run `Q` once (fixed tier 0), then `B` and `G` on a normal desktop with the tab
+1. **Real-GPU performance baseline.** Run `Q` once (fixed tier 0), then `B` and `G` in Chrome/Edge on mains power with Low Power Mode off (the GPU column is independent of a frame-rate cap) on a normal desktop with the tab
    visible, and store the tables (e.g. in `docs/perf/`). Everything below that adds GPU work should be costed against
    it; the target is a steady 60 fps on the auto tier of a mid-range laptop. The last user-measured run was 14–18 fps at
    tier 0 and 34–46 fps at tier 2.

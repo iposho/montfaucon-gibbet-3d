@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { GpuTimer } from './gpuTimer';
 
 /**
  * Lightweight frame-time / renderer.info overlay (toggle with `P`). Costs nothing while hidden:
@@ -13,6 +14,7 @@ export class PerfOverlay {
   private lastPaint = 0;
   private reportUntil = 0;
   private extra = '';
+  private gpuTimer: GpuTimer | null = null;
 
   constructor(
     container: HTMLElement,
@@ -40,6 +42,10 @@ export class PerfOverlay {
   /** Extra status line (e.g. the active quality tier) shown under the live readout. */
   public setExtra(text: string): void {
     this.extra = text;
+  }
+
+  public setGpuTimer(timer: GpuTimer): void {
+    this.gpuTimer = timer;
   }
 
   public get isEnabled(): boolean {
@@ -78,6 +84,9 @@ export class PerfOverlay {
     const { render, memory } = this.renderer.info;
     this.el.textContent =
       `${(1000 / avg).toFixed(0)} fps  ${avg.toFixed(1)} ms (worst ${this.worst.toFixed(1)})\n` +
+      (this.gpuTimer?.available
+        ? `gpu ${Number.isNaN(this.gpuTimer.recentAvg) ? '…' : this.gpuTimer.recentAvg.toFixed(1)} ms\n`
+        : 'gpu timer n/a (Chrome/Edge only)\n') +
       `calls ${render.calls}  tris ${(render.triangles / 1000).toFixed(0)}k\n` +
       `geo ${memory.geometries}  tex ${memory.textures}` +
       (this.extra ? `\n${this.extra}` : '');
