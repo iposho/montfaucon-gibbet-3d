@@ -38,7 +38,7 @@ Standing atop a prominent mound northeast of the medieval Wall of Charles V—ro
   - Distant fortified **Wall of Charles V**, suburban villages (*La Villette / Belleville*), **Hôpital Saint-Louis** pavilion and walled gardens, and a detailed Gothic **Notre-Dame de Paris** (twin flat-topped West Towers, a painted procedural West facade with triple portals and archivolts, Gallery of Kings, Great Rose Window, paired lancets and louvered belfry openings, projecting transepts, exterior flying buttresses, rounded apse, and slender crossing *flèche*). Distant plaster walls and slate roofs use scanned CC0 PBR sets and the far skyline is softly blurred by a light depth-of-field pass.
 
 ### Interactive Controls & Simulation
-- **7 Curated Camera Presets:** *Hilltop Panorama*, *View from Hôpital Saint-Louis (17th-c. engraving)*, *Arched Portal & Staircase*, *Podium Cutaway & Charnel Vault*, *Vista of Medieval Paris*, *Raven's View (Aerial Plan)*, and *Road from Paris to Meaux*.
+- **7 Curated Camera Presets:** *Hilltop Panorama*, *View from the Hôpital Saint-Louis side*, *Arched Portal & Staircase*, *Podium Cutaway & Charnel Vault*, *Vista of Medieval Paris*, *Raven's View (Aerial Plan)*, and *Road from Paris to Meaux*.
 - **Night Sky & City Lights:** twinkling procedural stars and a mottled moon disc (clouds drift in front of both), glowing windows across distant Paris at night and in heavy storms, and chimney smoke that takes on the colour of the haze.
 - **Eye Adaptation & Wet Weather Memory:** exposure eases when the view changes between bright and dark (average luminance read back asynchronously from a 16×16 meter pass), stone soaks gradually in rain and dries slowly afterwards, and water drips from beams, chains and ropes once everything is wet.
 - **Living Ravens:** perched birds peck, hop and call; each caw is spatialised at the bird that makes the beak move.
@@ -155,7 +155,9 @@ npm run build
 
 - **Eugène Viollet-le-Duc**, *Dictionnaire raisonné de l'architecture française du XIe au XVIe siècle* (1854–1868), article *"Fourches patibulaires"* (Section, Plan, and Perspective Plates).
 - **Henri Sauval**, *Histoire et recherches des antiquités de la ville de Paris* (1724).
-- **Claude Chastillon** & 17th-century panoramic engravings of Montfaucon seen from Hôpital Saint-Louis.
+- **Jean Fouquet**, *Grandes Chroniques de France* (c. 1455–1460, BnF Français 6465, fol. 236) — the earliest detailed depiction.
+- **Claude Chastillon**, view of the Hôpital Saint-Louis (1608) with the gibbet on its mound, and **Vassalieu's** plan of Paris (1609).
+- **Firmin Maillard**, *Le gibet de Montfaucon* (1863) — Sauval's description retold, and the Lacoste jeune engraving of the entrance.
 - **Wikipedia** articles: *Gibet de Montfaucon* (FR), *Gibbet of Montfaucon* (EN), and *Монфокон (виселица)* (RU).
 - **Ville de Paris** — *"Histoire de Paris"* commemorative plaque, rue de la Grange-aux-Belles (10th arrondissement).
 

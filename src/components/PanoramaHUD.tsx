@@ -680,7 +680,7 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                     <div className="mb-2 text-[11px] text-[#9b958a]">
                       {t.archiveModal.selectPlateLabel}
                     </div>
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-4 gap-2">
                       {ARCHIVAL_PLATES.map((plate, idx) => {
                         const pText = t.plates[plate.id] ?? plate;
                         return (
@@ -791,6 +791,31 @@ export const PanoramaHUD: React.FC<PanoramaHUDProps> = ({
                     </section>
                   </div>
                 </div>
+
+                {/* Sources and how the model compares with each */}
+                <section>
+                  <h3 className="font-display text-lg font-semibold text-[#f5f2ec] mb-3">
+                    {t.archiveModal.sourcesTitle}
+                  </h3>
+                  <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+                    {t.archiveModal.sources.map((src) => (
+                      <li
+                        key={src.url}
+                        className="rounded-lg border border-white/10 bg-white/[0.025] px-3.5 py-2.5"
+                      >
+                        <a
+                          href={src.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-medium text-[#e6c48c] underline decoration-white/20 underline-offset-2 hover:text-[#f3d9a8]"
+                        >
+                          {src.ref}
+                        </a>
+                        <p className="mt-1 text-xs leading-relaxed text-[#bdb7ac]">{src.note}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               </div>
             )}
 

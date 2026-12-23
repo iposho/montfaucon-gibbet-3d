@@ -286,6 +286,9 @@ export default function App() {
       setCutaway(preset.suggestCutaway);
     }
     controllerRef.current?.setCameraPreset(id);
+    // The camera "walks" up to these views
+    if (id === 'entrance') audioRef.current?.playFootsteps('stone', 5, 0.55);
+    else if (id === 'roadWalk') audioRef.current?.playFootsteps('gravel', 7, 0.5);
   }, []);
 
   const handleSelectHotspot = useCallback((hotspot: ArchitecturalHotspot) => {

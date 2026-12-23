@@ -86,6 +86,7 @@ export function buildAtmosphereEffects(
   torchPositions: THREE.Vector3[],
   isMobile: boolean,
   dripPositions: THREE.Vector3[] = [],
+  flamePositions: THREE.Vector3[] = [],
 ): AtmosphereEffectsResult {
   const group = new THREE.Group();
   const rand = mulberry32(9137);
@@ -390,6 +391,72 @@ export function buildAtmosphereEffects(
     }
   }
 
+  // Animated flame tongues: camera-facing quads with a noise-licked teardrop shape, 1 draw call per torch while lit
+  let flameMat: THREE.ShaderMaterial | null = null;
+  if (flamePositions.length > 0) {
+    const flameGeo = new THREE.PlaneGeometry(1, 1);
+    flameGeo.translate(0, 0.5, 0); // anchor at the base of the flame
+    disposables.push(flameGeo);
+    flameMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uSeed: { value: 0 }, uSize: { value: new THREE.Vector2(0.3, 0.62) } },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        uniform vec2 uSize;
+        void main() {
+          vUv = uv;
+          // Billboard: keep the quad's centre, expand it in view space
+          vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          c.xy += position.xy * uSize;
+          gl_Position = projectionMatrix * c;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec2 vUv;
+        uniform float uTime;
+        uniform float uSeed;
+        float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float vnoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+        }
+        void main() {
+          float t = uTime + uSeed;
+          vec2 p = vec2(vUv.x - 0.5, vUv.y);
+          // Licking motion: noise scrolls upward and shears the flame sideways more towards the tip
+          float n = vnoise(vec2(p.x * 5.0, p.y * 3.2 - t * 3.4)) * 0.6 + vnoise(vec2(p.x * 11.0 + 7.0, p.y * 6.0 - t * 5.8)) * 0.4;
+          p.x += (n - 0.5) * 0.34 * p.y + sin(t * 7.0 + p.y * 4.0) * 0.045 * p.y;
+          // Teardrop silhouette that thins to a flickering tip
+          float height = 0.88 + 0.12 * sin(t * 9.0) * sin(t * 4.3 + 1.0);
+          float yy = p.y / height;
+          float width = 0.34 * pow(max(1.0 - yy, 0.0), 0.8) * smoothstep(0.0, 0.16, yy);
+          float shape = 1.0 - smoothstep(width * 0.55, width, abs(p.x));
+          shape *= 1.0 - smoothstep(0.55, 1.0, yy + (n - 0.5) * 0.35);
+          float core = shape * (1.0 - smoothstep(0.0, 0.5, abs(p.x) / max(width, 0.001))) * (1.0 - yy * 0.7);
+          vec3 col = mix(vec3(0.95, 0.30, 0.05), vec3(1.0, 0.68, 0.22), clamp(shape * 1.4 - yy * 0.5, 0.0, 1.0));
+          col = mix(col, vec3(1.0, 0.95, 0.75), core * 0.85);
+          gl_FragColor = vec4(col, shape * 0.9);
+        }
+      `,
+    });
+    disposables.push(flameMat);
+    flamePositions.forEach((fp, i) => {
+      // One material per torch would break the shared time uniform; a shared material with a per-mesh phase
+      // is done by cloning cheaply: the clone keeps the same program, only the seed differs.
+      const m = flameMat!.clone();
+      m.uniforms = { uTime: flameMat!.uniforms.uTime, uSeed: { value: i * 3.7 }, uSize: flameMat!.uniforms.uSize };
+      disposables.push(m);
+      const mesh = new THREE.Mesh(flameGeo, m);
+      mesh.position.copy(fp);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 6;
+      torchGroup.add(mesh);
+    });
+  }
+
   // =========================================================================
   // 4. GPU RAIN STREAKS (1 LineSegments draw call; wraps in a box around the camera,
   //    hidden entirely — zero GPU cost — when the preset has no rain)
@@ -655,6 +722,7 @@ export function buildAtmosphereEffects(
 
       const torchesOn = torchIntensity > 0.05;
       torchGroup.visible = torchesOn;
+      if (torchesOn && flameMat) flameMat.uniforms.uTime.value = elapsed;
       if (torchesOn && emberMat) {
         emberMat.uniforms.uTime.value = elapsed;
         emberMat.uniforms.uWind.value = windStrength;

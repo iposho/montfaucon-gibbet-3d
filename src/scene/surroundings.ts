@@ -80,6 +80,12 @@ const _smokeWhite = new THREE.Color(1, 1, 1);
 /** Distant Paris is built at 1:1 inside its group and scaled up so it stays readable from afar. */
 const PARIS_SCALE = 1.45;
 
+/** The Seine bend that crosses the plain in front of the ramparts (world metres from the hill centre, angles in rad). */
+const SEINE_A0 = 1.05;
+const SEINE_A1 = 2.1;
+const seineCenterR = (a: number): number => 203 + Math.sin(a * 3.1) * 5 + Math.sin(a * 7.3 + 1.2) * 2.5;
+const seineHalfW = (a: number): number => 14 + Math.sin(a * 4.7 + 0.6) * 3 + Math.sin(a * 11.0) * 0.8;
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -1149,6 +1155,14 @@ function buildMedievalParisPanorama(
     const footR = Math.hypot(across, along) / 2 + 0.3;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
+    // Keep the fields clear of the river (positions are in city units; the city group is scaled)
+    if (
+      a > SEINE_A0 - 0.12 &&
+      a < SEINE_A1 + 0.12 &&
+      Math.abs(r * PARIS_SCALE - seineCenterR(a)) < seineHalfW(a) + footR * PARIS_SCALE + 6
+    ) {
+      continue;
+    }
     if (!isFree(x, z, footR, 10, 9)) continue;
     placed.push({ x, z, r: footR });
     addHouse(x, z, across, along, 4.6 + layoutRand() * 2.6, layoutRand() * Math.PI, 0.7);
@@ -1839,6 +1853,121 @@ function createProceduralSkyDome(initial: AtmospherePreset): {
   return { mesh, material, geometry };
 }
 
+/**
+ * The Seine: a wide, winding ribbon on the flat plain behind the walled city, seen as a pale band of water on the
+ * far flanks of the Paris panorama. It reflects the live sky colours (shared with the sky dome), fades into the
+ * scene fog, shows a drifting ripple pattern and a sun glint. One draw call, no textures.
+ */
+function buildSeine(
+  skyUniforms: Record<string, THREE.IUniform>,
+): { mesh: THREE.Mesh; material: THREE.ShaderMaterial; geometry: THREE.BufferGeometry } {
+  const segments = 160;
+  const aStart = SEINE_A0;
+  const aEnd = SEINE_A1;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const a = THREE.MathUtils.lerp(aStart, aEnd, t);
+    // A meander across the flat plain between the farms and the ramparts (r ~ 261)
+    const r = seineCenterR(a);
+    const w = seineHalfW(a);
+    const cx = Math.cos(a) * r;
+    const cz = Math.sin(a) * r;
+    // Radial direction -> bank offsets
+    const nx = Math.cos(a);
+    const nz = Math.sin(a);
+    for (const side of [-1, 1]) {
+      positions.push(cx + nx * w * side, PARIS_PLAIN_Y + 0.4, cz + nz * w * side);
+      uvs.push(t * 24, side < 0 ? 0 : 1);
+    }
+    if (i < segments) {
+      const k = i * 2;
+      indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: true,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      {
+        uTime: { value: 0 },
+        uHorizon: skyUniforms.uHorizonColor,
+        uZenith: skyUniforms.uZenithColor,
+        uSunDir: skyUniforms.uSunDir,
+        uNight: skyUniforms.uNight,
+      },
+    ]),
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      #include <fog_pars_vertex>
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uHorizon;
+      uniform vec3 uZenith;
+      uniform vec3 uSunDir;
+      uniform float uNight;
+      varying vec2 vUv;
+      varying vec3 vWorld;
+      #include <fog_pars_fragment>
+      float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y);
+      }
+      void main() {
+        // Soft banks
+        float bank = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+        // Drifting ripple field -> slope that tilts the mirror direction
+        vec2 q = vWorld.xz * 0.045;
+        float n1 = vnoise(q * 2.0 + vec2(uTime * 0.05, uTime * 0.03));
+        float n2 = vnoise(q * 5.0 - vec2(uTime * 0.07, -uTime * 0.04));
+        float ripple = (n1 - 0.5) * 0.6 + (n2 - 0.5) * 0.4;
+        vec3 V = normalize(cameraPosition - vWorld);
+        vec3 N = normalize(vec3(ripple * 0.18, 1.0, (n2 - n1) * 0.12));
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        fres = clamp(0.12 + fres * 0.95, 0.0, 1.0);
+        // The water mirrors the horizon haze near the horizon and the zenith higher up
+        vec3 R = reflect(-V, N);
+        vec3 sky = mix(uHorizon, uZenith, clamp(R.y * 1.6, 0.0, 1.0));
+        vec3 deep = mix(vec3(0.07, 0.10, 0.11), uHorizon * 0.3, 0.35);
+        vec3 col = mix(deep, sky, fres);
+        float glint = pow(max(dot(R, normalize(uSunDir)), 0.0), 140.0) * (1.0 - uNight);
+        col += vec3(1.0, 0.92, 0.75) * glint * 0.8;
+        col *= 0.92 + ripple * 0.35;
+        gl_FragColor = vec4(col, bank * 0.92);
+        #include <fog_fragment>
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  return { mesh, material, geometry };
+}
+
 export function buildSurroundings(
   materials: MaterialLibrary,
   perchPoints: THREE.Vector3[],
@@ -1862,6 +1991,12 @@ export function buildSurroundings(
   ownedGeos.push(sky.geometry);
   ownedMats.push(sky.material);
   group.add(sky.mesh);
+
+  // 1b. The Seine on the plain behind Paris
+  const seine = buildSeine(sky.material.uniforms);
+  ownedGeos.push(seine.geometry);
+  ownedMats.push(seine.material);
+  group.add(seine.mesh);
 
   // 2. Gothic Wayside Stone Cross at the Paris-Meaux road fork
   const cross = buildWaysideCross(materials, trackGeo);
@@ -2314,6 +2449,7 @@ export function buildSurroundings(
     },
     update: (elapsed: number, delta: number, windStrength: number) => {
       sky.material.uniforms.uTime.value += delta * (0.65 + windStrength * 1.4);
+      seine.material.uniforms.uTime.value = elapsed;
 
       smokeMat.uniforms.uTime.value = elapsed;
       for (const sails of windmillSails) sails.rotation.z += delta * (0.12 + windStrength * 0.5);

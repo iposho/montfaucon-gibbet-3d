@@ -654,7 +654,9 @@ export class MontfauconSceneController {
     // GPU-driven instanced grass, wind dust particles & torch embers/glow (mobile-budgeted)
     const torchPositions = this.monument.torchLights.map((l) => turnedToWorld(l.position));
     const dripPositions = this.monument.swayingChains.map((c) => turnedToWorld(c.pivot.position));
-    this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice, dripPositions);
+    // The flame quad is anchored at its base: start a little below the old cone's centre
+    const flamePositions = this.monument.torchFlames.map((f) => turnedToWorld(f.position).add(new THREE.Vector3(0, -0.12, 0)));
+    this.atmoEffects = buildAtmosphereEffects(torchPositions, this.isMobileDevice, dripPositions, flamePositions);
     this.scene.add(this.atmoEffects.group);
 
     // Inject world-space weathering, anti-tiling macro-noise & valley height-fog
@@ -1687,7 +1689,8 @@ export class MontfauconSceneController {
 
   /** A cutaway chosen by a preset/hotspot follows the camera: off when far from the vault, back on when near. */
   private updateAutoCutaway(): void {
-    if (!this.cutawayAuto || (this.cutawayCheckTick++ & 7) !== 0) return;
+    // Not while a scripted flight is under way: a preset that opens the vault starts far away from it
+    if (!this.cutawayAuto || this.isTransitioning || (this.cutawayCheckTick++ & 7) !== 0) return;
     const p = this.camera.position;
     const dist = Math.hypot(p.x, p.y - 2.5, p.z);
     if (this.cutawayEnabled && dist > CUTAWAY_AUTO_OFF_DIST) {

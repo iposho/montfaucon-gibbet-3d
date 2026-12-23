@@ -33,6 +33,14 @@ export interface TimelineEntry {
   detail: string;
 }
 
+export interface SourceEntry {
+  /** Author, title, date and shelfmark. */
+  ref: string;
+  /** What the source shows and how the model relates to it. */
+  note: string;
+  url: string;
+}
+
 export interface NotableFigure {
   year: string;
   name: string;
@@ -105,6 +113,8 @@ export interface LocaleBundle {
     notableFigures: NotableFigure[];
     literatureTitle: string;
     literatureText: string;
+    sourcesTitle: string;
+    sources: SourceEntry[];
     wikiNote: string;
   };
   cameras: Record<CameraPresetId, LocalizedCameraText>;
@@ -241,7 +251,47 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       literatureTitle: 'В литературе и культуре',
       literatureText:
         'Мрачный образ Монфокона и его подземного склепа-костницы увековечен в финале романа Виктора Гюго «Собор Парижской Богоматери» (1831), где Квазимодо спускается в склеп Монфокона, чтобы остаться рядом с Эсмеральдой; Монфокон упоминается и в приписываемой Франсуа Вийону «Трапезе близ Монфокона» (La Repeue faicte auprès de Montfaulcon).',
-      wikiNote: 'По материалам Википедии и «Словаря французской архитектуры» Э. Виолле-ле-Дюка.',
+      sourcesTitle: 'Источники и сверка с моделью',
+      sources: [
+        {
+          ref: 'Жан Фуке, «Большие французские хроники», ок. 1455–1460 (BnF, Français 6465, л. 236)',
+          note:
+            'Самое раннее подробное изображение. Низкий цоколь, столбы с заострёнными навершиями и два яруса балок — посередине высоты и наверху. Столбы стоят и по ближней стороне, а не буквой «П». В модели ярусов три и одна сторона открыта.',
+          url: 'https://gallica.bnf.fr/ark:/12148/btv1b10538041t/f521',
+        },
+        {
+          ref: 'Клод Шастийон, вид госпиталя Сен-Луи, 1608',
+          note:
+            'Виселица ещё стояла. Со стороны госпиталя виден длинный ряд примерно из шести столбов, два яруса балок, низкий цоколь с маленькой арочной дверью, тропа от неё вниз и крест на склоне. Шесть столбов на этой стороне совпадают с задней стеной модели; число ярусов и место двери — нет.',
+          url: 'https://commons.wikimedia.org/wiki/File:HopitalstLouis1608.jpg',
+        },
+        {
+          ref: 'План Парижа Вассальё, 1609',
+          note:
+            'Условный значок: высокая решётчатая башня на холме «Mont Foucon», рядом крест у тропы и две малые виселицы. Пропорции по нему читать нельзя; положение креста у подъёма с моделью согласуется.',
+          url: 'https://commons.wikimedia.org/wiki/File:Montfaucon-in-medieval-period-800x1032.jpg',
+        },
+        {
+          ref: 'Анри Соваль, «История и разыскания древностей Парижа», 1724 (в пересказе Ф. Майяра, 1863)',
+          note:
+            'Цоколь 2–3 туаза в высоту, 6–7 в длину и 5–6 в ширину (около 4–6 × 12–14 × 10–12 м), 10–12 рядов кладки; 16 квадратных столбов по 32–33 фута; балки «на половине высоты и на вершине» — то есть два яруса; пандус с прочной дверью, погреб в середине. Модель: 14,4 × 12,4 × 4,6 м, столбы 9,8 м — в плане чуть больше верхней границы, столбы чуть ниже.',
+          url: 'https://www.gutenberg.org/ebooks/62106',
+        },
+        {
+          ref: 'Фирмен Майяр, «Виселица Монфокон», Париж, 1863 — гравюра Lacoste jeune',
+          note:
+            'Отсюда взята гравюра с арочным входом и лестницей (лист 3 архива). На ней тоже два яруса балок; портал над лестницей в модели сделан по ней.',
+          url: 'https://gallica.bnf.fr/ark:/12148/bpt6k6465798h/f12',
+        },
+        {
+          ref: 'Эжен Виолле-ле-Дюк, «Словарь французской архитектуры», т. 5, 1861',
+          note:
+            'Основа модели: план, разрез и вид с дороги. Три яруса балок Виолле-ле-Дюк вывел рассуждением, а не взял из изображений; более ранние источники показывают два. Это главное расхождение модели с ними.',
+          url: 'https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle/Fourches_patibulaires',
+        },
+      ],
+      wikiNote:
+        'По материалам Википедии, «Словаря французской архитектуры» Э. Виолле-ле-Дюка, Соваля (в пересказе Ф. Майяра) и изображений XV–XVII веков.',
     },
     cameras: {
       panorama: { label: 'Панорама холма', shortLabel: 'Панорама' },
@@ -334,10 +384,31 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       },
       'front-gate': {
         title: 'Парадный арочный вход и лестница',
-        source: 'Историческая гравюра XIX века (Lacoste Jeune)',
-        year: 'XIX век',
+        source: 'Фирмен Майяр, «Виселица Монфокон» (Париж, 1863), гравюра Lacoste jeune',
+        year: '1863',
         description:
           'Вид со стороны открытого четвёртого фасада: массивные распахнутые дубовые ворота в каменной арке, ступени, ведущие на платформу, и придорожный крест на склоне.',
+      },
+      'fouquet-chroniques': {
+        title: 'Монфокон на миниатюре Жана Фуке',
+        source: 'Жан Фуке, «Большие французские хроники» (BnF, Français 6465, л. 236)',
+        year: 'ок. 1455–1460',
+        description:
+          'Фрагмент миниатюры с казнью амальрикан: виселица на холме между башнями Парижа. Низкий каменный цоколь, массивные столбы с заострёнными навершиями, два яруса балок с повешенными. Старейшее подробное изображение каменного Монфокона.',
+      },
+      'chastillon-1608': {
+        title: 'Монфокон на виде госпиталя Сен-Луи',
+        source: 'Клод Шастийон, гравюра вида госпиталя Сен-Луи',
+        year: '1608',
+        description:
+          'Левый верхний угол большой гравюры: виселица на вершине холма со стороны госпиталя. Видны два яруса балок, низкий цоколь с маленькой арочной дверью, извилистая тропа и высокий крест на склоне слева. Изображение сделано, когда сооружение ещё стояло.',
+      },
+      'vassalieu-1609': {
+        title: '«Mont Foucon» на плане Вассальё',
+        source: 'План Парижа Вассальё (фрагмент)',
+        year: '1609',
+        description:
+          'Холм с виселицей к северо-востоку от церкви Сен-Лоран и «Дома зачумлённых» на месте будущего госпиталя Сен-Луи. Виселица нарисована условной решётчатой башней; рядом крест у тропы и две малые виселицы.',
       },
       'recon-overcast': {
         title: 'Рендер 3D-модели проекта',
@@ -483,7 +554,47 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       literatureTitle: 'Literary & Cultural Legacy',
       literatureText:
         'Montfaucon and its underground charnel vault appear memorably in the tragic finale of Victor Hugo’s novel The Hunchback of Notre-Dame (Notre-Dame de Paris, 1831), where Quasimodo crawls into the cave of Montfaucon to die embracing Esmeralda, and the site is named in “La Repeue faicte auprès de Montfaulcon”, a poem attributed to François Villon.',
-      wikiNote: 'Compiled from Wikipedia (EN/FR) and Eugène Viollet-le-Duc’s Dictionnaire raisonné.',
+      sourcesTitle: 'Sources and how the model compares',
+      sources: [
+        {
+          ref: 'Jean Fouquet, Grandes Chroniques de France, c. 1455–1460 (BnF, Français 6465, fol. 236)',
+          note:
+            'The earliest detailed depiction. A low base, pillars with pointed caps and two tiers of beams, at mid-height and at the top. Pillars also stand along the near side instead of forming a U. The model has three tiers and one open side.',
+          url: 'https://gallica.bnf.fr/ark:/12148/btv1b10538041t/f521',
+        },
+        {
+          ref: 'Claude Chastillon, view of the Hôpital Saint-Louis, 1608',
+          note:
+            'Drawn while the gibbet still stood. From the hospital side it shows a long row of about six pillars, two tiers of beams, a low base with a small arched door, a path winding down from it and a cross on the slope. Six pillars on that side match the model’s back wall; the number of tiers and the place of the door do not.',
+          url: 'https://commons.wikimedia.org/wiki/File:HopitalstLouis1608.jpg',
+        },
+        {
+          ref: 'Vassalieu’s plan of Paris, 1609',
+          note:
+            'A schematic sign: a tall lattice tower on the “Mont Foucon” mound, with a cross beside the path and two small gallows. Proportions cannot be read from it; the cross beside the approach agrees with the model.',
+          url: 'https://commons.wikimedia.org/wiki/File:Montfaucon-in-medieval-period-800x1032.jpg',
+        },
+        {
+          ref: 'Henri Sauval, Histoire et recherches des antiquités de la ville de Paris, 1724 (as retold by F. Maillard, 1863)',
+          note:
+            'Base 2–3 toises high, 6–7 long and 5–6 wide (about 4–6 × 12–14 × 10–12 m) in 10–12 courses; 16 square pillars of 32–33 feet; beams “at half their height and at their top”, which makes two tiers; a ramp closed by a solid door and a cellar in the middle. The model is 14.4 × 12.4 × 4.6 m with 9.8 m pillars: slightly above the upper bound in plan, slightly short in pillar height.',
+          url: 'https://www.gutenberg.org/ebooks/62106',
+        },
+        {
+          ref: 'Firmin Maillard, Le gibet de Montfaucon, Paris, 1863 — engraving by Lacoste jeune',
+          note:
+            'The source of the arched entrance and stair engraving (plate 3 of this archive). It also shows two tiers of beams; the model’s gateway over the stair follows it.',
+          url: 'https://gallica.bnf.fr/ark:/12148/bpt6k6465798h/f12',
+        },
+        {
+          ref: 'Eugène Viollet-le-Duc, Dictionnaire raisonné de l’architecture française, vol. 5, 1861',
+          note:
+            'The basis of the model: plan, section and view from the road. Viollet-le-Duc arrived at three tiers of beams by deduction, not from a depiction; the earlier sources show two. This is the main difference between the model and them.',
+          url: 'https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle/Fourches_patibulaires',
+        },
+      ],
+      wikiNote:
+        'Compiled from Wikipedia (EN/FR), Viollet-le-Duc’s Dictionnaire raisonné, Sauval (as retold by F. Maillard) and 15th–17th-century depictions.',
     },
     cameras: {
       panorama: { label: 'Hilltop Panorama', shortLabel: 'Panorama' },
@@ -576,10 +687,31 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       },
       'front-gate': {
         title: 'Main Arched Entrance & Staircase',
-        source: '19th-Century Historical Engraving (Lacoste Jeune)',
-        year: '19th century',
+        source: 'Firmin Maillard, Le gibet de Montfaucon (Paris, 1863), engraving by Lacoste jeune',
+        year: '1863',
         description:
           'View facing the open fourth facade: massive opened double oak doors set inside a stone arch, stone steps climbing to the terrace, and the roadside cross on the lower slope.',
+      },
+      'fouquet-chroniques': {
+        title: 'Montfaucon in Jean Fouquet’s miniature',
+        source: 'Jean Fouquet, Grandes Chroniques de France (BnF, Français 6465, fol. 236)',
+        year: 'c. 1455–1460',
+        description:
+          'Detail of the miniature of the execution of the Amalricians: the gibbet on its mound between the towers of Paris. A low stone base, massive pillars with pointed caps and two tiers of beams with hanged bodies. The oldest detailed depiction of the stone Montfaucon.',
+      },
+      'chastillon-1608': {
+        title: 'Montfaucon in the view of the Hôpital Saint-Louis',
+        source: 'Claude Chastillon, engraved view of the Hôpital Saint-Louis',
+        year: '1608',
+        description:
+          'The upper left corner of the large engraving: the gibbet on the hilltop seen from the hospital side. It shows two tiers of beams, a low base with a small arched door, a winding path and a tall cross on the slope to the left. Drawn while the structure still stood.',
+      },
+      'vassalieu-1609': {
+        title: '“Mont Foucon” on Vassalieu’s plan',
+        source: 'Vassalieu’s plan of Paris (detail)',
+        year: '1609',
+        description:
+          'The mound and gibbet north-east of Saint-Laurent church and the “Maison des pestiférés”, the site of the future Hôpital Saint-Louis. The gibbet is drawn as a schematic lattice tower, with a cross beside the path and two small gallows.',
       },
       'recon-overcast': {
         title: 'Render of the project’s 3D model',
@@ -725,7 +857,47 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       literatureTitle: 'Postérité littéraire',
       literatureText:
         'Le gibet de Montfaucon et son charnier souterrain inspirent la fin tragique de Notre-Dame de Paris de Victor Hugo (1831), où Quasimodo vient mourir en enlaçant la dépouille de la Esmeralda, tandis que « La Repeue faicte auprès de Montfaulcon », attribuée à François Villon, l’évoque aussi.',
-      wikiNote: 'D’après Wikipédia et le Dictionnaire raisonné de l’architecture française d’E. Viollet-le-Duc.',
+      sourcesTitle: 'Sources et comparaison avec le modèle',
+      sources: [
+        {
+          ref: 'Jean Fouquet, Grandes Chroniques de France, vers 1455–1460 (BnF, Français 6465, fol. 236)',
+          note:
+            'La plus ancienne représentation détaillée. Un soubassement bas, des piliers à chaperons pointus et deux étages de poutres, à mi-hauteur et au sommet. Des piliers occupent aussi le côté proche, au lieu de former un U. Le modèle a trois étages et un côté ouvert.',
+          url: 'https://gallica.bnf.fr/ark:/12148/btv1b10538041t/f521',
+        },
+        {
+          ref: 'Claude Chastillon, vue de l’hôpital Saint-Louis, 1608',
+          note:
+            'Dessinée quand le gibet était encore debout. Du côté de l’hôpital, on voit une longue file d’environ six piliers, deux étages de poutres, un soubassement bas percé d’une petite porte en arc, un sentier qui en descend et une croix sur la pente. Les six piliers de ce côté correspondent au mur du fond du modèle ; le nombre d’étages et la place de la porte, non.',
+          url: 'https://commons.wikimedia.org/wiki/File:HopitalstLouis1608.jpg',
+        },
+        {
+          ref: 'Plan de Paris de Vassalieu, 1609',
+          note:
+            'Un signe schématique : une haute tour à claire-voie sur la butte « Mont Foucon », une croix près du sentier et deux petites potences. On ne peut pas y lire de proportions ; la croix près de la montée s’accorde avec le modèle.',
+          url: 'https://commons.wikimedia.org/wiki/File:Montfaucon-in-medieval-period-800x1032.jpg',
+        },
+        {
+          ref: 'Henri Sauval, Histoire et recherches des antiquités de la ville de Paris, 1724 (rapporté par F. Maillard, 1863)',
+          note:
+            'Massif haut de 2 à 3 toises, long de 6 à 7 et large de 5 à 6 (environ 4–6 × 12–14 × 10–12 m), en 10 ou 12 assises ; 16 piliers carrés de 32 ou 33 pieds ; des poutres « à moitié de leur hauteur et à leur sommet », soit deux étages ; une rampe fermée par une porte solide et une cave au milieu. Le modèle mesure 14,4 × 12,4 × 4,6 m, avec des piliers de 9,8 m : un peu au-dessus de la borne haute en plan, un peu court pour les piliers.',
+          url: 'https://www.gutenberg.org/ebooks/62106',
+        },
+        {
+          ref: 'Firmin Maillard, Le gibet de Montfaucon, Paris, 1863 — gravure de Lacoste jeune',
+          note:
+            'Source de la gravure de l’entrée en arc et de l’escalier (planche 3 de ces archives). Elle montre aussi deux étages de poutres ; le portail au-dessus de l’escalier du modèle la suit.',
+          url: 'https://gallica.bnf.fr/ark:/12148/bpt6k6465798h/f12',
+        },
+        {
+          ref: 'Eugène Viollet-le-Duc, Dictionnaire raisonné de l’architecture française, t. 5, 1861',
+          note:
+            'La base du modèle : plan, coupe et vue depuis le chemin. Viollet-le-Duc a déduit les trois étages de poutres, sans les tirer d’une image ; les sources antérieures en montrent deux. C’est le principal écart entre le modèle et elles.',
+          url: 'https://fr.wikisource.org/wiki/Dictionnaire_raisonn%C3%A9_de_l%E2%80%99architecture_fran%C3%A7aise_du_XIe_au_XVIe_si%C3%A8cle/Fourches_patibulaires',
+        },
+      ],
+      wikiNote:
+        'D’après Wikipédia, le Dictionnaire raisonné d’E. Viollet-le-Duc, Sauval (rapporté par F. Maillard) et des représentations des XVe–XVIIe siècles.',
     },
     cameras: {
       panorama: { label: 'Panorama de la butte', shortLabel: 'Panorama' },
@@ -818,10 +990,31 @@ export const LOCALES: Record<Language, LocaleBundle> = {
       },
       'front-gate': {
         title: 'Entrée principale en arc et escalier',
-        source: 'Gravure historique du XIXe siècle (Lacoste Jeune)',
-        year: 'XIXe siècle',
+        source: 'Firmin Maillard, Le gibet de Montfaucon (Paris, 1863), gravure de Lacoste jeune',
+        year: '1863',
         description:
           'Vue du quatrième côté ouvert : lourdes portes de chêne ouvertes sous un arc de pierre, marches montant vers l’esplanade et croix de chemin en contrebas.',
+      },
+      'fouquet-chroniques': {
+        title: 'Montfaucon dans la miniature de Jean Fouquet',
+        source: 'Jean Fouquet, Grandes Chroniques de France (BnF, Français 6465, fol. 236)',
+        year: 'vers 1455–1460',
+        description:
+          'Détail de la miniature du supplice des Amauriciens : le gibet sur sa butte, entre les tours de Paris. Un soubassement de pierre bas, des piliers massifs à chaperons pointus et deux étages de poutres chargés de pendus. La plus ancienne représentation détaillée du Montfaucon de pierre.',
+      },
+      'chastillon-1608': {
+        title: 'Montfaucon dans la vue de l’hôpital Saint-Louis',
+        source: 'Claude Chastillon, vue gravée de l’hôpital Saint-Louis',
+        year: '1608',
+        description:
+          'Angle supérieur gauche de la grande gravure : le gibet au sommet de la butte, vu du côté de l’hôpital. On y voit deux étages de poutres, un soubassement bas percé d’une petite porte en arc, un sentier sinueux et une haute croix sur la pente à gauche. Dessiné quand l’édifice était encore debout.',
+      },
+      'vassalieu-1609': {
+        title: '« Mont Foucon » sur le plan de Vassalieu',
+        source: 'Plan de Paris de Vassalieu (détail)',
+        year: '1609',
+        description:
+          'La butte et le gibet au nord-est de l’église Saint-Laurent et de la « Maison des pestiférés », site du futur hôpital Saint-Louis. Le gibet est figuré par une tour à claire-voie schématique, avec une croix près du sentier et deux petites potences.',
       },
       'recon-overcast': {
         title: 'Rendu du modèle 3D du projet',
