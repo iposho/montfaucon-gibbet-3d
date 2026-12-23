@@ -1895,6 +1895,7 @@ function buildSeine(
   const material = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     fog: true,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -1940,6 +1941,9 @@ function buildSeine(
       void main() {
         // Soft banks
         float bank = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.78, vUv.y);
+        // Fade the river out at both ends so it dissolves into the haze instead of stopping dead
+        float along = vUv.x / 24.0;
+        bank *= smoothstep(0.0, 0.28, along) * smoothstep(1.0, 0.72, along);
         // Drifting ripple field -> slope that tilts the mirror direction
         vec2 q = vWorld.xz * 0.045;
         float n1 = vnoise(q * 2.0 + vec2(uTime * 0.05, uTime * 0.03));
@@ -1957,6 +1961,8 @@ function buildSeine(
         float glint = pow(max(dot(R, normalize(uSunDir)), 0.0), 140.0) * (1.0 - uNight);
         col += vec3(1.0, 0.92, 0.75) * glint * 0.8;
         col *= 0.92 + ripple * 0.35;
+        // Distant water is hazy like the rest of the plain: pull it toward the fog colour
+        col = mix(col, fogColor, 0.6);
         gl_FragColor = vec4(col, bank * 0.92);
         #include <fog_fragment>
       }

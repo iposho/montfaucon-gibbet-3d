@@ -35,9 +35,9 @@ than another effect**.
 
 ## Later
 
-- Reflections in puddles (screen-space or planar) and rain splashes / ripples; flame shader and heat shimmer for torches.
-- The Seine, Montmartre / Belleville ridges, carts and people on the Paris road; footsteps and gate cues when flying to
-  the Entrance and Road views; a smooth crossfade of the sky environment map during the time-of-day slider.
+- Reflections in puddles (screen-space or planar) and rain splashes / ripples; heat shimmer for torches (the flame shader is done).
+- Montmartre / Belleville ridges, bridges and boats on the Seine, carts and people on the Paris road; gate cues when flying to
+  the Entrance and Road views (footsteps are done); a smooth crossfade of the sky environment map during the time-of-day slider.
 - `three` ≥ 0.188 is blocked: it removed the WebGL `GTAOPass` (only the WebGPU/TSL `GTAONode` is left), which our post-processing chain uses. Moving on means either a custom WebGL AO pass or a WebGPU renderer migration; stay on 0.187 until then.
 - A note in the help text that Paris is drawn closer than the ~3.5 km it really was (the scene is compressed for framing).
 
